@@ -1,0 +1,390 @@
+// The shared kitchen: Supabase auth, one game document per kitchen (version-checked),
+// passport rows, private photo storage, realtime updates, and web push.
+import { createClient, type RealtimeChannel, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import { finishRound, normalizeGame } from '../game/rules';
+import type { Entry, GameState, Slot } from '../game/types';
+import { byNewest, emptySnapshot, type Duo, type DuoSnapshot, type PingKind, type PushState } from './types';
+
+interface EntryRow {
+  id: string;
+  cuisine: string;
+  recipe: string;
+  chef: string;
+  picker: string;
+  cooked_at: string;
+  wild: boolean;
+  lifeline: string | null;
+  photo_path: string | null;
+}
+
+const ENTRY_COLS = 'id, cuisine, recipe, chef, picker, cooked_at, wild, lifeline, photo_path';
+const slotOf = (s: string): Slot => (s === 'b' ? 'b' : 'a');
+const toEntry = (r: EntryRow): Entry => ({
+  id: r.id,
+  cuisine: r.cuisine,
+  recipe: r.recipe,
+  chef: slotOf(r.chef),
+  picker: slotOf(r.picker),
+  cookedAt: r.cooked_at,
+  wild: r.wild,
+  lifeline: r.lifeline,
+  photoPath: r.photo_path,
+});
+
+/** Turns server error codes into sentences for the screen. */
+function friendly(err: unknown): Error {
+  const msg = String((err as { message?: string })?.message ?? err ?? '');
+  const map: Array<[RegExp, string]> = [
+    [/bad_code/, "That code doesn't match a kitchen. Check it with your partner."],
+    [/kitchen_full/, 'That kitchen already has two cooks.'],
+    [/names_required/, 'Add both names to start.'],
+    [/Invalid login credentials/i, "That email and password don't match."],
+    [/Email not confirmed/i, 'Confirm your email first. The link is in your inbox.'],
+    [/User already registered/i, 'That email already has an account. Sign in instead.'],
+    [/Password should be/i, 'Use a password with at least 6 characters.'],
+    [/rate limit/i, 'Too many tries. Wait a minute and try again.'],
+    [/Failed to fetch|NetworkError|Load failed/i, "Can't reach the kitchen. Check your connection."],
+  ];
+  for (const [re, text] of map) if (re.test(msg)) return new Error(text);
+  return new Error(msg || 'Something went wrong. Try again.');
+}
+
+function isIOS(): boolean {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function isStandalone(): boolean {
+  return window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+}
+function vapidKey(b64: string): Uint8Array<ArrayBuffer> {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  const out = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: string | undefined): Duo {
+  const sb: SupabaseClient = createClient(url, anonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'duo-kitchens-auth' },
+  });
+
+  let snap: DuoSnapshot = emptySnapshot('loading');
+  let session: Session | null = null;
+  let kitchenId: string | null = null;
+  let version = 0;
+  let channel: RealtimeChannel | null = null;
+  let loadToken = 0;
+  const listeners = new Set<() => void>();
+  const signed = new Map<string, { url: string; until: number }>();
+
+  function set(patch: Partial<DuoSnapshot>) {
+    snap = { ...snap, ...patch };
+    listeners.forEach((fn) => fn());
+  }
+
+  function upsertEntry(e: Entry) {
+    const rest = snap.entries.filter((x) => x.id !== e.id);
+    set({ entries: [e, ...rest].sort(byNewest) });
+  }
+
+  function teardown() {
+    if (channel) void sb.removeChannel(channel);
+    channel = null;
+    kitchenId = null;
+    version = 0;
+  }
+
+  async function fetchState(k: string): Promise<{ game: GameState; version: number }> {
+    const { data, error } = await sb.from('kitchen_state').select('data, version').eq('kitchen_id', k).single();
+    if (error) throw error;
+    return { game: normalizeGame(data.data), version: data.version as number };
+  }
+
+  async function refresh() {
+    const k = kitchenId;
+    if (!k) return;
+    try {
+      const [st, en, mem] = await Promise.all([
+        fetchState(k),
+        sb.from('passport_entries').select(ENTRY_COLS).eq('kitchen_id', k).order('cooked_at', { ascending: false }).limit(300),
+        sb.from('kitchen_members').select('slot').eq('kitchen_id', k),
+      ]);
+      if (k !== kitchenId) return;
+      if (st.version >= version) {
+        version = st.version;
+        set({ game: st.game });
+      }
+      if (!en.error) set({ entries: (en.data as EntryRow[]).map(toEntry) });
+      if (!mem.error) set({ partnerJoined: (mem.data ?? []).length >= 2 });
+    } catch {
+      /* keep showing what we have; the next refresh will catch up */
+    }
+  }
+
+  function listen(k: string) {
+    channel = sb
+      .channel(`kitchen:${k}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'kitchen_state', filter: `kitchen_id=eq.${k}` }, (p) => {
+        const row = p.new as { data: unknown; version: number };
+        if (row.version > version) {
+          version = row.version;
+          set({ game: normalizeGame(row.data) });
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'passport_entries', filter: `kitchen_id=eq.${k}` }, (p) => {
+        if (p.eventType === 'DELETE') {
+          const id = (p.old as { id?: string }).id;
+          if (id) set({ entries: snap.entries.filter((e) => e.id !== id) });
+        } else {
+          upsertEntry(toEntry(p.new as EntryRow));
+        }
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'kitchen_members', filter: `kitchen_id=eq.${k}` }, () => {
+        set({ partnerJoined: true });
+      })
+      .subscribe((status) => {
+        // Catch anything that changed while the connection was down.
+        if (status === 'SUBSCRIBED') void refresh();
+      });
+  }
+
+  async function loadKitchen() {
+    const mine = ++loadToken;
+    const uid = session?.user.id;
+    if (!uid) return;
+    try {
+      const { data: m, error } = await sb.from('kitchen_members').select('kitchen_id, slot').eq('user_id', uid).maybeSingle();
+      if (error) throw error;
+      if (mine !== loadToken) return;
+      if (!m) {
+        teardown();
+        set({ ...emptySnapshot('no-kitchen'), email: session?.user.email ?? null });
+        return;
+      }
+      const k = m.kitchen_id as string;
+      const { data: kit } = await sb.from('kitchens').select('invite_code').eq('id', k).single();
+      teardown();
+      kitchenId = k;
+      set({ me: slotOf(m.slot as string), inviteCode: (kit?.invite_code as string) ?? null, email: session?.user.email ?? null });
+      await refresh();
+      if (mine !== loadToken) return;
+      set({ phase: 'ready', error: null });
+      listen(k);
+    } catch (e) {
+      if (mine === loadToken) set({ phase: 'error', error: friendly(e).message });
+    }
+  }
+
+  sb.auth.onAuthStateChange((event, s) => {
+    // Supabase asks that other calls not run inside this callback, so defer them.
+    setTimeout(() => {
+      session = s;
+      if (event === 'PASSWORD_RECOVERY') {
+        set({ phase: 'recovery' });
+        return;
+      }
+      if (!s) {
+        teardown();
+        loadToken++;
+        set(emptySnapshot('signed-out'));
+        return;
+      }
+      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        if (snap.phase === 'recovery' && event !== 'USER_UPDATED') return;
+        if (event === 'SIGNED_IN' && snap.phase === 'ready' && kitchenId) return; // token refresh on tab focus
+        void loadKitchen();
+      }
+    }, 0);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void refresh();
+  });
+
+  async function currentSub(): Promise<PushSubscription | null> {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    return (await reg?.pushManager?.getSubscription()) ?? null;
+  }
+
+  async function pushState(): Promise<PushState> {
+    if (!vapidPublic) return 'not-configured';
+    if (isIOS() && !isStandalone()) return 'needs-install';
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+    if (Notification.permission === 'denied') return 'blocked';
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return 'unsupported'; // dev server: no service worker
+    return (await reg.pushManager.getSubscription()) ? 'on' : 'off';
+  }
+
+  const duo: Duo = {
+    kind: 'cloud',
+    snapshot: () => snap,
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+
+    async signIn(email, password) {
+      const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw friendly(error);
+    },
+    async signUp(email, password) {
+      const { data, error } = await sb.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { emailRedirectTo: location.origin + location.pathname },
+      });
+      if (error) throw friendly(error);
+      return !data.session;
+    },
+    async sendReset(email) {
+      const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin + location.pathname });
+      if (error) throw friendly(error);
+    },
+    async setPassword(password) {
+      const { error } = await sb.auth.updateUser({ password });
+      if (error) throw friendly(error);
+      set({ phase: 'loading' });
+      await loadKitchen();
+    },
+    async signOut() {
+      try {
+        const sub = await currentSub();
+        if (sub) {
+          await sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+          await sub.unsubscribe();
+        }
+      } catch {
+        /* signing out matters more */
+      }
+      await sb.auth.signOut();
+    },
+
+    async createKitchen(myName, partnerName, firstPicker) {
+      const { error } = await sb.rpc('create_kitchen', { my_name: myName, partner_name: partnerName, first_picker: firstPicker });
+      if (error) throw friendly(error);
+      await loadKitchen();
+    },
+    async joinKitchen(code) {
+      const { error } = await sb.rpc('join_kitchen', { invite: code });
+      if (error) throw friendly(error);
+      await loadKitchen();
+    },
+
+    async update(fn) {
+      const k = kitchenId;
+      if (!k || !snap.game) throw new Error('Your kitchen is still loading.');
+      let cur = snap.game;
+      let v = version;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const next = fn(cur); // rule errors stop here, before anything is saved
+        const { data, error } = await sb
+          .from('kitchen_state')
+          .update({ data: next, version: v + 1, updated_at: new Date().toISOString() })
+          .eq('kitchen_id', k)
+          .eq('version', v)
+          .select('version');
+        if (error) throw friendly(error);
+        if (data && data.length) {
+          if (v + 1 > version) {
+            version = v + 1;
+            set({ game: next });
+          }
+          return next;
+        }
+        // The other phone saved first: start again from what it saved.
+        const latest = await fetchState(k);
+        cur = latest.game;
+        v = latest.version;
+        version = Math.max(version, v);
+        set({ game: cur });
+      }
+      throw new Error('Your partner is changing things right now. Try again in a moment.');
+    },
+
+    async finish() {
+      const k = kitchenId;
+      if (!k || !snap.game) throw new Error('Your kitchen is still loading.');
+      let cur = snap.game;
+      let v = version;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const { game, entry } = finishRound(cur);
+        const { data, error } = await sb.rpc('finish_round', { k, expected_version: v, next_data: game, entry });
+        if (!error) {
+          const res = data as { id: string; version: number };
+          if (res.version > version) {
+            version = res.version;
+            set({ game });
+          }
+          upsertEntry({ ...entry, id: res.id, cookedAt: new Date().toISOString(), photoPath: null });
+          return res.id;
+        }
+        if (!/version_conflict/.test(error.message)) throw friendly(error);
+        const latest = await fetchState(k);
+        cur = latest.game;
+        v = latest.version;
+        version = Math.max(version, v);
+        set({ game: cur });
+      }
+      throw new Error('Your partner is changing things right now. Try again in a moment.');
+    },
+
+    async setPhoto(entryId, photo) {
+      const k = kitchenId;
+      if (!k) throw new Error('Your kitchen is still loading.');
+      const ext = photo.type === 'image/png' ? 'png' : photo.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = `${k}/${entryId}-${Date.now()}.${ext}`;
+      const old = snap.entries.find((e) => e.id === entryId)?.photoPath ?? null;
+      const up = await sb.storage.from('photos').upload(path, photo, { contentType: photo.type || 'image/jpeg', upsert: false });
+      if (up.error) throw friendly(up.error);
+      const { data, error } = await sb.from('passport_entries').update({ photo_path: path }).eq('id', entryId).select(ENTRY_COLS).single();
+      if (error) throw friendly(error);
+      upsertEntry(toEntry(data as EntryRow));
+      if (old) void sb.storage.from('photos').remove([old]);
+    },
+
+    async photoUrl(path) {
+      const hit = signed.get(path);
+      if (hit && hit.until > Date.now()) return hit.url;
+      const { data, error } = await sb.storage.from('photos').createSignedUrl(path, 60 * 60 * 6);
+      if (error || !data) return null;
+      signed.set(path, { url: data.signedUrl, until: Date.now() + 60 * 60 * 5 * 1000 });
+      return data.signedUrl;
+    },
+
+    async ping(kind: PingKind) {
+      if (!vapidPublic) return 0;
+      try {
+        const { data, error } = await sb.functions.invoke('ping', { body: { kind } });
+        if (error) return 0;
+        return Number((data as { sent?: number } | null)?.sent) || 0;
+      } catch {
+        return 0; // a missed ping isn't worth an error on screen
+      }
+    },
+
+    pushState,
+
+    async enablePush() {
+      const state = await pushState();
+      if (state !== 'off' && state !== 'on') return state;
+      const k = kitchenId;
+      const uid = session?.user.id;
+      if (!k || !uid || !vapidPublic) return 'not-configured';
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') return perm === 'denied' ? 'blocked' : 'off';
+      const reg = await navigator.serviceWorker.ready;
+      const sub =
+        (await reg.pushManager.getSubscription()) ??
+        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKey(vapidPublic) }));
+      const json = sub.toJSON();
+      const { error } = await sb
+        .from('push_subscriptions')
+        .upsert({ endpoint: sub.endpoint, user_id: uid, kitchen_id: k, keys: json.keys ?? {} }, { onConflict: 'endpoint' });
+      if (error) throw friendly(error);
+      return 'on';
+    },
+  };
+
+  return duo;
+}

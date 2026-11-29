@@ -1,0 +1,66 @@
+/** Each kitchen has two cooks, 'a' and 'b'. */
+export type Slot = 'a' | 'b';
+
+export interface Lifeline {
+  task: string;
+  at: string;
+}
+
+/** This weekend's envelope. Sealed by the picker, opened by the cook. */
+export interface Round {
+  id: string;
+  picker: Slot;
+  cook: Slot;
+  cuisine: string;
+  wild: boolean;
+  recipe: string;
+  /** A https link, or free-form recipe notes. */
+  link: string;
+  playlist: string;
+  drinks: string;
+  table: string;
+  status: 'sealed' | 'opened';
+  sealedAt: string;
+  openedAt: string | null;
+  lifeline: Lifeline | null;
+}
+
+/** The whole shared game, stored as one document per kitchen. */
+export interface GameState {
+  names: Record<Slot, string>;
+  nextPicker: Slot;
+  /** Last dinner's cuisine. It can't be picked again this time. */
+  lastCuisine: string | null;
+  customCuisines: string[];
+  /** "YYYY-MM" of the last wild card roll. One per month. */
+  wildMonth: string | null;
+  round: Round | null;
+}
+
+/** A stamped dinner in the passport. */
+export interface Entry {
+  id: string;
+  cuisine: string;
+  recipe: string;
+  chef: Slot;
+  picker: Slot;
+  cookedAt: string;
+  wild: boolean;
+  lifeline: string | null;
+  photoPath: string | null;
+}
+
+export type NewEntry = Omit<Entry, 'id' | 'photoPath' | 'cookedAt'>;
+
+export interface DraftPick {
+  cuisine: string | null;
+  wild: boolean;
+}
+
+export interface SealFields {
+  recipe: string;
+  link: string;
+  playlist: string;
+  drinks: string;
+  table: string;
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.local
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+
+# The original Claude-artifact version has personal names in it; it stays local.
+chefs-choice-app.html

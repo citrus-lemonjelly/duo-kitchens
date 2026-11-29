@@ -1,0 +1,218 @@
+// The picker chooses a cuisine (or rolls the wild card), then fills in and seals the envelope.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { addCustomCuisine, allCuisines, isOffMenu, LIMITS, other, rollPool, RuleError, sealRound, wildAvailable } from '../game/rules';
+import type { SealFields } from '../game/types';
+import { EMPTY_SEAL, errText, useKit } from '../kit';
+import { Cat } from '../ui/Cat';
+import { DiceIcon, Paw, PlusIcon } from '../ui/icons';
+
+function NotYourTurn({ cat, title, body }: { cat: 'maple' | 'nellie'; title: string; body: string }) {
+  const { go } = useKit();
+  return (
+    <div className="card center">
+      <Cat kind={cat} size={84} />
+      <h2>{title}</h2>
+      <p className="muted">{body}</p>
+      <button className="btn ghost" type="button" onClick={() => go('home')}>Back home</button>
+    </div>
+  );
+}
+
+export function PickScreen() {
+  const { duo, game: g, me, name, draft, setDraft, go, say, reduced } = useKit();
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [rolling, setRolling] = useState(false);
+  const [rollText, setRollText] = useState('');
+  const addRef = useRef<HTMLInputElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearInterval(timer.current), []);
+  useEffect(() => { if (adding) addRef.current?.focus(); }, [adding]);
+
+  if (g.round) return <NotYourTurn cat="maple" title="This weekend is set" body={`The envelope for ${g.round.cuisine} night is already sealed.`} />;
+  if (g.nextPicker !== me) {
+    return <NotYourTurn cat="nellie" title={`${name(other(me))} picks this time`} body="You're cooking this weekend. Your envelope shows up on Home once it's sealed." />;
+  }
+
+  const wildOk = wildAvailable(g, new Date());
+
+  function addCuisine(e: FormEvent) {
+    e.preventDefault();
+    setAdding(false);
+    const { game: next, chosen } = addCustomCuisine(g, newName);
+    setNewName('');
+    if (!chosen) return;
+    if (!isOffMenu(g, chosen)) setDraft({ cuisine: chosen, wild: false });
+    if (next !== g) {
+      duo.update((cur) => addCustomCuisine(cur, chosen).game).catch((e2) => say(errText(e2), 'nellie'));
+    }
+  }
+
+  function roll() {
+    if (rolling || draft.wild || !wildOk) return;
+    const pool = rollPool(g);
+    const choice = pool[Math.floor(Math.random() * pool.length)];
+    if (!choice) return;
+    const land = () => {
+      setRolling(false);
+      setDraft({ cuisine: choice, wild: true });
+      say(`The dice chose ${choice}. No take-backs.`, 'nellie');
+    };
+    if (reduced) return land();
+    setRolling(true);
+    let n = 0;
+    timer.current = window.setInterval(() => {
+      setRollText(pool[Math.floor(Math.random() * pool.length)] ?? '');
+      if (++n >= 16) {
+        window.clearInterval(timer.current);
+        land();
+      }
+    }, 85);
+  }
+
+  const rollerText = rolling ? rollText || 'Rolling...' : draft.wild ? draft.cuisine : wildOk ? 'Feeling lucky?' : 'Used this month';
+
+  return (
+    <>
+      <div className="stack" style={{ gap: 4 }}>
+        <p className="eyebrow">Your turn to pick</p>
+        <h1>What's for dinner?</h1>
+        <p className="muted">Choose a cuisine. {name(other(me))} cooks it.</p>
+      </div>
+      <div className="chips">
+        {allCuisines(g).map((c) => {
+          const off = isOffMenu(g, c);
+          const on = draft.cuisine === c;
+          return (
+            <button
+              key={c} type="button" className={`chip${on ? ' on' : ''}${off ? ' off' : ''}`} aria-pressed={on}
+              disabled={off || (draft.wild && !on) || rolling}
+              onClick={() => setDraft({ cuisine: c, wild: false })}
+            >
+              <span className="nm">{c}</span>
+              {off && <span className="sub">Last time</span>}
+            </button>
+          );
+        })}
+        {adding ? (
+          <form className="addform" onSubmit={addCuisine}>
+            <label className="vh" htmlFor="new-cuisine">Your own cuisine</label>
+            <input
+              ref={addRef} className="field" id="new-cuisine" maxLength={LIMITS.cuisine} autoComplete="off"
+              placeholder="Filipino, Grandma's, Pub food..." value={newName} onChange={(e) => setNewName(e.target.value)}
+            />
+            <button className="btn" type="submit">Add</button>
+          </form>
+        ) : (
+          <button type="button" className="chip add" disabled={draft.wild || rolling} onClick={() => setAdding(true)}>
+            <PlusIcon />Add your own cuisine
+          </button>
+        )}
+      </div>
+      <div className="soft" style={{ gap: 10 }}>
+        <div className="row">
+          <Cat kind="nellie" size={52} />
+          <div className="grow stack tight">
+            <h3>Wild card weekend</h3>
+            <span className="small muted">Nellie rolls the dice. One roll a month, no take-backs.</span>
+          </div>
+          <button type="button" className={`dice${rolling ? ' shake' : ''}`} aria-label="Roll the wild card" disabled={!wildOk || draft.wild || rolling} onClick={roll}>
+            <DiceIcon />
+          </button>
+        </div>
+        <div className="roller" aria-live="polite">{rollerText}</div>
+      </div>
+      <button className="btn" type="button" disabled={!draft.cuisine || rolling} onClick={() => go('seal')}>
+        {draft.cuisine ? `Next: choose the ${draft.cuisine} recipe` : 'Pick a cuisine first'}
+      </button>
+    </>
+  );
+}
+
+export function SealScreen() {
+  const { duo, game: g, me, name, draft, setDraft, seal, setSeal, go, stampOverlay, hideOverlay, reduced } = useKit();
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const recipeRef = useRef<HTMLInputElement>(null);
+
+  // While sealing, the saved round arrives before we leave this screen; keep the form under the overlay.
+  if (!busy && (g.round || g.nextPicker !== me || !draft.cuisine)) {
+    return (
+      <div className="card center">
+        <Cat kind="nellie" size={84} />
+        <h2>Pick a cuisine first</h2>
+        <button className="btn ghost" type="button" onClick={() => go('pick')}>Back to picking</button>
+      </div>
+    );
+  }
+
+  const field = (id: keyof SealFields, label: string, placeholder: string, area = false) => {
+    const common = {
+      className: 'field', id: `seal-${id}`, placeholder, value: seal[id],
+      maxLength: id === 'link' ? LIMITS.link : LIMITS.recipe,
+      onChange: (e: { target: { value: string } }) => setSeal({ ...seal, [id]: e.target.value }),
+    };
+    return (
+      <div className="stack" style={{ gap: 6 }}>
+        <label className="lab" htmlFor={`seal-${id}`}>{label}</label>
+        {area ? <textarea {...common} /> : <input {...common} ref={id === 'recipe' ? recipeRef : undefined} autoComplete="off" />}
+      </div>
+    );
+  };
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setErr('');
+    const now = new Date();
+    const id = crypto.randomUUID();
+    try {
+      sealRound(g, me, draft, seal, now, id); // check before the animation
+    } catch (e2) {
+      setErr(errText(e2));
+      if (e2 instanceof RuleError && /recipe/.test(e2.message)) recipeRef.current?.focus();
+      return;
+    }
+    setBusy(true);
+    stampOverlay('Sealed!', 1300);
+    try {
+      await duo.update((cur) => sealRound(cur, me, draft, seal, now, id));
+      void duo.ping('sealed');
+      window.setTimeout(() => {
+        setDraft({ cuisine: null, wild: false });
+        setSeal(EMPTY_SEAL);
+        go('home');
+      }, reduced ? 0 : 900);
+    } catch (e2) {
+      hideOverlay();
+      setErr(errText(e2));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="stack" style={{ gap: 4 }}>
+        <button type="button" className="linkish start" onClick={() => go('pick')} disabled={draft.wild}>
+          {draft.cuisine} night{draft.wild ? '' : ' · change'}
+        </button>
+        <h1>Seal the envelope</h1>
+        <p className="muted">{name(other(me))} sees this when they open it.</p>
+        {draft.wild && <div className="tags"><span className="tag rose">Wild card pick</span></div>}
+      </div>
+      <form className="stack loose" onSubmit={submit} noValidate>
+        {field('recipe', 'Recipe', 'What are they making?')}
+        {field('link', 'Recipe link or notes', 'Paste a link, or write the steps', true)}
+        <div className="soft" style={{ gap: 12 }}>
+          <div className="row"><Cat kind="cleo" size={44} /><h3>Set the scene</h3></div>
+          {field('playlist', 'Playlist', "What's playing?")}
+          {field('drinks', 'Drinks', 'What are we sipping?')}
+          {field('table', 'Table', 'How should it look?')}
+        </div>
+        {err && <p className="err" role="alert">{err}</p>}
+        <button className="btn" type="submit" disabled={busy}><Paw size={22} />Seal it with a paw</button>
+      </form>
+    </>
+  );
+}

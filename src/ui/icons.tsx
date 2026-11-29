@@ -1,0 +1,80 @@
+// Small line icons and the paw used on the wax seal.
+
+export function Paw({ size = 22, color = '#FBEAE6' }: { size?: number; color?: string }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="-20 -20 40 40" fill={color}>
+      <ellipse cx={0} cy={7} rx={7} ry={6} />
+      <circle cx={-9} cy={-4} r={3.5} />
+      <circle cx={-2} cy={-9} r={3.5} />
+      <circle cx={6} cy={-8} r={3.5} />
+      <circle cx={11} cy={0} r={3} />
+    </svg>
+  );
+}
+
+const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+
+export const HomeIcon = () => (
+  <svg aria-hidden="true" width={24} height={24} viewBox="0 0 24 24" {...line}>
+    <path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z" />
+  </svg>
+);
+export const PickIcon = () => (
+  <svg aria-hidden="true" width={24} height={24} viewBox="0 0 24 24" {...line}>
+    <path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-2.5 0-4 2.5-4 6s1.5 4 4 4" />
+  </svg>
+);
+export const PassportIcon = () => (
+  <svg aria-hidden="true" width={24} height={24} viewBox="0 0 24 24" {...line}>
+    <path d="M6 3h11a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+    <circle cx={11.5} cy={11} r={3.5} />
+  </svg>
+);
+export const KitchenIcon = () => (
+  <svg aria-hidden="true" width={24} height={24} viewBox="0 0 24 24" {...line}>
+    <path d="M6 13a6 6 0 0 1 12 0v1H6z" />
+    <path d="M4 17h16M12 7V5M10 5h4" />
+  </svg>
+);
+export const CameraIcon = () => (
+  <svg aria-hidden="true" width={34} height={34} viewBox="0 0 24 24" {...line} strokeWidth={1.8}>
+    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+    <circle cx={12} cy={13} r={3.5} />
+  </svg>
+);
+export const DiceIcon = () => (
+  <svg aria-hidden="true" width={28} height={28} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={2} strokeLinejoin="round">
+    <rect x={4} y={4} width={16} height={16} rx={4} />
+    <circle cx={9} cy={9} r={1.2} fill="#FFFFFF" />
+    <circle cx={15} cy={15} r={1.2} fill="#FFFFFF" />
+    <circle cx={15} cy={9} r={1.2} fill="#FFFFFF" />
+    <circle cx={9} cy={15} r={1.2} fill="#FFFFFF" />
+  </svg>
+);
+export const PlusIcon = () => (
+  <svg aria-hidden="true" width={18} height={18} viewBox="0 0 24 24" {...line} strokeWidth={2.5}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+export const DocIcon = () => (
+  <svg aria-hidden="true" width={22} height={22} viewBox="0 0 24 24" {...line}>
+    <path d="M6 3h9l4 4v14H6z" />
+    <path d="M9 11h7M9 15h7" />
+  </svg>
+);
+export const BellIcon = () => (
+  <svg aria-hidden="true" width={22} height={22} viewBox="0 0 24 24" {...line}>
+    <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" />
+    <path d="M10 20a2 2 0 0 0 4 0" />
+  </svg>
+);
+
+const LEAF_COLORS = ['#E8A77C', '#D9A5A0', '#C9A27E', '#F2A7B5'];
+export function Leaf({ i }: { i: number }) {
+  return (
+    <svg width={22} height={26} viewBox="-12 -14 24 28" aria-hidden="true">
+      <path d="M0 -12 C9 -6 9 6 0 13 C-9 6 -9 -6 0 -12 Z" fill={LEAF_COLORS[i % LEAF_COLORS.length]} />
+      <path d="M0 -9 L0 11" stroke="#4A2C22" strokeOpacity={0.25} strokeWidth={1.5} />
+    </svg>
+  );
+}

@@ -1,0 +1,141 @@
+// Practice mode: the whole game on this one device, in localStorage. Used when the app is
+// built without Supabase settings, so it can be tried (and developed) with no account.
+import { emptyGame, finishRound, normalizeGame } from '../game/rules';
+import type { Entry, GameState, Slot } from '../game/types';
+import { byNewest, emptySnapshot, type Duo, type DuoSnapshot, type PushState } from './types';
+
+const KEY = 'duo-kitchens-practice';
+
+interface Saved {
+  me: Slot;
+  game: GameState | null;
+  entries: Entry[];
+  photos: Record<string, string>;
+}
+
+function load(): Saved {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null;
+    if (raw && typeof raw === 'object') {
+      return {
+        me: raw.me === 'b' ? 'b' : 'a',
+        game: raw.game ? normalizeGame(raw.game) : null,
+        entries: Array.isArray(raw.entries) ? raw.entries : [],
+        photos: raw.photos && typeof raw.photos === 'object' ? raw.photos : {},
+      };
+    }
+  } catch {
+    /* fall through to a fresh kitchen */
+  }
+  return { me: 'a', game: null, entries: [], photos: {} };
+}
+
+const readAsDataUrl = (b: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result));
+    fr.onerror = () => reject(fr.error);
+    fr.readAsDataURL(b);
+  });
+
+export function createLocalDuo(): Duo {
+  let saved = load();
+  const listeners = new Set<() => void>();
+  let snap: DuoSnapshot = build();
+
+  function build(): DuoSnapshot {
+    return {
+      ...emptySnapshot(saved.game ? 'ready' : 'no-kitchen'),
+      me: saved.me,
+      game: saved.game,
+      entries: [...saved.entries].sort(byNewest),
+      partnerJoined: true,
+    };
+  }
+
+  function commit() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(saved));
+    } catch {
+      // Storage full (usually photos). Drop stored photos and keep the game.
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ ...saved, photos: {} }));
+      } catch {
+        /* nothing more to do: the session keeps working in memory */
+      }
+    }
+    snap = build();
+    listeners.forEach((fn) => fn());
+  }
+
+  const unsupported = () => Promise.reject(new Error('Accounts need the shared version of the app.'));
+
+  return {
+    kind: 'practice',
+    snapshot: () => snap,
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    signIn: unsupported,
+    signUp: unsupported,
+    sendReset: unsupported,
+    setPassword: unsupported,
+    signOut: async () => {},
+
+    async createKitchen(myName, partnerName, firstPicker) {
+      saved = { me: 'a', game: emptyGame({ a: myName, b: partnerName }, firstPicker), entries: [], photos: {} };
+      commit();
+    },
+    joinKitchen: unsupported,
+
+    async update(fn) {
+      if (!saved.game) throw new Error('Set up your kitchen first.');
+      const next = fn(saved.game);
+      saved = { ...saved, game: next };
+      commit();
+      return next;
+    },
+
+    async finish() {
+      if (!saved.game) throw new Error('Set up your kitchen first.');
+      const { game, entry } = finishRound(saved.game);
+      const id = `p${Date.now().toString(36)}`;
+      saved = {
+        ...saved,
+        game,
+        entries: [{ ...entry, id, cookedAt: new Date().toISOString(), photoPath: null }, ...saved.entries],
+      };
+      commit();
+      return id;
+    },
+
+    async setPhoto(entryId, photo) {
+      const data = await readAsDataUrl(photo);
+      const path = `local:${entryId}:${Date.now()}`;
+      const photos: Record<string, string> = {};
+      // Keep only photos still in use, plus the new one.
+      for (const e of saved.entries) if (e.photoPath && e.id !== entryId && saved.photos[e.photoPath]) photos[e.photoPath] = saved.photos[e.photoPath]!;
+      photos[path] = data;
+      saved = { ...saved, photos, entries: saved.entries.map((e) => (e.id === entryId ? { ...e, photoPath: path } : e)) };
+      commit();
+    },
+
+    async photoUrl(path) {
+      return saved.photos[path] ?? null;
+    },
+
+    ping: async () => 0,
+    pushState: async (): Promise<PushState> => 'not-configured',
+    enablePush: async (): Promise<PushState> => 'not-configured',
+
+    switchMe() {
+      saved = { ...saved, me: saved.me === 'a' ? 'b' : 'a' };
+      commit();
+    },
+    reset() {
+      saved = { me: 'a', game: null, entries: [], photos: {} };
+      commit();
+    },
+  };
+}
