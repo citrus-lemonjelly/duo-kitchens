@@ -133,6 +133,9 @@ export function createLocalDuo(): Duo {
       return saved.photos[path] ?? null;
     },
 
+    async importRecipe() {
+      throw new Error("Importing needs the online kitchen, so it's off in practice mode. Type the recipe name and paste the link in the notes.");
+    },
     ping: async () => 0,
     pushState: async (): Promise<PushState> => 'not-configured',
     enablePush: async (): Promise<PushState> => 'not-configured',

@@ -1,0 +1,61 @@
+// Sorting pasted captions into ingredients and steps.
+import { describe, expect, it } from 'vitest';
+import { isVideoLink, sortCaption } from './caption';
+
+describe('sorting a pasted caption', () => {
+  it('reads headings, bullets, numbers, emoji and hashtags', () => {
+    const text = `Crispy gochujang salmon bites 🔥 dinner in 20 min!
+Save this for later 👇
+
+INGREDIENTS 📝
+• 1 lb salmon, cubed
+- 2 tbsp gochujang
+✅ 1 tbsp honey
+
+How to:
+1. Toss the salmon in cornstarch.
+2) Air fry at 400°F for 10 minutes.
+Step 3: Toss in the sauce. #yum
+
+Follow @someone for more!
+#salmon #easydinner`;
+    const r = sortCaption(text, 'https://www.instagram.com/reel/abc/')!;
+    expect(r.title).toBe('Crispy gochujang salmon bites');
+    expect(r.card.ingredients).toEqual(['1 lb salmon, cubed', '2 tbsp gochujang', '1 tbsp honey']);
+    expect(r.card.steps).toEqual(['Toss the salmon in cornstarch.', 'Air fry at 400°F for 10 minutes.', 'Toss in the sauce.']);
+    expect(r.card.minutes).toBe(20);
+    expect(r.card.site).toBe('instagram.com');
+  });
+
+  it('keeps sub-headings and reads servings', () => {
+    const r = sortCaption('Tacos (serves 4)\nIngredients:\nFor the salsa:\n2 tomatoes\nMethod\nChop.')!;
+    expect(r.title).toBe('Tacos (serves 4)');
+    expect(r.card.ingredients).toEqual(['For the salsa:', '2 tomatoes']);
+    expect(r.card.serves).toBe('4');
+  });
+
+  it('guesses without headings: numbered lines are steps, amounts are ingredients', () => {
+    const r = sortCaption('Easy fried rice\n2 cups cooked rice\n3 eggs\n1. Scramble the eggs\n2. Add the rice')!;
+    expect(r.title).toBe('Easy fried rice');
+    expect(r.card.ingredients).toEqual(['2 cups cooked rice', '3 eggs']);
+    expect(r.card.steps).toEqual(['Scramble the eggs', 'Add the rice']);
+  });
+
+  it('returns null for a caption with no recipe in it', () => {
+    expect(sortCaption('Date night 💕 #foodie')).toBeNull();
+    expect(sortCaption('')).toBeNull();
+  });
+
+  it('caps long lists', () => {
+    const many = Array.from({ length: 70 }, (_, i) => `${i + 1} things`).join('\n');
+    expect(sortCaption(`Big\nIngredients\n${many}`)!.card.ingredients).toHaveLength(40);
+  });
+
+  it('knows video links', () => {
+    expect(isVideoLink('https://www.instagram.com/reel/x')).toBe(true);
+    expect(isVideoLink('https://vm.tiktok.com/x')).toBe(true);
+    expect(isVideoLink('https://youtu.be/x')).toBe(true);
+    expect(isVideoLink('https://www.budgetbytes.com/x')).toBe(false);
+    expect(isVideoLink('not a link')).toBe(false);
+  });
+});

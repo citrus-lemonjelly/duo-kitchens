@@ -17,6 +17,16 @@ export interface Lifeline {
   at: string;
 }
 
+/** A recipe read from a link: what the cook sees on cook night. */
+export interface RecipeCard {
+  ingredients: string[];
+  steps: string[];
+  minutes: number | null;
+  serves: string;
+  /** The site it came from, like "example.com". */
+  site: string;
+}
+
 /** This weekend's envelope. Sealed by the picker, opened by the cook. */
 export interface Round {
   id: string;
@@ -30,6 +40,8 @@ export interface Round {
   playlist: string;
   drinks: string;
   table: string;
+  /** Ingredients and steps imported from the link, if any. */
+  card: RecipeCard | null;
   status: 'sealed' | 'opened';
   sealedAt: string;
   openedAt: string | null;
@@ -76,4 +88,5 @@ export interface SealFields {
   playlist: string;
   drinks: string;
   table: string;
+  card: RecipeCard | null;
 }

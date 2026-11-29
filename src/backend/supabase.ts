@@ -4,7 +4,20 @@ import { createClient, type RealtimeChannel, type Session, type SupabaseClient }
 import { DEFAULT_CATS } from '../game/cats';
 import { finishRound, normalizeGame } from '../game/rules';
 import type { Entry, GameState, Slot } from '../game/types';
-import { byNewest, emptySnapshot, type Duo, type DuoSnapshot, type PingKind, type PushState } from './types';
+import { byNewest, emptySnapshot, type Duo, type DuoSnapshot, type ImportedRecipe, type PingKind, type PushState } from './types';
+
+/** What to say when a recipe link can't be read, by the reason the import function gives. */
+const IMPORT_ERRORS: Record<string, string> = {
+  bad_link: "That doesn't look like a web link. Copy the address of the recipe page and paste it here.",
+  blocked: "That link can't be opened from here. Try the recipe's public web page.",
+  no_host: "Couldn't find that website. Check the link for typos.",
+  fetch_failed: "Couldn't open that page. The site may be down or blocking imports. Type the name and keep the link in the notes instead.",
+  not_a_page: "That link isn't a web page. Paste the link to the recipe page itself.",
+  no_recipe: "That page doesn't share its recipe in a way we can read. Type the name yourself and keep the link in the notes.",
+  not_signed_in: 'Sign in again to import recipes.',
+  no_kitchen: 'Join a kitchen to import recipes.',
+  failed: "Importing didn't work just now. Check your connection and try again.",
+};
 
 interface EntryRow {
   id: string;
@@ -368,6 +381,14 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       if (error || !data) return null;
       signed.set(path, { url: data.signedUrl, until: Date.now() + 60 * 60 * 5 * 1000 });
       return data.signedUrl;
+    },
+
+    async importRecipe(url: string) {
+      const { data, error } = await sb.functions.invoke('recipe', { body: { url } });
+      if (error) throw new Error(IMPORT_ERRORS.failed);
+      const res = data as { recipe?: ImportedRecipe; error?: string } | null;
+      if (!res?.recipe) throw new Error(IMPORT_ERRORS[res?.error ?? 'failed'] ?? IMPORT_ERRORS.failed);
+      return res.recipe;
     },
 
     async ping(kind: PingKind) {

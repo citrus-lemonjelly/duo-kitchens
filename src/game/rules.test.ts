@@ -8,7 +8,7 @@ import type { Entry, GameState, SealFields } from './types';
 
 const NOV = new Date(2026, 10, 28, 18, 0);
 const DEC = new Date(2026, 11, 5, 18, 0);
-const fields = (recipe = 'Pad see ew'): SealFields => ({ recipe, link: '', playlist: '', drinks: '', table: '' });
+const fields = (recipe = 'Pad see ew'): SealFields => ({ recipe, link: '', playlist: '', drinks: '', table: '', card: null });
 const start = (): GameState => emptyGame({ a: 'Sam', b: 'Alex' }, 'a');
 
 describe('setup', () => {

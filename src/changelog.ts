@@ -7,6 +7,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.4.0',
+    date: 'November 2026',
+    notes: [
+      'Import a recipe from a link when you fill the envelope. Tap the ? next to it to see how it works.',
+      'Found it on Instagram or TikTok? Paste the caption and it gets sorted into ingredients and steps, with a button to watch the video.',
+      'On cook night, imported recipes show the time, servings, an ingredients checklist and numbered steps.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: 'November 2026',
     notes: [

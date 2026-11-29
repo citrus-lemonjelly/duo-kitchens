@@ -1,0 +1,154 @@
+// "Import a recipe" on the Seal screen: from a recipe website's link, or from a pasted
+// Instagram/TikTok caption. The "?" explains how each one works.
+import { useState, type KeyboardEvent } from 'react';
+import { CAPTION_MAX, sortCaption } from '../game/caption';
+import { LIMITS, other } from '../game/rules';
+import { errText, useKit } from '../kit';
+
+type Mode = 'link' | 'caption';
+
+const withScheme = (s: string) => (/^https?:\/\//i.test(s) ? s : `https://${s}`);
+
+export function RecipeImport() {
+  const { duo, me, name, seal, setSeal } = useKit();
+  const [mode, setMode] = useState<Mode>('link');
+  const [url, setUrl] = useState('');
+  const [caption, setCaption] = useState('');
+  const [postLink, setPostLink] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [help, setHelp] = useState(false);
+  const card = seal.card;
+
+  function fill(title: string, link: string, next: NonNullable<typeof card>) {
+    setSeal({
+      ...seal,
+      recipe: seal.recipe.trim() ? seal.recipe : title,
+      link: seal.link.trim() || !link ? seal.link : link,
+      card: next,
+    });
+  }
+
+  async function importLink() {
+    const link = url.trim();
+    if (!link) {
+      setErr('Paste the link to a recipe page first.');
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const { title, ...rest } = await duo.importRecipe(withScheme(link));
+      fill(title, link, rest);
+      setUrl('');
+    } catch (e) {
+      setErr(errText(e));
+    }
+    setBusy(false);
+  }
+
+  function importCaption() {
+    if (!caption.trim()) {
+      setErr('Paste the caption first.');
+      return;
+    }
+    const link = postLink.trim() ? withScheme(postLink.trim()) : '';
+    const sorted = sortCaption(caption, link);
+    if (!sorted) {
+      setErr("Couldn't spot any ingredients or steps in that caption. If the recipe is only in the video, write it in the notes.");
+      return;
+    }
+    setErr('');
+    fill(sorted.title, link, sorted.card);
+    setCaption('');
+    setPostLink('');
+  }
+
+  // Enter in the link box imports; it mustn't seal the envelope.
+  function onKey(e: KeyboardEvent<HTMLInputElement>, go: () => void) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      go();
+    }
+  }
+
+  function switchTo(m: Mode) {
+    setMode(m);
+    setErr('');
+  }
+
+  const facts = card
+    ? [
+        card.minutes ? `${card.minutes} min` : '',
+        card.serves ? `serves ${card.serves}` : '',
+        `${card.ingredients.length} ingredients`,
+        `${card.steps.length} steps`,
+      ].filter(Boolean).join(' · ')
+    : '';
+
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="lab-row">
+        <span className="lab" id="import-lab">Import a recipe</span>
+        <button
+          type="button" className="help" aria-expanded={help} aria-controls="import-help"
+          aria-label={help ? 'Hide how importing works' : 'How importing works'} onClick={() => setHelp(!help)}
+        >
+          <span aria-hidden="true">?</span>
+        </button>
+      </div>
+      {help && (
+        <div className="help-note rise" id="import-help">
+          <p><strong>From a link</strong> is for recipe websites. Paste the page's link and tap Import. Most recipe sites publish their recipes in a standard format for search engines, and Duo Kitchens reads that: the name, time, servings, ingredients and steps. A few sites block it.</p>
+          <p><strong>Paste a caption</strong> is for Instagram, TikTok and YouTube. Those apps don't let other apps read posts, so copy the caption from the post and paste it in. Duo Kitchens sorts it into ingredients and steps. Add the post's link too, and {name(other(me))} gets a button to watch the video.</p>
+          <p>{name(other(me))} sees it all on cook night, once the envelope is open, with a checklist for the ingredients. If the recipe is only in the video, write it in the notes.</p>
+        </div>
+      )}
+      {card ? (
+        <div className="imported rise">
+          <span className="grow stack tight">
+            <strong>Imported{card.site ? ` from ${card.site}` : ''}</strong>
+            <span className="small muted">{facts}</span>
+          </span>
+          <button type="button" className="linkish" onClick={() => setSeal({ ...seal, card: null })}>Remove</button>
+        </div>
+      ) : (
+        <>
+          <div className="seg" role="group" aria-labelledby="import-lab">
+            <button type="button" aria-pressed={mode === 'link'} onClick={() => switchTo('link')}>From a link</button>
+            <button type="button" aria-pressed={mode === 'caption'} onClick={() => switchTo('caption')}>Paste a caption</button>
+          </div>
+          {mode === 'link' ? (
+            <div className="import-row">
+              <label className="vh" htmlFor="import-url">Recipe page link</label>
+              <input
+                className="field" id="import-url" type="url" inputMode="url" autoComplete="off" placeholder="https://..."
+                value={url} maxLength={600} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => onKey(e, () => void importLink())}
+                aria-describedby={err ? 'import-err' : undefined}
+              />
+              <button className="btn small" type="button" disabled={busy} onClick={() => void importLink()}>{busy ? 'Reading...' : 'Import'}</button>
+            </div>
+          ) : (
+            <div className="stack" style={{ gap: 8 }}>
+              <label className="vh" htmlFor="import-caption">Caption</label>
+              <textarea
+                className="field caption-box" id="import-caption" maxLength={CAPTION_MAX}
+                placeholder={'Paste the whole caption here, ingredients and steps included'}
+                value={caption} onChange={(e) => { setCaption(e.target.value); setErr(''); }}
+                aria-describedby={err ? 'import-err' : undefined}
+              />
+              <label className="vh" htmlFor="import-post">Link to the post (optional)</label>
+              <input
+                className="field" id="import-post" type="url" inputMode="url" autoComplete="off" placeholder="Link to the post (optional)"
+                value={postLink} maxLength={LIMITS.link} onChange={(e) => setPostLink(e.target.value)} onKeyDown={(e) => onKey(e, importCaption)}
+              />
+              <button className="btn small" type="button" onClick={importCaption}>Sort it</button>
+            </div>
+          )}
+        </>
+      )}
+      {err && <p className="err" id="import-err" role="alert">{err}</p>}
+    </div>
+  );
+}

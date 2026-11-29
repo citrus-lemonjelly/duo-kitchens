@@ -5,6 +5,61 @@ import { errText, useKit } from '../kit';
 import { Cat, useCats } from '../ui/Cat';
 import { DocIcon } from '../ui/icons';
 import { SceneBits } from './Envelope';
+import type { RecipeCard } from '../game/types';
+import { isVideoLink } from '../game/caption';
+
+// Ticked ingredients stay ticked on this phone for the night, so a reload doesn't lose your place.
+function useTicks(roundId: string) {
+  const key = `duo-check-${roundId}`;
+  const [ticks, setTicks] = useState<number[]>(() => {
+    try {
+      const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+      return Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n)) : [];
+    } catch {
+      return [];
+    }
+  });
+  const toggle = (i: number) => {
+    const next = ticks.includes(i) ? ticks.filter((n) => n !== i) : [...ticks, i];
+    setTicks(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
+  };
+  return [ticks, toggle] as const;
+}
+
+function RecipeCardView({ roundId, card }: { roundId: string; card: RecipeCard }) {
+  const [ticks, toggle] = useTicks(roundId);
+  const meta = [card.minutes ? `${card.minutes} min` : '', card.serves ? `Serves ${card.serves}` : '', card.site ? `From ${card.site}` : '']
+    .filter(Boolean).join(' · ');
+  return (
+    <section className="ruled recipe-card" aria-label="The recipe">
+      {meta && <span className="hand" style={{ fontSize: 19 }}>{meta}</span>}
+      {card.ingredients.length > 0 && (
+        <div className="stack" style={{ gap: 4 }}>
+          <h3>Ingredients <span className="small muted" style={{ fontWeight: 400 }}>{ticks.length}/{card.ingredients.length} ready</span></h3>
+          <ul className="checklist">
+            {card.ingredients.map((ing, i) => (
+              <li key={i}>
+                <label>
+                  <input type="checkbox" checked={ticks.includes(i)} onChange={() => toggle(i)} />
+                  <span>{ing}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {card.steps.length > 0 && (
+        <div className="stack" style={{ gap: 8 }}>
+          <h3>Steps</h3>
+          <ol className="steps">
+            {card.steps.map((st, i) => <li key={i}><span>{st}</span></li>)}
+          </ol>
+        </div>
+      )}
+    </section>
+  );
+}
 
 export function CookScreen() {
   const { duo, game, me, name, go, say, stampOverlay, setHighlight } = useKit();
@@ -28,7 +83,7 @@ export function CookScreen() {
   }
 
   const link = r.link.trim();
-  const isUrl = /^https:\/\/\S+$/.test(link);
+  const isUrl = /^https?:\/\/\S+$/.test(link);
 
   async function lifeline() {
     if (busy) return;
@@ -75,7 +130,7 @@ export function CookScreen() {
         <p className="muted">Picked by {name(r.picker)}, cooked by {name(r.cook)}.</p>
       </div>
       {isUrl ? (
-        <a className="btn ghost" href={link} target="_blank" rel="noopener noreferrer"><DocIcon />Open the recipe</a>
+        <a className="btn ghost" href={link} target="_blank" rel="noopener noreferrer"><DocIcon />{isVideoLink(link) ? 'Watch the video' : 'Open the recipe'}</a>
       ) : (
         link && (
           <div className="soft">
@@ -84,6 +139,7 @@ export function CookScreen() {
           </div>
         )
       )}
+      {r.card && <RecipeCardView roundId={r.id} card={r.card} />}
       <SceneBits r={r} />
       <section className="card">
         <div className="row">

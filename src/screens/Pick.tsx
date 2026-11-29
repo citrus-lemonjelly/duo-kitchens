@@ -8,6 +8,7 @@ import { Cat, useCats } from '../ui/Cat';
 import { DiceIcon, Paw, PlusIcon } from '../ui/icons';
 import { Notation } from '../ui/Notation';
 import { Postmark } from '../ui/Postmark';
+import { RecipeImport } from './RecipeImport';
 
 function NotYourTurn({ cat, title, body }: { cat: Role; title: string; body: string }) {
   const { go } = useKit();
@@ -154,7 +155,7 @@ export function SealScreen() {
     );
   }
 
-  const field = (id: keyof SealFields, label: string, placeholder: string, area = false) => {
+  const field = (id: Exclude<keyof SealFields, 'card'>, label: string, placeholder: string, area = false) => {
     const common = {
       className: 'field', id: `seal-${id}`, placeholder, value: seal[id],
       maxLength: id === 'link' ? LIMITS.link : LIMITS.recipe,
@@ -218,8 +219,9 @@ export function SealScreen() {
       </div>
       <form className="stack loose" onSubmit={submit} noValidate>
         <section className="ruled" aria-label="Recipe">
+          <RecipeImport />
           {field('recipe', 'Recipe', 'What are they making?')}
-          {field('link', 'Recipe link or notes', 'Paste a link, or write the steps', true)}
+          {field('link', 'Link or notes', 'Paste a link, or write the steps', true)}
           {recipeOk && (
             <div className="approve rise">
               <span className="hand">Chef {chef.name} approves</span>

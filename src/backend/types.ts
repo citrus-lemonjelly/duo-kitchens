@@ -1,4 +1,4 @@
-import type { Entry, GameState, Slot } from '../game/types';
+import type { Entry, GameState, RecipeCard, Slot } from '../game/types';
 
 export type Phase = 'loading' | 'signed-out' | 'recovery' | 'no-kitchen' | 'ready' | 'error';
 
@@ -14,6 +14,8 @@ export interface DuoSnapshot {
   email: string | null;
   error: string | null;
 }
+
+export type ImportedRecipe = RecipeCard & { title: string };
 
 export type PingKind = 'sealed' | 'opened' | 'lifeline' | 'done' | 'nudge';
 
@@ -44,6 +46,8 @@ export interface Duo {
   removeEntry(entryId: string): Promise<void>;
   photoUrl(path: string): Promise<string | null>;
 
+  /** Reads a recipe from a link (name, time, servings, ingredients, steps). Throws a sentence to show if it can't. */
+  importRecipe(url: string): Promise<ImportedRecipe>;
   /** Notifies the partner's phones. Resolves how many devices it reached. */
   ping(kind: PingKind): Promise<number>;
   pushState(): Promise<PushState>;

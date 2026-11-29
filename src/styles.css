@@ -416,3 +416,37 @@ h1 {
 .tag-role.picker::before { background: var(--seal); }
 .tag-role.cook::before { background: var(--caramel); }
 .luggage h1 { font-size: 28px; text-decoration: none; line-height: 1.1; }
+
+/* Recipe import on the Seal screen, and the recipe card on cook night */
+.lab-row { display: flex; align-items: center; gap: 2px; min-height: 32px; }
+.help {
+  width: 44px; height: 44px; margin: -6px 0 -6px -8px; border: none; background: none; padding: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: var(--ink);
+}
+.help span {
+  width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--surface);
+  display: flex; align-items: center; justify-content: center; font-family: var(--display); font-weight: 700; font-size: 14px; line-height: 1;
+}
+.help[aria-expanded="true"] span { background: var(--ink); color: var(--surface); }
+.help-note { background: var(--surface); border: 1.5px dashed var(--dash); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--ink-2); }
+.import-row { display: flex; gap: 8px; }
+.import-row .field { flex: 1; }
+.import-row .btn { border-radius: 8px; min-height: 48px; }
+.imported { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1.5px solid var(--dash); border-radius: 10px; padding: 8px 12px; }
+.imported strong { font-size: 15px; }
+.recipe-card h3 { margin-top: 4px; }
+.checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.checklist label { display: flex; align-items: flex-start; gap: 10px; min-height: 40px; padding: 8px 0; border-bottom: 1px dashed var(--line); cursor: pointer; }
+.checklist input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+.checklist input:checked + span { text-decoration: line-through; color: var(--ink-2); }
+.steps { margin: 0; padding-left: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 10px; }
+.steps li { counter-increment: step; display: flex; gap: 10px; }
+.steps li::before {
+  content: counter(step); flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--pm-rose); color: var(--pm-rose);
+  display: flex; align-items: center; justify-content: center; font-family: var(--display); font-weight: 700; font-size: 13px;
+}
+.seg { display: flex; border: 1.5px solid var(--dash); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.seg button { flex: 1; min-height: 44px; border: none; background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.seg button + button { border-left: 1.5px solid var(--dash); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.caption-box { min-height: 150px; font-size: 14px; }

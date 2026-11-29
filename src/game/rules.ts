@@ -1,7 +1,7 @@
 // The game's rules as pure functions: each takes the current state and returns the next one,
 // or throws a RuleError with a sentence that can be shown to the player as-is.
 import { cleanCat, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
-import type { DraftPick, Entry, GameState, HouseCat, NewEntry, Round, SealFields, Slot } from './types';
+import type { DraftPick, Entry, GameState, HouseCat, NewEntry, RecipeCard, Round, SealFields, Slot } from './types';
 
 export const BASE_CUISINES = [
   'Mexican', 'Thai', 'Japanese', 'Indian', 'Greek', 'French', 'Korean', 'Moroccan',
@@ -10,7 +10,10 @@ export const BASE_CUISINES = [
 
 export const TASKS = ['Chopping', 'Stirring', 'Plating', 'Taste test'] as const;
 
-export const LIMITS = { name: 24, cuisine: 30, recipe: 120, link: 600, scene: 120, customCount: 60 } as const;
+export const LIMITS = {
+  name: 24, cuisine: 30, recipe: 120, link: 600, scene: 120, customCount: 60,
+  cardItems: 40, ingredient: 200, step: 600, serves: 40, site: 80,
+} as const;
 
 export class RuleError extends Error {}
 
@@ -48,6 +51,25 @@ const isSlot = (v: unknown): v is Slot => v === 'a' || v === 'b';
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
 
+/** An imported recipe, cleaned and capped. Null if there's nothing worth keeping. */
+export function cleanCard(raw: unknown): RecipeCard | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const c = raw as Record<string, unknown>;
+  const list = (v: unknown, max: number) =>
+    (Array.isArray(v) ? v : []).map((x) => cleanLine(x, max)).filter(Boolean).slice(0, LIMITS.cardItems);
+  const ingredients = list(c.ingredients, LIMITS.ingredient);
+  const steps = list(c.steps, LIMITS.step);
+  if (!ingredients.length && !steps.length) return null;
+  const m = Number(c.minutes);
+  return {
+    ingredients,
+    steps,
+    minutes: Number.isFinite(m) && m > 0 && m < 60 * 24 * 14 ? Math.round(m) : null,
+    serves: cleanLine(c.serves, LIMITS.serves),
+    site: cleanLine(c.site, LIMITS.site),
+  };
+}
+
 function normalizeRound(raw: unknown): Round | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
@@ -67,6 +89,7 @@ function normalizeRound(raw: unknown): Round | null {
     playlist: str(r.playlist),
     drinks: str(r.drinks),
     table: str(r.table),
+    card: cleanCard(r.card),
     status: r.status,
     sealedAt: str(r.sealedAt),
     openedAt: strOrNull(r.openedAt),
@@ -202,6 +225,7 @@ export function sealRound(g: GameState, me: Slot, draft: DraftPick, fields: Seal
     playlist: cleanLine(fields.playlist, LIMITS.scene),
     drinks: cleanLine(fields.drinks, LIMITS.scene),
     table: cleanLine(fields.table, LIMITS.scene),
+    card: cleanCard(fields.card),
     status: 'sealed',
     sealedAt: now.toISOString(),
     openedAt: null,
