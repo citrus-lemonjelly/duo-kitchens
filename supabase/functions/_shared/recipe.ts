@@ -130,7 +130,8 @@ export function parseRecipeHtml(html: string): ParsedRecipe | null {
   for (const m of html.matchAll(re)) {
     const r = findRecipe(parseJsonLoose(m[1] ?? ''));
     if (!r) continue;
-    const title = cleanText(r.name ?? r.headline, RECIPE_LIMITS.title);
+    // "One-Pot Pasta Recipe by Tasty" -> "One-Pot Pasta": the site's name isn't part of the dish.
+    const title = cleanText(r.name ?? r.headline, RECIPE_LIMITS.title).replace(/\s+recipe\s+by\s+[^,;]{1,40}$/i, '').trim();
     if (!title) continue;
     const total = isoMinutes(r.totalTime);
     const parts = (isoMinutes(r.prepTime) ?? 0) + (isoMinutes(r.cookTime) ?? 0);

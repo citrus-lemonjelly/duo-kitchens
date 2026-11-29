@@ -57,6 +57,11 @@ describe('reading a recipe page', () => {
     expect(parseRecipeHtml(html)).toMatchObject({ title: 'Soup', ingredients: ['water', 'salt'] });
   });
 
+  it('drops a "Recipe by Site" ending from the name', () => {
+    const html = page(JSON.stringify({ '@type': 'Recipe', name: 'One-Pot Garlic Parmesan Pasta Recipe by Tasty' }));
+    expect(parseRecipeHtml(html)!.title).toBe('One-Pot Garlic Parmesan Pasta');
+  });
+
   it('returns null when the page has no recipe', () => {
     expect(parseRecipeHtml(page('{"@type":"Article","name":"Ten fall soups"}'))).toBeNull();
     expect(parseRecipeHtml('<html><body>Just text</body></html>')).toBeNull();

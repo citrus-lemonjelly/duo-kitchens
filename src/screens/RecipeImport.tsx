@@ -2,6 +2,7 @@
 // Instagram/TikTok caption. The "?" explains how each one works.
 import { useState, type KeyboardEvent } from 'react';
 import { CAPTION_MAX, sortCaption } from '../game/caption';
+import { findersFor } from '../game/finders';
 import { LIMITS, other } from '../game/rules';
 import { errText, useKit } from '../kit';
 
@@ -10,7 +11,7 @@ type Mode = 'link' | 'caption';
 const withScheme = (s: string) => (/^https?:\/\//i.test(s) ? s : `https://${s}`);
 
 export function RecipeImport() {
-  const { duo, me, name, seal, setSeal } = useKit();
+  const { duo, me, name, draft, seal, setSeal } = useKit();
   const [mode, setMode] = useState<Mode>('link');
   const [url, setUrl] = useState('');
   const [caption, setCaption] = useState('');
@@ -19,6 +20,7 @@ export function RecipeImport() {
   const [err, setErr] = useState('');
   const [help, setHelp] = useState(false);
   const card = seal.card;
+  const finders = findersFor(draft.cuisine ?? '');
 
   function fill(title: string, link: string, next: NonNullable<typeof card>) {
     setSeal({
@@ -101,6 +103,7 @@ export function RecipeImport() {
       {help && (
         <div className="help-note rise" id="import-help">
           <p><strong>From a link</strong> is for recipe websites. Paste the page's link and tap Import. Most recipe sites publish their recipes in a standard format for search engines, and Duo Kitchens reads that: the name, time, servings, ingredients and steps. A few sites block it.</p>
+          <p>Not sure what to make? The links under the box search a few recipe sites for {draft.cuisine ?? 'your cuisine'}. They open in your browser; copy the link of a recipe you like and come back.</p>
           <p><strong>Paste a caption</strong> is for Instagram, TikTok and YouTube. Those apps don't let other apps read posts, so copy the caption from the post and paste it in. Duo Kitchens sorts it into ingredients and steps. Add the post's link too, and {name(other(me))} gets a button to watch the video.</p>
           <p>{name(other(me))} sees it all on cook night, once the envelope is open, with a checklist for the ingredients. If the recipe is only in the video, write it in the notes.</p>
         </div>
@@ -129,7 +132,19 @@ export function RecipeImport() {
               />
               <button className="btn small" type="button" disabled={busy} onClick={() => void importLink()}>{busy ? 'Reading...' : 'Import'}</button>
             </div>
-          ) : (
+          ) : null}
+          {mode === 'link' && finders.length > 0 && (
+            <div className="finders">
+              <span className="small" id="finders-lab">Need ideas? Find {draft.cuisine} recipes on:</span>
+              <div className="finder-row" role="group" aria-labelledby="finders-lab">
+                {finders.map((f) => (
+                  <a key={f.name} className="finder" href={f.url} target="_blank" rel="noopener noreferrer">{f.name}</a>
+                ))}
+              </div>
+              <span className="small muted">Copy the link of one you like, come back here and tap Import.</span>
+            </div>
+          )}
+          {mode === 'caption' && (
             <div className="stack" style={{ gap: 8 }}>
               <label className="vh" htmlFor="import-caption">Caption</label>
               <textarea

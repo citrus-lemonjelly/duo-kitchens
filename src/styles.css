@@ -450,3 +450,11 @@ h1 {
 .seg button + button { border-left: 1.5px solid var(--dash); }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 .caption-box { min-height: 150px; font-size: 14px; }
+.finders { display: flex; flex-direction: column; gap: 6px; }
+.finder-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.finder {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px;
+  border: 1.5px solid var(--dash); background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none;
+}
+.finder::after { content: "↗"; content: "↗" / ""; margin-left: 5px; color: var(--ink-2); font-weight: 400; }
+.finder:hover { border-color: var(--ink-2); }

@@ -59,3 +59,14 @@ Follow @someone for more!
     expect(isVideoLink('not a link')).toBe(false);
   });
 });
+
+describe('finding a recipe to import', () => {
+  it('searches each site for the cuisine', async () => {
+    const { findersFor } = await import('./finders');
+    const f = findersFor("Grandma's  Sunday");
+    expect(f.map((x) => x.name)).toEqual(['Tasty', 'BBC Good Food', 'RecipeTin Eats', 'Budget Bytes', 'The web']);
+    expect(f[0]!.url).toBe('https://tasty.co/search?q=grandma\'s%20sunday');
+    expect(f[4]!.url).toBe("https://www.google.com/search?q=Grandma's%20Sunday%20dinner%20recipe");
+    expect(findersFor('  ')).toEqual([]);
+  });
+});

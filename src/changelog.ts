@@ -7,6 +7,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.4.1',
+    date: 'November 2026',
+    notes: [
+      'Not sure what to make? Search links under the import box look for your cuisine on Tasty and other recipe sites.',
+      'Imported recipe names drop endings like "Recipe by Tasty".',
+    ],
+  },
+  {
     version: '0.4.0',
     date: 'November 2026',
     notes: [
