@@ -1,0 +1,152 @@
+// Settings for this phone and account: appearance, notifications, what's new, sign out.
+import { useEffect, useState } from 'react';
+import type { PushState } from '../backend/types';
+import { CHANGELOG, LATEST } from '../changelog';
+import { errText, useKit } from '../kit';
+import { ACCENTS, getPrefs, isDark, setPrefs, usePrefs, type Accent, type Motion, type Theme } from '../prefs';
+import { BackIcon, BellIcon } from '../ui/icons';
+
+const PUSH_TEXT: Record<PushState, string> = {
+  on: 'On. This phone gets a ping when your partner seals, opens, or calls for help.',
+  off: 'Get a ping on this phone when your partner seals an envelope, opens it, or calls the lifeline.',
+  blocked: 'Notifications are blocked for this app. Turn them on in your phone settings, then come back.',
+  'needs-install': 'On iPhone, add this app to your Home Screen first: tap Share, then "Add to Home Screen". Open it from there and turn notifications on.',
+  unsupported: "This browser can't show notifications. Try Chrome on Android, or the Home Screen app on iPhone.",
+  'not-configured': 'Notifications aren’t set up for this kitchen yet.',
+};
+
+export function BackTo({ label = 'Kitchen' }: { label?: string }) {
+  const { go } = useKit();
+  return (
+    <button type="button" className="linkish start row" style={{ gap: 4, textDecoration: 'none' }} onClick={() => go('kitchen')}>
+      <BackIcon />{label}
+    </button>
+  );
+}
+
+function Seg<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<[T, string]>; onChange: (v: T) => void }) {
+  return (
+    <div className="stack">
+      <span className="lab">{label}</span>
+      <div className="seg" role="group" aria-label={label}>
+        {options.map(([v, text]) => (
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>{text}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Appearance() {
+  const prefs = usePrefs();
+  const dark = isDark(prefs);
+  return (
+    <section className="card">
+      <h3>Appearance</h3>
+      <p className="small muted">Just for this phone.</p>
+      <Seg<Theme>
+        label="Theme" value={prefs.theme} onChange={(theme) => setPrefs({ theme })}
+        options={[['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]}
+      />
+      <div className="stack">
+        <span className="lab">Accent colour</span>
+        <div className="swatches" role="group" aria-label="Accent colour">
+          {(Object.keys(ACCENTS) as Accent[]).map((a) => (
+            <button
+              key={a} type="button" className="swatch" aria-pressed={prefs.accent === a} aria-label={ACCENTS[a].label} title={ACCENTS[a].label}
+              style={{ background: ACCENTS[a][dark ? 'dark' : 'light'].accent }}
+              onClick={() => setPrefs({ accent: a })}
+            />
+          ))}
+        </div>
+      </div>
+      <Seg<Motion>
+        label="Animations" value={prefs.motion} onChange={(motion) => setPrefs({ motion })}
+        options={[['full', 'Full'], ['reduced', 'Calm']]}
+      />
+    </section>
+  );
+}
+
+function Notifications() {
+  const { duo, say } = useKit();
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    duo.pushState().then((s) => { if (live) setState(s); }, () => { if (live) setState('unsupported'); });
+    return () => { live = false; };
+  }, [duo]);
+
+  async function enable() {
+    setBusy(true);
+    try {
+      const s = await duo.enablePush();
+      setState(s);
+      if (s === 'on') say("Notifications are on. You'll hear about your envelope.", 'chef');
+    } catch (e) {
+      say(errText(e), 'chef');
+    }
+    setBusy(false);
+  }
+
+  if (!state) return null;
+  return (
+    <section className="card">
+      <div className="row"><BellIcon /><h3 className="grow">Notifications</h3></div>
+      <p className="small muted">{PUSH_TEXT[state]}</p>
+      {state === 'off' && <button className="btn" type="button" disabled={busy} onClick={enable}>{busy ? 'One moment...' : 'Turn on notifications'}</button>}
+    </section>
+  );
+}
+
+function WhatsNew() {
+  const [first, ...older] = CHANGELOG;
+  // Opening Settings counts as having seen the latest notes.
+  useEffect(() => {
+    if (getPrefs().seenVersion !== LATEST) setPrefs({ seenVersion: LATEST });
+  }, []);
+  const release = (r: (typeof CHANGELOG)[number]) => (
+    <div className="release" key={r.version}>
+      <p className="small muted"><strong>Version {r.version}</strong> · {r.date}</p>
+      <ul className="small">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+    </div>
+  );
+  return (
+    <section className="card">
+      <h3>What's new</h3>
+      {first && release(first)}
+      {older.length > 0 && (
+        <details>
+          <summary>Earlier versions</summary>
+          <div className="stack loose">{older.map(release)}</div>
+        </details>
+      )}
+    </section>
+  );
+}
+
+export function SettingsScreen() {
+  const { duo, snap, me, name } = useKit();
+  const cloud = duo.kind === 'cloud';
+  return (
+    <>
+      <div className="stack tight">
+        <BackTo />
+        <h1>Settings</h1>
+      </div>
+      <Appearance />
+      {cloud && <Notifications />}
+      <WhatsNew />
+      {cloud && (
+        <section className="card">
+          <h3>Account</h3>
+          <p className="small muted">Signed in as {snap.email ?? 'you'}. You're {name(me)} in this kitchen.</p>
+          <button className="btn ghost" type="button" onClick={() => void duo.signOut()}>Sign out</button>
+        </section>
+      )}
+      <p className="small muted" style={{ textAlign: 'center' }}>Duo Kitchens {__APP_VERSION__}</p>
+    </>
+  );
+}

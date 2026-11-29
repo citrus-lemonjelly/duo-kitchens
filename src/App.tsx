@@ -1,6 +1,6 @@
 // App shell: picks the screen for where you are (signed out, setting up, playing), holds the
 // shared drafts, and owns the effects every screen can call: toasts, the stamp overlay and falling leaves.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Duo } from './backend/types';
 import { other } from './game/rules';
 import type { DraftPick, GameState, SealFields, Slot } from './game/types';
@@ -13,28 +13,25 @@ import { KitchenScreen } from './screens/Kitchen';
 import { PassportScreen } from './screens/Passport';
 import { PickScreen, SealScreen } from './screens/Pick';
 import { SetupScreen } from './screens/Setup';
-import { Cat, type CatKind } from './ui/Cat';
+import { DEFAULT_CATS, type Role } from './game/cats';
+import { LATEST } from './changelog';
+import { setPrefs, usePrefs, wantsReducedMotion } from './prefs';
+import { CatsScreen } from './screens/Cats';
+import { SettingsScreen } from './screens/Settings';
+import { Cat, CatsContext } from './ui/Cat';
 import { HomeIcon, KitchenIcon, Leaf, PassportIcon, Paw, PickIcon } from './ui/icons';
 import { UpdateBanner } from './ui/UpdateBanner';
 
-const prefersReduced = () => {
-  try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch {
-    return false;
-  }
-};
-
 /** Tells you what your partner just did, the moment it syncs. */
-function partnerNews(prev: GameState, next: GameState, me: Slot, name: (s: Slot) => string): [string, CatKind] | null {
+function partnerNews(prev: GameState, next: GameState, me: Slot, name: (s: Slot) => string): [string, Role] | null {
   const pr = prev.round;
   const nr = next.round;
-  if (nr && (!pr || pr.id !== nr.id) && nr.status === 'sealed' && nr.cook === me) return [`Your envelope just arrived from ${name(nr.picker)}!`, 'maple'];
-  if (nr && pr && pr.id === nr.id && pr.status === 'sealed' && nr.status === 'opened' && nr.picker === me) return [`${name(nr.cook)} opened the envelope!`, 'cleo'];
+  if (nr && (!pr || pr.id !== nr.id) && nr.status === 'sealed' && nr.cook === me) return [`Your envelope just arrived from ${name(nr.picker)}!`, 'guard'];
+  if (nr && pr && pr.id === nr.id && pr.status === 'sealed' && nr.status === 'opened' && nr.picker === me) return [`${name(nr.cook)} opened the envelope!`, 'chef'];
   if (nr && pr && pr.id === nr.id && !pr.lifeline && nr.lifeline && nr.picker === me) {
-    return [`Lifeline! ${name(nr.cook)} needs help with ${nr.lifeline.task.toLowerCase()}.`, 'maple'];
+    return [`Lifeline! ${name(nr.cook)} needs help with ${nr.lifeline.task.toLowerCase()}.`, 'guard'];
   }
-  if (!nr && pr && pr.picker === me) return [`${pr.cuisine} night is stamped in the passport.`, 'nellie'];
+  if (!nr && pr && pr.picker === me) return [`${pr.cuisine} night is stamped in the passport.`, 'dice'];
   return null;
 }
 
@@ -42,7 +39,7 @@ function Loading({ text = 'Setting the table...' }: { text?: string }) {
   return (
     <div className="wrap bare">
       <div className="card center first">
-        <div className="breathe"><Cat kind="cleo" size={96} hat /></div>
+        <div className="breathe"><Cat role="chef" size={96} hat /></div>
         <h2>{text}</h2>
         <p className="muted">Getting your kitchen ready.</p>
       </div>
@@ -54,7 +51,7 @@ function Problem({ message }: { message: string | null }) {
   return (
     <div className="wrap bare">
       <div className="card center first">
-        <Cat kind="maple" size={88} />
+        <Cat role="guard" size={88} />
         <h2>Can't reach your kitchen</h2>
         <p className="muted">{message ?? 'Check your connection.'}</p>
         <button className="btn" type="button" onClick={() => location.reload()}>Try again</button>
@@ -69,15 +66,16 @@ export function App({ duo }: { duo: Duo }) {
   const [draft, setDraft] = useState<DraftPick>({ cuisine: null, wild: false });
   const [seal, setSeal] = useState<SealFields>(EMPTY_SEAL);
   const [highlight, setHighlight] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ msg: string; cat: CatKind; show: boolean }>({ msg: '', cat: 'cleo', show: false });
+  const [toast, setToast] = useState<{ msg: string; cat: Role; show: boolean }>({ msg: '', cat: 'chef', show: false });
   const [overlay, setOverlay] = useState<string | null>(null);
   const [leaves, setLeaves] = useState(0);
-  const reduced = useMemo(prefersReduced, []);
+  const prefs = usePrefs();
+  const reduced = wantsReducedMotion(prefs);
   const toastT = useRef<number | undefined>(undefined);
   const overlayT = useRef<number | undefined>(undefined);
   const leavesT = useRef<number | undefined>(undefined);
 
-  const say = useCallback((msg: string, cat: CatKind = 'cleo') => {
+  const say = useCallback((msg: string, cat: Role = 'chef') => {
     setToast({ msg, cat, show: true });
     window.clearTimeout(toastT.current);
     toastT.current = window.setTimeout(() => setToast((t) => ({ ...t, show: false })), 4200);
@@ -119,6 +117,13 @@ export function App({ duo }: { duo: Duo }) {
     if (news) say(news[0], news[1]);
   }, [game, me, name, say]);
 
+  // Remember this kitchen's cats so they greet you on the sign-in screen too.
+  const cats = game?.cats ?? prefs.lastCats ?? DEFAULT_CATS;
+  useEffect(() => {
+    if (game && JSON.stringify(game.cats) !== JSON.stringify(prefs.lastCats)) setPrefs({ lastCats: game.cats });
+  }, [game, prefs.lastCats]);
+  const unseenNews = prefs.seenVersion !== LATEST;
+
   // The app badge on the home screen icon, where supported: something is waiting for you.
   const waiting = !!game && !!me && ((!game.round && game.nextPicker === me) || (game.round?.status === 'sealed' && game.round.cook === me));
   useEffect(() => {
@@ -130,7 +135,7 @@ export function App({ duo }: { duo: Duo }) {
   const effects = (
     <>
       <div className={`toast${toast.show ? ' show' : ''}`} role="status" aria-live="polite">
-        <Cat kind={toast.cat} size={40} />
+        <Cat role={toast.cat} size={40} />
         <span>{toast.msg}</span>
       </div>
       {leaves > 0 && (
@@ -154,11 +159,12 @@ export function App({ duo }: { duo: Duo }) {
     </>
   );
 
-  if (snap.phase === 'loading') return <Loading />;
-  if (snap.phase === 'error') return <Problem message={snap.error} />;
-  if (snap.phase === 'signed-out') return <AuthScreen duo={duo} />;
-  if (snap.phase === 'recovery') return <RecoveryScreen duo={duo} />;
-  if (snap.phase === 'no-kitchen' || !game || !me) return <SetupScreen duo={duo} email={snap.email} />;
+  const withCats = (node: ReactNode) => <CatsContext.Provider value={cats}>{node}</CatsContext.Provider>;
+  if (snap.phase === 'loading') return withCats(<Loading />);
+  if (snap.phase === 'error') return withCats(<Problem message={snap.error} />);
+  if (snap.phase === 'signed-out') return withCats(<AuthScreen duo={duo} />);
+  if (snap.phase === 'recovery') return withCats(<RecoveryScreen duo={duo} />);
+  if (snap.phase === 'no-kitchen' || !game || !me) return withCats(<SetupScreen duo={duo} email={snap.email} />);
 
   const kit: Kit = {
     duo, snap, game, me, them: other(me), name, go, say, stampOverlay, hideOverlay, dropLeaves,
@@ -173,6 +179,8 @@ export function App({ duo }: { duo: Duo }) {
     cook: <CookScreen />,
     passport: <PassportScreen />,
     kitchen: <KitchenScreen />,
+    settings: <SettingsScreen />,
+    cats: <CatsScreen />,
   };
 
   const r = game.round;
@@ -180,10 +188,10 @@ export function App({ duo }: { duo: Duo }) {
     { id: 'home', label: 'Home', icon: <HomeIcon />, dot: !!r && r.cook === me && r.status === 'sealed', also: ['envelope', 'cook'] },
     { id: 'pick', label: 'Pick', icon: <PickIcon />, dot: !r && game.nextPicker === me, also: ['seal'] },
     { id: 'passport', label: 'Passport', icon: <PassportIcon />, dot: false, also: [] },
-    { id: 'kitchen', label: 'Kitchen', icon: <KitchenIcon />, dot: !snap.partnerJoined, also: [] },
+    { id: 'kitchen', label: 'Kitchen', icon: <KitchenIcon />, dot: !snap.partnerJoined || unseenNews, also: ['settings', 'cats'] },
   ];
 
-  return (
+  return withCats(
     <KitContext.Provider value={kit}>
       <main className="wrap">
         <UpdateBanner />

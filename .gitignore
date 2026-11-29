@@ -8,3 +8,6 @@ dist/
 
 # The original Claude-artifact version has personal names in it; it stays local.
 chefs-choice-app.html
+
+# Supabase CLI working files
+supabase/.temp/

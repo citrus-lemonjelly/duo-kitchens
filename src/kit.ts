@@ -2,9 +2,9 @@
 import { createContext, useContext } from 'react';
 import type { Duo, DuoSnapshot } from './backend/types';
 import type { DraftPick, GameState, SealFields, Slot } from './game/types';
-import type { CatKind } from './ui/Cat';
+import type { Role } from './game/cats';
 
-export type View = 'home' | 'pick' | 'seal' | 'envelope' | 'cook' | 'passport' | 'kitchen';
+export type View = 'home' | 'pick' | 'seal' | 'envelope' | 'cook' | 'passport' | 'kitchen' | 'settings' | 'cats';
 
 export interface Kit {
   duo: Duo;
@@ -14,7 +14,7 @@ export interface Kit {
   them: Slot;
   name(s: Slot): string;
   go(v: View): void;
-  say(msg: string, cat?: CatKind): void;
+  say(msg: string, cat?: Role): void;
   stampOverlay(text: string, ms?: number): void;
   hideOverlay(): void;
   dropLeaves(): void;

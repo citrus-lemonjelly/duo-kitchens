@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { openRound } from '../game/rules';
 import type { Round } from '../game/types';
 import { errText, useKit } from '../kit';
-import { Cat } from '../ui/Cat';
+import { Cat, useCats } from '../ui/Cat';
 import { Paw } from '../ui/icons';
 
 export function SceneBits({ r }: { r: Round }) {
@@ -20,6 +20,7 @@ export function SceneBits({ r }: { r: Round }) {
 
 export function EnvelopeScreen() {
   const { duo, game, me, name, go, say, dropLeaves, reduced } = useKit();
+  const { guard } = useCats();
   const [opening, setOpening] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -28,7 +29,7 @@ export function EnvelopeScreen() {
   if (!r) {
     return (
       <div className="card center">
-        <Cat kind="nellie" size={84} />
+        <Cat role="dice" size={84} />
         <h2>No envelope right now</h2>
         <p className="muted">New envelopes show up on Home.</p>
         <button className="btn ghost" type="button" onClick={() => go('home')}>Back home</button>
@@ -38,7 +39,7 @@ export function EnvelopeScreen() {
   if (r.cook !== me) {
     return (
       <div className="card center">
-        <Cat kind="maple" size={84} />
+        <Cat role="guard" size={84} />
         <h2>This one is for {name(r.cook)}</h2>
         <p className="muted">You sealed {r.recipe}. No peeking at your own envelope.</p>
         <button className="btn ghost" type="button" onClick={() => go('home')}>Back home</button>
@@ -57,7 +58,7 @@ export function EnvelopeScreen() {
         await duo.update((cur) => openRound(cur, me, new Date()));
         void duo.ping('opened');
       } catch (e) {
-        say(errText(e), 'maple');
+        say(errText(e), 'guard');
       }
       setOpening(false);
     }, reduced ? 0 : 1300);
@@ -87,12 +88,12 @@ export function EnvelopeScreen() {
           <div className="seal"><Paw size={30} /></div>
           <button type="button" className="hit" aria-label="Open the envelope" disabled={opened} onClick={open} />
         </div>
-        <div className="guard"><Cat kind="maple" size={76} /></div>
+        <div className="guard"><Cat role="guard" size={76} /></div>
       </div>
       {!opened ? (
         <div className="stack center-text" style={{ gap: 4 }}>
           <strong>Tap the envelope to open it</strong>
-          <span className="muted small">Maple has been guarding it all day.</span>
+          <span className="muted small">{guard.name} has been guarding it all day.</span>
         </div>
       ) : (
         !opening && (

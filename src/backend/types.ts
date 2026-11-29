@@ -40,6 +40,8 @@ export interface Duo {
   /** Stamps the passport and closes out the round together. Resolves the new entry's id. */
   finish(): Promise<string>;
   setPhoto(entryId: string, photo: Blob): Promise<void>;
+  /** Deletes a stamp and its photo for good. */
+  removeEntry(entryId: string): Promise<void>;
   photoUrl(path: string): Promise<string | null>;
 
   /** Notifies the partner's phones. Resolves how many devices it reached. */

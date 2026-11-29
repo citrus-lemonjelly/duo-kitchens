@@ -121,6 +121,14 @@ export function createLocalDuo(): Duo {
       commit();
     },
 
+    async removeEntry(entryId) {
+      const gone = saved.entries.find((e) => e.id === entryId);
+      const photos = { ...saved.photos };
+      if (gone?.photoPath) delete photos[gone.photoPath];
+      saved = { ...saved, photos, entries: saved.entries.filter((e) => e.id !== entryId) };
+      commit();
+    },
+
     async photoUrl(path) {
       return saved.photos[path] ?? null;
     },

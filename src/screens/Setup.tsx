@@ -35,9 +35,9 @@ export function SetupScreen({ duo, email }: { duo: Duo; email: string | null }) 
       {practice && <div className="banner">Practice mode. Everything stays on this device. Pass the phone back and forth to play.</div>}
       <div className="card">
         <div className="cats">
-          <Cat kind="nellie" size={64} />
-          <Cat kind="cleo" size={64} hat />
-          <Cat kind="maple" size={64} />
+          <Cat role="dice" size={64} />
+          <Cat role="chef" size={64} hat />
+          <Cat role="guard" size={64} />
         </div>
         <div className="stack">
           <h1>Set up your kitchen</h1>

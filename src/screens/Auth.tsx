@@ -107,7 +107,7 @@ export function RecoveryScreen({ duo }: { duo: Duo }) {
   return (
     <div className="wrap bare">
       <div className="card">
-        <Cat kind="maple" size={72} />
+        <Cat role="guard" size={72} />
         <h1>Choose a new password</h1>
         <form className="stack loose" onSubmit={submit} noValidate>
           <div className="stack">

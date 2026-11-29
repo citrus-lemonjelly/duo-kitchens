@@ -1,6 +1,7 @@
 // The game's rules as pure functions: each takes the current state and returns the next one,
 // or throws a RuleError with a sentence that can be shown to the player as-is.
-import type { DraftPick, GameState, NewEntry, Round, SealFields, Slot } from './types';
+import { cleanCat, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
+import type { DraftPick, Entry, GameState, HouseCat, NewEntry, Round, SealFields, Slot } from './types';
 
 export const BASE_CUISINES = [
   'Mexican', 'Thai', 'Japanese', 'Indian', 'Greek', 'French', 'Korean', 'Moroccan',
@@ -39,6 +40,7 @@ export function emptyGame(names: Record<Slot, string>, firstPicker: Slot): GameS
     customCuisines: [],
     wildMonth: null,
     round: null,
+    cats: DEFAULT_CATS,
   };
 }
 
@@ -84,6 +86,7 @@ export function normalizeGame(raw: unknown): GameState {
     customCuisines: custom.filter((c): c is string => typeof c === 'string' && c.length > 0).slice(-LIMITS.customCount),
     wildMonth: strOrNull(g.wildMonth),
     round: normalizeRound(g.round),
+    cats: normalizeCats(g.cats),
   };
 }
 
@@ -120,11 +123,61 @@ export function addCustomCuisine(g: GameState, name: string): { game: GameState;
   return { game: { ...g, customCuisines: [...g.customCuisines, clean].slice(-LIMITS.customCount) }, chosen: clean };
 }
 
+/** Takes one of your own cuisines off the list. Built-in cuisines stay. */
+export function removeCustomCuisine(g: GameState, name: string): GameState {
+  const next = g.customCuisines.filter((c) => !same(c, name));
+  return next.length === g.customCuisines.length ? g : { ...g, customCuisines: next };
+}
+
+/** Sets whose turn it is to pick. Only between envelopes. */
+export function setNextPicker(g: GameState, picker: Slot): GameState {
+  if (g.round) throw new RuleError("Finish or call off this weekend's envelope first.");
+  return g.nextPicker === picker ? g : { ...g, nextPicker: picker };
+}
+
+/**
+ * Calls off this weekend's envelope, for a test or a change of plans. The picker keeps their turn,
+ * and a wild card spent on it comes back.
+ */
+export function cancelRound(g: GameState): GameState {
+  const r = g.round;
+  if (!r) return g;
+  const sealedMonth = r.sealedAt ? monthKey(new Date(r.sealedAt)) : null;
+  const refund = r.wild && g.wildMonth !== null && g.wildMonth === sealedMonth;
+  return { ...g, round: null, nextPicker: r.picker, wildMonth: refund ? null : g.wildMonth };
+}
+
+/**
+ * After a stamp is removed from the passport: if it was the latest dinner, last time's
+ * cuisine becomes whatever was cooked before it, so the removed one is back on the menu.
+ */
+export function afterStampRemoved(g: GameState, removed: Entry, remaining: Entry[]): GameState {
+  if (!g.lastCuisine || !same(g.lastCuisine, removed.cuisine)) return g;
+  if (remaining.some((e) => e.cookedAt > removed.cookedAt)) return g;
+  const newest = [...remaining].sort((x, y) => (x.cookedAt < y.cookedAt ? 1 : -1))[0];
+  return { ...g, lastCuisine: newest?.cuisine ?? null };
+}
+
 export function renameCooks(g: GameState, names: Record<Slot, string>): GameState {
   const a = cleanLine(names.a, LIMITS.name);
   const b = cleanLine(names.b, LIMITS.name);
   if (!a || !b) throw new RuleError('Add both names.');
   return { ...g, names: { a, b } };
+}
+
+/** Replaces the kitchen's cats. Needs one to three, each with a name. */
+export function setCats(g: GameState, cats: HouseCat[]): GameState {
+  if (cats.length < 1) throw new RuleError('Keep at least one cat in the kitchen.');
+  if (cats.length > MAX_CATS) throw new RuleError(`A kitchen has room for ${MAX_CATS} cats.`);
+  const clean = cats.map(cleanCat);
+  if (clean.some((c) => !c)) throw new RuleError('Give every cat a name.');
+  const ids = new Set<string>();
+  const out = (clean as HouseCat[]).map((c, i) => {
+    const id = ids.has(c.id) ? `${c.id}-${i}` : c.id;
+    ids.add(id);
+    return { ...c, id };
+  });
+  return { ...g, cats: out };
 }
 
 /** The picker seals this weekend's envelope for the other person to cook. */

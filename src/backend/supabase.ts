@@ -1,6 +1,7 @@
 // The shared kitchen: Supabase auth, one game document per kitchen (version-checked),
 // passport rows, private photo storage, realtime updates, and web push.
 import { createClient, type RealtimeChannel, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import { DEFAULT_CATS } from '../game/cats';
 import { finishRound, normalizeGame } from '../game/rules';
 import type { Entry, GameState, Slot } from '../game/types';
 import { byNewest, emptySnapshot, type Duo, type DuoSnapshot, type PingKind, type PushState } from './types';
@@ -261,8 +262,17 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
     },
 
     async createKitchen(myName, partnerName, firstPicker) {
-      const { error } = await sb.rpc('create_kitchen', { my_name: myName, partner_name: partnerName, first_picker: firstPicker });
+      const { data, error } = await sb.rpc('create_kitchen', { my_name: myName, partner_name: partnerName, first_picker: firstPicker });
       if (error) throw friendly(error);
+      // Kitchens saved without a cat lineup show the original three cats, so give new ones the starters.
+      const k = (data as { kitchenId?: string } | null)?.kitchenId;
+      if (k) {
+        const { data: st } = await sb.from('kitchen_state').select('data, version').eq('kitchen_id', k).single();
+        const raw = st?.data as Record<string, unknown> | undefined;
+        if (st && raw && !Array.isArray(raw.cats)) {
+          await sb.from('kitchen_state').update({ data: { ...raw, cats: DEFAULT_CATS }, version: st.version + 1 }).eq('kitchen_id', k).eq('version', st.version);
+        }
+      }
       await loadKitchen();
     },
     async joinKitchen(code) {
@@ -341,6 +351,14 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       if (error) throw friendly(error);
       upsertEntry(toEntry(data as EntryRow));
       if (old) void sb.storage.from('photos').remove([old]);
+    },
+
+    async removeEntry(entryId) {
+      const gone = snap.entries.find((e) => e.id === entryId);
+      const { error } = await sb.from('passport_entries').delete().eq('id', entryId);
+      if (error) throw friendly(error);
+      set({ entries: snap.entries.filter((e) => e.id !== entryId) });
+      if (gone?.photoPath) void sb.storage.from('photos').remove([gone.photoPath]);
     },
 
     async photoUrl(path) {

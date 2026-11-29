@@ -2,12 +2,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { callLifeline, TASKS } from '../game/rules';
 import { errText, useKit } from '../kit';
-import { Cat } from '../ui/Cat';
+import { Cat, useCats } from '../ui/Cat';
 import { DocIcon } from '../ui/icons';
 import { SceneBits } from './Envelope';
 
 export function CookScreen() {
   const { duo, game, me, name, go, say, stampOverlay, setHighlight } = useKit();
+  const { guard } = useCats();
   const [task, setTask] = useState<string>(TASKS[0]);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -18,7 +19,7 @@ export function CookScreen() {
   if (!r || r.status !== 'opened') {
     return (
       <div className="card center">
-        <Cat kind="nellie" size={84} />
+        <Cat role="dice" size={84} />
         <h2>No cook night yet</h2>
         <p className="muted">Cook night starts once the envelope is opened.</p>
         <button className="btn ghost" type="button" onClick={() => go('home')}>Back home</button>
@@ -34,10 +35,10 @@ export function CookScreen() {
     setBusy(true);
     try {
       await duo.update((cur) => callLifeline(cur, me, task, new Date()));
-      say(`${name(r!.picker)} has been called in for ${task.toLowerCase()}.`, 'maple');
+      say(`${name(r!.picker)} has been called in for ${task.toLowerCase()}.`, 'guard');
       void duo.ping('lifeline');
     } catch (e) {
-      say(errText(e), 'maple');
+      say(errText(e), 'guard');
     }
     setBusy(false);
   }
@@ -61,7 +62,7 @@ export function CookScreen() {
       stampOverlay(`${cuisine} stamped!`, 1300);
       go('passport');
     } catch (e) {
-      say(errText(e), 'nellie');
+      say(errText(e), 'dice');
       setBusy(false);
     }
   }
@@ -86,10 +87,10 @@ export function CookScreen() {
       <SceneBits r={r} />
       <section className="card">
         <div className="row">
-          <div className={r.lifeline ? '' : 'breathe'}><Cat kind="maple" size={60} hat /></div>
+          <div className={r.lifeline ? '' : 'breathe'}><Cat role="guard" size={60} hat /></div>
           <div className="grow stack tight">
             <h2>The lifeline</h2>
-            <span className="small muted">{r.lifeline ? 'Used tonight' : 'One per meal. Maple says use it wisely.'}</span>
+            <span className="small muted">{r.lifeline ? 'Used tonight' : `One per meal. ${guard.name} says use it wisely.`}</span>
           </div>
         </div>
         {me === r.cook ? (

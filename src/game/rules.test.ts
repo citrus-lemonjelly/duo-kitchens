@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  RuleError, addCustomCuisine, allCuisines, callLifeline, emptyGame, finishRound, initials,
-  isOffMenu, monthKey, normalizeGame, openRound, renameCooks, rollPool, sealRound, wildAvailable,
+  RuleError, addCustomCuisine, afterStampRemoved, cancelRound, removeCustomCuisine, setNextPicker, allCuisines, callLifeline, emptyGame, finishRound, initials,
+  isOffMenu, monthKey, normalizeGame, openRound, renameCooks, rollPool, sealRound, setCats, wildAvailable,
 } from './rules';
-import type { GameState, SealFields } from './types';
+import { catForRole, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
+import type { Entry, GameState, SealFields } from './types';
 
 const NOV = new Date(2026, 10, 28, 18, 0);
 const DEC = new Date(2026, 11, 5, 18, 0);
@@ -120,5 +121,79 @@ describe('initials', () => {
     expect(initials('Middle Eastern')).toBe('ME');
     expect(initials('thai')).toBe('Th');
     expect(initials('')).toBe('?');
+  });
+});
+
+describe('house cats', () => {
+  it('keeps the original three for kitchens made before cats were customisable', () => {
+    expect(normalizeGame({ names: { a: 'Sam', b: 'Alex' } }).cats.map((c) => c.name)).toEqual(['Cleo', 'Nellie', 'Maple']);
+  });
+
+  it('gives new kitchens the starter cats', () => {
+    expect(start().cats).toEqual(DEFAULT_CATS);
+  });
+
+  it('reads a damaged lineup safely', () => {
+    const cats = normalizeCats([{ name: '  Tofu ', coat: 'plaid', eyes: 'blue' }, { name: '' }, 7, ...DEFAULT_CATS]);
+    expect(cats).toHaveLength(MAX_CATS);
+    expect(cats[0]).toMatchObject({ name: 'Tofu', coat: 'orange-tabby', eyes: 'blue', collar: 'none' });
+    expect(normalizeCats([])).toEqual(DEFAULT_CATS);
+  });
+
+  it('needs one to three named cats', () => {
+    const one = setCats(start(), [{ id: 'x', name: 'Tofu', coat: 'black', eyes: 'amber', collar: 'pink' }]);
+    expect(one.cats).toHaveLength(1);
+    expect(() => setCats(start(), [])).toThrow(/at least one/);
+    expect(() => setCats(start(), [...DEFAULT_CATS, DEFAULT_CATS[0]!])).toThrow(/room for/);
+    expect(() => setCats(start(), [{ ...DEFAULT_CATS[0]!, name: ' ' }])).toThrow(/name/);
+  });
+
+  it('shares the jobs when there are fewer than three cats', () => {
+    const [a, b] = DEFAULT_CATS;
+    expect(catForRole([a!], 'guard')).toBe(a);
+    expect(catForRole([a!, b!], 'guard')).toBe(a);
+    expect(catForRole([a!, b!], 'dice')).toBe(b);
+    expect(catForRole(DEFAULT_CATS, 'guard')).toBe(DEFAULT_CATS[2]);
+  });
+
+  it('keeps cat ids unique', () => {
+    const g = setCats(start(), [DEFAULT_CATS[0]!, DEFAULT_CATS[0]!]);
+    expect(new Set(g.cats.map((c) => c.id)).size).toBe(2);
+  });
+});
+
+describe('cleaning up', () => {
+  const entry = (cuisine: string, cookedAt: string): Entry => ({
+    id: cuisine, cuisine, recipe: '', chef: 'a', picker: 'b', cookedAt, wild: false, lifeline: null, photoPath: null,
+  });
+
+  it('removes your own cuisine but not built-in ones', () => {
+    const g = addCustomCuisine(start(), 'Test food').game;
+    expect(removeCustomCuisine(g, 'test FOOD').customCuisines).toEqual([]);
+    expect(removeCustomCuisine(g, 'Thai')).toBe(g);
+  });
+
+  it("puts a removed latest stamp's cuisine back on the menu", () => {
+    const g = { ...start(), lastCuisine: 'Thai' };
+    const thai = entry('Thai', '2026-11-28T20:00:00Z');
+    const greek = entry('Greek', '2026-11-21T20:00:00Z');
+    expect(afterStampRemoved(g, thai, [greek]).lastCuisine).toBe('Greek');
+    expect(afterStampRemoved(g, thai, []).lastCuisine).toBeNull();
+    // An older stamp doesn't change what's off the menu.
+    expect(afterStampRemoved({ ...g, lastCuisine: 'Greek' }, greek, [thai]).lastCuisine).toBe('Greek');
+  });
+
+  it('calls off an envelope, giving back the turn and the wild card', () => {
+    const sealed = sealRound(start(), 'a', { cuisine: 'Greek', wild: true }, fields(), NOV, 'r1');
+    const g = cancelRound(sealed);
+    expect(g.round).toBeNull();
+    expect(g.nextPicker).toBe('a');
+    expect(g.wildMonth).toBeNull();
+  });
+
+  it('sets whose turn it is, only between envelopes', () => {
+    expect(setNextPicker(start(), 'b').nextPicker).toBe('b');
+    const sealed = sealRound(start(), 'a', { cuisine: 'Thai', wild: false }, fields(), NOV, 'r1');
+    expect(() => setNextPicker(sealed, 'b')).toThrow(RuleError);
   });
 });

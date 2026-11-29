@@ -3,14 +3,15 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { addCustomCuisine, allCuisines, isOffMenu, LIMITS, other, rollPool, RuleError, sealRound, wildAvailable } from '../game/rules';
 import type { SealFields } from '../game/types';
 import { EMPTY_SEAL, errText, useKit } from '../kit';
-import { Cat } from '../ui/Cat';
+import type { Role } from '../game/cats';
+import { Cat, useCats } from '../ui/Cat';
 import { DiceIcon, Paw, PlusIcon } from '../ui/icons';
 
-function NotYourTurn({ cat, title, body }: { cat: 'maple' | 'nellie'; title: string; body: string }) {
+function NotYourTurn({ cat, title, body }: { cat: Role; title: string; body: string }) {
   const { go } = useKit();
   return (
     <div className="card center">
-      <Cat kind={cat} size={84} />
+      <Cat role={cat} size={84} />
       <h2>{title}</h2>
       <p className="muted">{body}</p>
       <button className="btn ghost" type="button" onClick={() => go('home')}>Back home</button>
@@ -20,6 +21,7 @@ function NotYourTurn({ cat, title, body }: { cat: 'maple' | 'nellie'; title: str
 
 export function PickScreen() {
   const { duo, game: g, me, name, draft, setDraft, go, say, reduced } = useKit();
+  const { dice } = useCats();
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [rolling, setRolling] = useState(false);
@@ -30,9 +32,9 @@ export function PickScreen() {
   useEffect(() => () => window.clearInterval(timer.current), []);
   useEffect(() => { if (adding) addRef.current?.focus(); }, [adding]);
 
-  if (g.round) return <NotYourTurn cat="maple" title="This weekend is set" body={`The envelope for ${g.round.cuisine} night is already sealed.`} />;
+  if (g.round) return <NotYourTurn cat="guard" title="This weekend is set" body={`The envelope for ${g.round.cuisine} night is already sealed.`} />;
   if (g.nextPicker !== me) {
-    return <NotYourTurn cat="nellie" title={`${name(other(me))} picks this time`} body="You're cooking this weekend. Your envelope shows up on Home once it's sealed." />;
+    return <NotYourTurn cat="dice" title={`${name(other(me))} picks this time`} body="You're cooking this weekend. Your envelope shows up on Home once it's sealed." />;
   }
 
   const wildOk = wildAvailable(g, new Date());
@@ -45,7 +47,7 @@ export function PickScreen() {
     if (!chosen) return;
     if (!isOffMenu(g, chosen)) setDraft({ cuisine: chosen, wild: false });
     if (next !== g) {
-      duo.update((cur) => addCustomCuisine(cur, chosen).game).catch((e2) => say(errText(e2), 'nellie'));
+      duo.update((cur) => addCustomCuisine(cur, chosen).game).catch((e2) => say(errText(e2), 'dice'));
     }
   }
 
@@ -57,7 +59,7 @@ export function PickScreen() {
     const land = () => {
       setRolling(false);
       setDraft({ cuisine: choice, wild: true });
-      say(`The dice chose ${choice}. No take-backs.`, 'nellie');
+      say(`The dice chose ${choice}. No take-backs.`, 'dice');
     };
     if (reduced) return land();
     setRolling(true);
@@ -112,10 +114,10 @@ export function PickScreen() {
       </div>
       <div className="soft" style={{ gap: 10 }}>
         <div className="row">
-          <Cat kind="nellie" size={52} />
+          <Cat role="dice" size={52} />
           <div className="grow stack tight">
             <h3>Wild card weekend</h3>
-            <span className="small muted">Nellie rolls the dice. One roll a month, no take-backs.</span>
+            <span className="small muted">{dice.name} rolls the dice. One roll a month, no take-backs.</span>
           </div>
           <button type="button" className={`dice${rolling ? ' shake' : ''}`} aria-label="Roll the wild card" disabled={!wildOk || draft.wild || rolling} onClick={roll}>
             <DiceIcon />
@@ -140,7 +142,7 @@ export function SealScreen() {
   if (!busy && (g.round || g.nextPicker !== me || !draft.cuisine)) {
     return (
       <div className="card center">
-        <Cat kind="nellie" size={84} />
+        <Cat role="dice" size={84} />
         <h2>Pick a cuisine first</h2>
         <button className="btn ghost" type="button" onClick={() => go('pick')}>Back to picking</button>
       </div>
@@ -205,7 +207,7 @@ export function SealScreen() {
         {field('recipe', 'Recipe', 'What are they making?')}
         {field('link', 'Recipe link or notes', 'Paste a link, or write the steps', true)}
         <div className="soft" style={{ gap: 12 }}>
-          <div className="row"><Cat kind="cleo" size={44} /><h3>Set the scene</h3></div>
+          <div className="row"><Cat role="chef" size={44} /><h3>Set the scene</h3></div>
           {field('playlist', 'Playlist', "What's playing?")}
           {field('drinks', 'Drinks', 'What are we sipping?')}
           {field('table', 'Table', 'How should it look?')}

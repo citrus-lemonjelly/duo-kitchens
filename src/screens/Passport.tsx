@@ -1,8 +1,8 @@
 // Every dinner you've cooked, stamped, with a photo of the plate.
 import { useEffect, useState } from 'react';
-import { initials } from '../game/rules';
+import { afterStampRemoved, initials } from '../game/rules';
 import type { Entry } from '../game/types';
-import { useKit } from '../kit';
+import { errText, useKit } from '../kit';
 import { shrinkPhoto } from '../photo';
 import { Cat, CatRow } from '../ui/Cat';
 import { CameraIcon } from '../ui/icons';
@@ -17,9 +17,32 @@ const fmtDate = (iso: string) => {
 };
 
 function EntryCard({ e, fresh }: { e: Entry; fresh: boolean }) {
-  const { duo, name, say } = useKit();
+  const { duo, name, say, snap } = useKit();
   const url = usePhoto(duo, e.photoPath);
   const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+
+  useEffect(() => {
+    if (!confirm) return;
+    const t = window.setTimeout(() => setConfirm(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirm]);
+
+  async function remove() {
+    if (!confirm) return setConfirm(true);
+    setBusy(true);
+    try {
+      const remaining = snap.entries.filter((x) => x.id !== e.id);
+      await duo.removeEntry(e.id);
+      // If this was the latest dinner, its cuisine goes back on the menu.
+      await duo.update((g) => afterStampRemoved(g, e, remaining)).catch(() => {});
+      say(`${e.cuisine} is off the passport.`, 'dice');
+    } catch (err) {
+      say(errText(err), 'dice');
+      setBusy(false);
+      setConfirm(false);
+    }
+  }
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -27,9 +50,9 @@ function EntryCard({ e, fresh }: { e: Entry; fresh: boolean }) {
     try {
       const small = await shrinkPhoto(file);
       await duo.setPhoto(e.id, small);
-      say('Photo added to the passport.', 'cleo');
+      say('Photo added to the passport.', 'chef');
     } catch (err) {
-      say(err instanceof Error && /photo|file/i.test(err.message) ? err.message : "That photo didn't save. Try again.", 'cleo');
+      say(err instanceof Error && /photo|file/i.test(err.message) ? err.message : "That photo didn't save. Try again.", 'chef');
     }
     setBusy(false);
   }
@@ -64,6 +87,9 @@ function EntryCard({ e, fresh }: { e: Entry; fresh: boolean }) {
         </div>
         <div className="stamp" aria-hidden="true">{initials(e.cuisine)}<span>stamped</span></div>
       </div>
+      <button type="button" className="linkish start" disabled={busy} onClick={() => void remove()}>
+        {confirm ? 'Tap again to remove it for good' : 'Remove from passport'}
+      </button>
     </article>
   );
 }
@@ -90,7 +116,7 @@ export function PassportScreen() {
       </div>
       {es.length === 0 ? (
         <div className="card center">
-          <Cat kind="cleo" size={84} hat />
+          <Cat role="chef" size={84} hat />
           <h2>No stamps yet</h2>
           <p className="muted">After your first dinner, tap "Dinner's done" and it lands here. Then add a photo of the plate.</p>
         </div>

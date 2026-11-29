@@ -1,52 +1,14 @@
-// Kitchen settings: your partner's invite code, notifications, names, and your account.
-import { useEffect, useState, type FormEvent } from 'react';
-import type { PushState } from '../backend/types';
-import { renameCooks } from '../game/rules';
+// The shared kitchen: invite code, your cats, names, whose turn it is, and your own cuisines.
+// Phone and account settings live behind the gear.
+import { useState, type FormEvent } from 'react';
+import { LATEST } from '../changelog';
+import { ROLE_LABEL, ROLES, catForRole } from '../game/cats';
+import { cancelRound, removeCustomCuisine, renameCooks, setNextPicker } from '../game/rules';
+import type { GameState, Slot } from '../game/types';
 import { errText, useKit } from '../kit';
-import { Cat } from '../ui/Cat';
-import { BellIcon } from '../ui/icons';
-
-const PUSH_TEXT: Record<PushState, string> = {
-  on: "On. This phone gets a ping when your partner seals, opens, or calls for help.",
-  off: 'Get a ping on this phone when your partner seals an envelope, opens it, or calls the lifeline.',
-  blocked: 'Notifications are blocked for this app. Turn them on in your phone settings, then come back.',
-  'needs-install': 'On iPhone, add this app to your Home Screen first: tap Share, then "Add to Home Screen". Open it from there and turn notifications on.',
-  unsupported: "This browser can't show notifications. Try Chrome on Android, or the Home Screen app on iPhone.",
-  'not-configured': 'Notifications aren’t set up for this kitchen yet.',
-};
-
-function Notifications() {
-  const { duo, say } = useKit();
-  const [state, setState] = useState<PushState | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    duo.pushState().then((s) => { if (live) setState(s); }, () => { if (live) setState('unsupported'); });
-    return () => { live = false; };
-  }, [duo]);
-
-  async function enable() {
-    setBusy(true);
-    try {
-      const s = await duo.enablePush();
-      setState(s);
-      if (s === 'on') say("Notifications are on. You'll hear about your envelope.", 'cleo');
-    } catch (e) {
-      say(errText(e), 'cleo');
-    }
-    setBusy(false);
-  }
-
-  if (!state) return null;
-  return (
-    <section className="card">
-      <div className="row"><BellIcon /><h3 className="grow">Notifications</h3></div>
-      <p className="small muted">{PUSH_TEXT[state]}</p>
-      {state === 'off' && <button className="btn" type="button" disabled={busy} onClick={enable}>{busy ? 'One moment...' : 'Turn on notifications'}</button>}
-    </section>
-  );
-}
+import { usePrefs } from '../prefs';
+import { Cat, CatRow } from '../ui/Cat';
+import { GearIcon } from '../ui/icons';
 
 function Invite() {
   const { snap, name, them, say } = useKit();
@@ -55,14 +17,14 @@ function Invite() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(code!);
-      say('Code copied.', 'maple');
+      say('Code copied.', 'guard');
     } catch {
-      say('Press and hold the code to copy it.', 'maple');
+      say('Press and hold the code to copy it.', 'guard');
     }
   }
   return (
     <section className="card center">
-      <Cat kind="maple" size={64} />
+      <Cat role="guard" size={64} />
       <h3>{snap.partnerJoined ? 'Your kitchen code' : `Invite ${name(them)}`}</h3>
       <p className="invite" aria-label={`Kitchen code ${code.split('').join(' ')}`}>{code}</p>
       <p className="small muted">
@@ -71,6 +33,22 @@ function Invite() {
           : `Send ${name(them)} the link to this app and this code. They make their own account, then choose "I have a code".`}
       </p>
       <button className="btn ghost" type="button" onClick={copy}>Copy code</button>
+    </section>
+  );
+}
+
+function OurCats() {
+  const { game, go } = useKit();
+  return (
+    <section className="card">
+      <div className="row">
+        <h3 className="grow">Our cats</h3>
+        <CatRow size={40} />
+      </div>
+      <ul className="small muted" style={{ margin: 0, paddingLeft: 20 }}>
+        {ROLES.map((r) => <li key={r}>{ROLE_LABEL[r]}: <strong>{catForRole(game.cats, r).name}</strong></li>)}
+      </ul>
+      <button className="btn ghost" type="button" onClick={() => go('cats')}>Change our cats</button>
     </section>
   );
 }
@@ -89,7 +67,7 @@ function Names() {
     setBusy(true);
     try {
       await duo.update((cur) => renameCooks(cur, { a, b }));
-      say('Names saved.', 'nellie');
+      say('Names saved.', 'dice');
     } catch (e2) {
       setErr(errText(e2));
     }
@@ -115,16 +93,109 @@ function Names() {
   );
 }
 
+/** Fix-ups for tests and changes of plan: whose turn it is, or calling off an envelope. */
+function Turns() {
+  const { duo, game, name, say } = useKit();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const r = game.round;
+
+  async function run(fn: (g: GameState) => GameState, done: string) {
+    setBusy(true);
+    try {
+      await duo.update(fn);
+      say(done, 'dice');
+    } catch (e) {
+      say(errText(e), 'dice');
+    }
+    setBusy(false);
+    setConfirm(false);
+  }
+
+  return (
+    <section className="card">
+      <h3>Turns</h3>
+      {r ? (
+        <>
+          <p className="small muted">
+            {r.cuisine} night is {r.status === 'sealed' ? 'sealed' : 'open'}. Calling it off clears the envelope without a passport stamp,
+            and {name(r.picker)} picks again.{r.wild ? ' The wild card comes back too.' : ''}
+          </p>
+          {confirm ? (
+            <button className="btn ghost" type="button" disabled={busy} onClick={() => run(cancelRound, 'Envelope called off.')}>
+              Tap again to call off {r.cuisine} night
+            </button>
+          ) : (
+            <button className="linkish start" type="button" onClick={() => setConfirm(true)}>Call off this weekend's envelope</button>
+          )}
+        </>
+      ) : (
+        <div className="stack">
+          <span className="lab">Who picks next?</span>
+          <div className="seg" role="group" aria-label="Who picks next">
+            {(['a', 'b'] as Slot[]).map((s) => (
+              <button key={s} type="button" disabled={busy} aria-pressed={game.nextPicker === s}
+                onClick={() => game.nextPicker !== s && run((g) => setNextPicker(g, s), `${name(s)} picks next.`)}>
+                {name(s)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function OwnCuisines() {
+  const { duo, game, say } = useKit();
+  const [confirm, setConfirm] = useState<string | null>(null);
+  if (!game.customCuisines.length) return null;
+
+  async function remove(c: string) {
+    if (confirm !== c) return setConfirm(c);
+    setConfirm(null);
+    try {
+      await duo.update((g) => removeCustomCuisine(g, c));
+      say(`${c} is off your list.`, 'dice');
+    } catch (e) {
+      say(errText(e), 'dice');
+    }
+  }
+
+  return (
+    <section className="card">
+      <h3>Your own cuisines</h3>
+      <p className="small muted">Cuisines you added on the Pick screen. Removing one doesn't touch your passport.</p>
+      <div className="stack">
+        {game.customCuisines.map((c) => (
+          <div key={c} className="row">
+            <span className="grow" style={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{c}</span>
+            <button type="button" className="linkish" onClick={() => void remove(c)}>{confirm === c ? 'Tap to remove' : 'Remove'}</button>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function KitchenScreen() {
-  const { duo, snap, me, them, name, go } = useKit();
+  const { duo, name, them, go } = useKit();
+  const prefs = usePrefs();
   const [confirmReset, setConfirmReset] = useState(false);
   const practice = duo.kind === 'practice';
+  const news = prefs.seenVersion !== LATEST;
 
   return (
     <>
-      <div className="stack tight">
-        <p className="eyebrow">Settings</p>
-        <h1>Our kitchen</h1>
+      <div className="page-head">
+        <div className="grow stack tight">
+          <p className="eyebrow">Shared by you both</p>
+          <h1>Our kitchen</h1>
+        </div>
+        <button type="button" className="icon-btn" aria-label={news ? 'Settings, with new updates' : 'Settings'} onClick={() => go('settings')}>
+          <GearIcon />
+          {news && <span className="dot" />}
+        </button>
       </div>
       {practice ? (
         <section className="card">
@@ -138,20 +209,12 @@ export function KitchenScreen() {
           )}
         </section>
       ) : (
-        <>
-          <Invite />
-          <Notifications />
-        </>
+        <Invite />
       )}
+      <OurCats />
+      <Turns />
+      <OwnCuisines />
       <Names />
-      {!practice && (
-        <section className="card">
-          <h3>Account</h3>
-          <p className="small muted">Signed in as {snap.email ?? 'you'}. You're {name(me)} in this kitchen.</p>
-          <button className="btn ghost" type="button" onClick={() => void duo.signOut()}>Sign out</button>
-        </section>
-      )}
-      <p className="small muted" style={{ textAlign: 'center' }}>Duo Kitchens {__APP_VERSION__}</p>
     </>
   );
 }

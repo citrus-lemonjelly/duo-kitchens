@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { DEFAULT_CATS } from '../game/cats';
 import { wildAvailable } from '../game/rules';
 import type { Entry } from '../game/types';
 import { useKit } from '../kit';
-import { Cat } from '../ui/Cat';
+import { Cat, CatRow, useCats } from '../ui/Cat';
 import { Paw } from '../ui/icons';
 import { usePhoto } from '../ui/usePhoto';
 
@@ -27,18 +28,18 @@ function Nudge() {
     setBusy(true);
     const sent = await duo.ping('nudge');
     setBusy(false);
-    if (sent > 0) say(`Nudge sent to ${name(r.cook)}'s phone.`, 'maple');
+    if (sent > 0) say(`Nudge sent to ${name(r.cook)}'s phone.`, 'guard');
     else {
       setShowText(true);
-      say(`${name(r.cook)} hasn't turned on notifications yet. Send the text instead.`, 'maple');
+      say(`${name(r.cook)} hasn't turned on notifications yet. Send the text instead.`, 'guard');
     }
   }
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      say('Copied. Paste it into a text.', 'maple');
+      say('Copied. Paste it into a text.', 'guard');
     } catch {
-      say('Select the text and copy it.', 'maple');
+      say('Select the text and copy it.', 'guard');
     }
   }
 
@@ -59,6 +60,7 @@ function Nudge() {
 
 export function HomeScreen() {
   const { game: g, me, them, name, go, snap } = useKit();
+  const { dice } = useCats();
   const r = g.round;
   let hero;
 
@@ -66,7 +68,7 @@ export function HomeScreen() {
     hero =
       g.nextPicker === me ? (
         <div className="card center">
-          <Cat kind="cleo" size={92} hat />
+          <Cat role="chef" size={92} hat />
           <p className="eyebrow">This weekend</p>
           <h2>Your turn to pick</h2>
           <p className="muted">{name(them)} cooks whatever you choose.</p>
@@ -74,7 +76,7 @@ export function HomeScreen() {
         </div>
       ) : (
         <div className="card center">
-          <div className="breathe"><Cat kind="nellie" size={92} /></div>
+          <div className="breathe"><Cat role="dice" size={92} /></div>
           <p className="eyebrow">This weekend</p>
           <h2>{name(them)} is picking</h2>
           <p className="muted">Your envelope will show up here once it's sealed. Keep an apron handy.</p>
@@ -95,7 +97,7 @@ export function HomeScreen() {
       ) : (
         <div className="card">
           <div className="row">
-            <Cat kind="maple" size={64} />
+            <Cat role="guard" size={64} />
             <div className="grow stack tight"><p className="eyebrow">Sealed</p><h2>Waiting for {name(r.cook)}</h2></div>
           </div>
           <p className="muted">{r.cuisine} night is in the envelope. {name(r.cook)} opens it when they're ready to cook.</p>
@@ -106,7 +108,7 @@ export function HomeScreen() {
     hero =
       r.cook === me ? (
         <div className="card center">
-          <Cat kind="maple" size={84} hat />
+          <Cat role="guard" size={84} hat />
           <p className="eyebrow">Cook night</p>
           <h2>{r.recipe}</h2>
           <p className="muted">{r.cuisine} night. The kitchen is yours.</p>
@@ -115,7 +117,7 @@ export function HomeScreen() {
       ) : (
         <div className="card">
           <div className="row">
-            <Cat kind="cleo" size={64} />
+            <Cat role="chef" size={64} />
             <div className="grow stack tight"><p className="eyebrow">Opened</p><h2>{name(r.cook)} is cooking</h2></div>
           </div>
           <p className="muted">{r.recipe}, {r.cuisine} night.</p>
@@ -145,6 +147,15 @@ export function HomeScreen() {
         </button>
       )}
       {hero}
+      {JSON.stringify(g.cats) === JSON.stringify(DEFAULT_CATS) && (
+        <button type="button" className="soft row" style={{ font: 'inherit', color: 'inherit', textAlign: 'left', border: 'none', cursor: 'pointer' }} onClick={() => go('cats')}>
+          <CatRow size={40} />
+          <span className="stack tight">
+            <strong>Have cats of your own?</strong>
+            <span className="small muted">Make the kitchen cats look like yours. Tap to change them.</span>
+          </span>
+        </button>
+      )}
       {g.lastCuisine && (
         <div className="soft">
           <strong>{g.lastCuisine} is off the menu</strong>
@@ -152,10 +163,10 @@ export function HomeScreen() {
         </div>
       )}
       <div className="soft row">
-        <Cat kind="nellie" size={48} />
+        <Cat role="dice" size={48} />
         <div className="stack tight">
           <strong>Wild card</strong>
-          <span className="small muted">{wildOk ? 'Ready. One roll a month, and Nellie rolls the dice.' : 'Used this month. It comes back next month.'}</span>
+          <span className="small muted">{wildOk ? `Ready. One roll a month, and ${dice.name} rolls the dice.` : 'Used this month. It comes back next month.'}</span>
         </div>
       </div>
       <div className="card">

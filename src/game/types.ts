@@ -1,5 +1,16 @@
+import type { CoatId, CollarId, EyeId } from './cats';
+
 /** Each kitchen has two cooks, 'a' and 'b'. */
 export type Slot = 'a' | 'b';
+
+/** One of the kitchen's cats, built from presets. */
+export interface HouseCat {
+  id: string;
+  name: string;
+  coat: CoatId;
+  eyes: EyeId;
+  collar: CollarId;
+}
 
 export interface Lifeline {
   task: string;
@@ -35,6 +46,8 @@ export interface GameState {
   /** "YYYY-MM" of the last wild card roll. One per month. */
   wildMonth: string | null;
   round: Round | null;
+  /** 1-3 cats, in job order: head chef, dice roller, envelope guard. */
+  cats: HouseCat[];
 }
 
 /** A stamped dinner in the passport. */
