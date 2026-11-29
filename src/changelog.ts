@@ -7,6 +7,20 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.3.0',
+    date: 'November 2026',
+    notes: [
+      'A new stationery look: kraft envelopes, wax seals, lined recipe cards and postmark stamps.',
+      'Home fits on one screen, and picking starts from there. The tabs are down to Home, Passport and Kitchen.',
+      'A streak counter for weekends in a row, and a note from your dice cat about the wild card.',
+      'Your cats are all over the place now: peeking over the envelope, napping on the passport, approving recipes.',
+      'The passport is a booklet of stamps, with cuisines you have never tried listed underneath.',
+      'Home greets you with a luggage tag that says whether you are the picker or the cook this week.',
+      'Pen-and-ink touches: hand-drawn outlines on cards, underlined headings and notes in the margin.',
+      'Settings is on Home too, behind the gear.',
+    ],
+  },
+  {
     version: '0.2.0',
     date: 'November 2026',
     notes: [

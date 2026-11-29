@@ -9,6 +9,7 @@ import { errText, useKit } from '../kit';
 import { usePrefs } from '../prefs';
 import { Cat, CatRow } from '../ui/Cat';
 import { GearIcon } from '../ui/icons';
+import { Notation } from '../ui/Notation';
 
 function Invite() {
   const { snap, name, them, say } = useKit();
@@ -189,8 +190,8 @@ export function KitchenScreen() {
     <>
       <div className="page-head">
         <div className="grow stack tight">
-          <p className="eyebrow">Shared by you both</p>
           <h1>Our kitchen</h1>
+          <span style={{ marginTop: 8 }}><Notation arrow={false}>shared by you both</Notation></span>
         </div>
         <button type="button" className="icon-btn" aria-label={news ? 'Settings, with new updates' : 'Settings'} onClick={() => go('settings')}>
           <GearIcon />

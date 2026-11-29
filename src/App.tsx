@@ -19,7 +19,7 @@ import { setPrefs, usePrefs, wantsReducedMotion } from './prefs';
 import { CatsScreen } from './screens/Cats';
 import { SettingsScreen } from './screens/Settings';
 import { Cat, CatsContext } from './ui/Cat';
-import { HomeIcon, KitchenIcon, Leaf, PassportIcon, Paw, PickIcon } from './ui/icons';
+import { HomeIcon, KitchenIcon, Leaf, PassportIcon, Paw } from './ui/icons';
 import { UpdateBanner } from './ui/UpdateBanner';
 
 /** Tells you what your partner just did, the moment it syncs. */
@@ -95,7 +95,12 @@ export function App({ duo }: { duo: Duo }) {
     window.clearTimeout(leavesT.current);
     leavesT.current = window.setTimeout(() => setLeaves(0), 5200);
   }, [reduced]);
+  // Where you came from, so Settings can send you back to Home or the Kitchen.
+  const viewRef = useRef<View>('home');
+  const prevRef = useRef<View>('home');
   const go = useCallback((v: View) => {
+    if (v !== viewRef.current) prevRef.current = viewRef.current;
+    viewRef.current = v;
     setView(v);
     window.scrollTo(0, 0);
   }, []);
@@ -168,7 +173,7 @@ export function App({ duo }: { duo: Duo }) {
 
   const kit: Kit = {
     duo, snap, game, me, them: other(me), name, go, say, stampOverlay, hideOverlay, dropLeaves,
-    draft, setDraft, seal, setSeal, highlight, setHighlight, reduced,
+    draft, setDraft, seal, setSeal, highlight, setHighlight, reduced, prev: prevRef.current,
   };
 
   const screens: Record<View, ReactNode> = {
@@ -185,10 +190,13 @@ export function App({ duo }: { duo: Duo }) {
 
   const r = game.round;
   const tabs: Array<{ id: View; label: string; icon: ReactNode; dot: boolean; also: View[] }> = [
-    { id: 'home', label: 'Home', icon: <HomeIcon />, dot: !!r && r.cook === me && r.status === 'sealed', also: ['envelope', 'cook'] },
-    { id: 'pick', label: 'Pick', icon: <PickIcon />, dot: !r && game.nextPicker === me, also: ['seal'] },
+    {
+      id: 'home', label: 'Home', icon: <HomeIcon />,
+      dot: (!!r && r.cook === me && r.status === 'sealed') || (!r && game.nextPicker === me),
+      also: ['pick', 'seal', 'envelope', 'cook', ...(prevRef.current === 'home' && view === 'settings' ? (['settings'] as View[]) : [])],
+    },
     { id: 'passport', label: 'Passport', icon: <PassportIcon />, dot: false, also: [] },
-    { id: 'kitchen', label: 'Kitchen', icon: <KitchenIcon />, dot: !snap.partnerJoined || unseenNews, also: ['settings', 'cats'] },
+    { id: 'kitchen', label: 'Kitchen', icon: <KitchenIcon />, dot: !snap.partnerJoined || unseenNews, also: [...(prevRef.current === 'home' && view === 'settings' ? [] : (['settings'] as View[])), 'cats'] },
   ];
 
   return withCats(

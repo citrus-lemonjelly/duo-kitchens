@@ -6,6 +6,8 @@ import { EMPTY_SEAL, errText, useKit } from '../kit';
 import type { Role } from '../game/cats';
 import { Cat, useCats } from '../ui/Cat';
 import { DiceIcon, Paw, PlusIcon } from '../ui/icons';
+import { Notation } from '../ui/Notation';
+import { Postmark } from '../ui/Postmark';
 
 function NotYourTurn({ cat, title, body }: { cat: Role; title: string; body: string }) {
   const { go } = useKit();
@@ -78,9 +80,11 @@ export function PickScreen() {
   return (
     <>
       <div className="stack" style={{ gap: 4 }}>
-        <p className="eyebrow">Your turn to pick</p>
-        <h1>What's for dinner?</h1>
-        <p className="muted">Choose a cuisine. {name(other(me))} cooks it.</p>
+        <span className="hand">Your turn to pick</span>
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <h1>What's for dinner?</h1>
+          <Notation>{name(other(me))} cooks it</Notation>
+        </div>
       </div>
       <div className="chips">
         {allCuisines(g).map((c) => {
@@ -134,6 +138,7 @@ export function PickScreen() {
 
 export function SealScreen() {
   const { duo, game: g, me, name, draft, setDraft, seal, setSeal, go, stampOverlay, hideOverlay, reduced } = useKit();
+  const { chef, dice, guard } = useCats();
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const recipeRef = useRef<HTMLInputElement>(null);
@@ -193,27 +198,49 @@ export function SealScreen() {
     }
   }
 
+  const recipeOk = seal.recipe.trim().length > 0;
+
   return (
     <>
-      <div className="stack" style={{ gap: 4 }}>
-        <button type="button" className="linkish start" onClick={() => go('pick')} disabled={draft.wild}>
-          {draft.cuisine} night{draft.wild ? '' : ' · change'}
-        </button>
-        <h1>Seal the envelope</h1>
-        <p className="muted">{name(other(me))} sees this when they open it.</p>
-        {draft.wild && <div className="tags"><span className="tag rose">Wild card pick</span></div>}
+      <div className="stack tight">
+        <span className="hand">Your pick for {name(other(me))}</span>
+        <h1>Fill the envelope</h1>
+      </div>
+      <div className="pick-row">
+        <Postmark cuisine={draft.cuisine ?? ""} size={72}>
+          <Cat role="dice" size={40} />
+        </Postmark>
+        <div className="grow stack tight">
+          <strong style={{ fontFamily: 'var(--display)', fontSize: 19 }}>{draft.cuisine} night</strong>
+          <span className="hand" style={{ fontSize: 19 }}>{draft.wild ? `rolled by ${dice.name}, no take-backs` : `${dice.name} approves the choice`}</span>
+        </div>
+        {!draft.wild && <button type="button" className="linkish" onClick={() => go('pick')}>Change</button>}
       </div>
       <form className="stack loose" onSubmit={submit} noValidate>
-        {field('recipe', 'Recipe', 'What are they making?')}
-        {field('link', 'Recipe link or notes', 'Paste a link, or write the steps', true)}
-        <div className="soft" style={{ gap: 12 }}>
-          <div className="row"><Cat role="chef" size={44} /><h3>Set the scene</h3></div>
-          {field('playlist', 'Playlist', "What's playing?")}
-          {field('drinks', 'Drinks', 'What are we sipping?')}
-          {field('table', 'Table', 'How should it look?')}
-        </div>
+        <section className="ruled" aria-label="Recipe">
+          {field('recipe', 'Recipe', 'What are they making?')}
+          {field('link', 'Recipe link or notes', 'Paste a link, or write the steps', true)}
+          {recipeOk && (
+            <div className="approve rise">
+              <span className="hand">Chef {chef.name} approves</span>
+              <Cat role="chef" size={40} hat />
+            </div>
+          )}
+        </section>
+        <details className="scene">
+          <summary>Set the scene (optional)</summary>
+          <div>
+            {field('playlist', 'Playlist', "What's playing?")}
+            {field('drinks', 'Drinks', 'What are we sipping?')}
+            {field('table', 'Table', 'How should it look?')}
+          </div>
+        </details>
         {err && <p className="err" role="alert">{err}</p>}
-        <button className="btn" type="submit" disabled={busy}><Paw size={22} />Seal it with a paw</button>
+        <div className="seal-foot">
+          <button className="wax-btn" type="submit" disabled={busy} aria-label="Seal the envelope"><Paw size={46} color="#F7D9E0" /></button>
+          <strong>Press to seal</strong>
+          <span className="small muted">{name(other(me))} gets a ping. {guard.name} guards the lifeline.</span>
+        </div>
       </form>
     </>
   );

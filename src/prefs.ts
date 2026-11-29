@@ -107,7 +107,7 @@ export function applyPrefs() {
   const bars = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
   bars.forEach((m) => {
     if (!m.dataset.original) m.dataset.original = m.content;
-    m.content = prefs.theme === 'system' ? m.dataset.original : dark ? '#241917' : '#FBEAE6';
+    m.content = prefs.theme === 'system' ? m.dataset.original : dark ? '#241917' : '#F6EADF';
   });
 }
 

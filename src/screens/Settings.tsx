@@ -15,11 +15,13 @@ const PUSH_TEXT: Record<PushState, string> = {
   'not-configured': 'Notifications aren’t set up for this kitchen yet.',
 };
 
-export function BackTo({ label = 'Kitchen' }: { label?: string }) {
-  const { go } = useKit();
+/** Back to Home or the Kitchen, whichever you came from. */
+export function BackTo() {
+  const { go, prev } = useKit();
+  const to = prev === 'home' ? 'home' : 'kitchen';
   return (
-    <button type="button" className="linkish start row" style={{ gap: 4, textDecoration: 'none' }} onClick={() => go('kitchen')}>
-      <BackIcon />{label}
+    <button type="button" className="linkish start row" style={{ gap: 4, textDecoration: 'none' }} onClick={() => go(to)}>
+      <BackIcon />{to === 'home' ? 'Home' : 'Kitchen'}
     </button>
   );
 }

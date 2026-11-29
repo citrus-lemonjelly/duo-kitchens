@@ -25,6 +25,8 @@ export interface Kit {
   highlight: string | null;
   setHighlight(id: string | null): void;
   reduced: boolean;
+  /** The screen before this one. */
+  prev: View;
 }
 
 export const KitContext = createContext<Kit | null>(null);

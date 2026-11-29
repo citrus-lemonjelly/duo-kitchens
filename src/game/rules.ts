@@ -256,3 +256,32 @@ export function initials(s: string): string {
   const one = w[0] ?? '?';
   return one.slice(0, 2).replace(/^./, (c) => c.toUpperCase());
 }
+
+/** Monday-to-Sunday week number in local time, for counting weekends in a row. */
+function weekNo(d: Date): number {
+  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+  return Math.floor((day + 3) / 7); // 1 Jan 1970 was a Thursday
+}
+
+/** Weekends in a row with a passport stamp, counting back from this week (or last week, if this one isn't stamped yet). */
+export function weekStreak(cookedAt: string[], now: Date): number {
+  const weeks = new Set<number>();
+  for (const iso of cookedAt) {
+    const d = new Date(iso);
+    if (!Number.isNaN(d.getTime())) weeks.add(weekNo(d));
+  }
+  let w = weekNo(now);
+  if (!weeks.has(w)) w -= 1;
+  let n = 0;
+  while (weeks.has(w)) {
+    n += 1;
+    w -= 1;
+  }
+  return n;
+}
+
+/** Base cuisines you haven't stamped yet, in menu order. */
+export function neverBeen(stamped: string[]): string[] {
+  const done = new Set(stamped.map((c) => c.trim().toLowerCase()));
+  return BASE_CUISINES.filter((c) => !done.has(c.toLowerCase()));
+}

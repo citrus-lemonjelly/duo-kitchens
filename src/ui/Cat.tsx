@@ -165,7 +165,7 @@ function Points({ c }: { c: Coat }) {
 const MARKS: Record<Pattern, (p: { c: Coat }) => React.ReactNode> = { patches: Patches, tabby: Tabby, solid: Solid, tuxedo: Tuxedo, points: Points };
 
 /** Draws one cat. */
-export function CatFace({ cat, size = 64, hat = false, className }: { cat: HouseCat; size?: number; hat?: boolean; className?: string }) {
+export function CatFace({ cat, size = 64, hat = false, sleepy = false, className }: { cat: HouseCat; size?: number; hat?: boolean; sleepy?: boolean; className?: string }) {
   const c = COATS[cat.coat] ?? COATS['orange-tabby'];
   const eye = EYES[cat.eyes] ?? EYES.gold;
   const collar = COLLARS[cat.collar]?.color ?? null;
@@ -173,7 +173,7 @@ export function CatFace({ cat, size = 64, hat = false, className }: { cat: House
   const Marks = MARKS[c.pattern];
   const dark = c.base === '#2B2523';
   return (
-    <svg className={`cat${className ? ` ${className}` : ''}`} viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={cat.name + (hat ? ' in a chef hat' : '')}>
+    <svg className={`cat${className ? ` ${className}` : ''}`} viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={cat.name + (hat ? ' in a chef hat' : '') + (sleepy ? ', napping' : '')}>
       <defs>
         <clipPath id={clip}>
           <path d={HEAD} />
@@ -186,8 +186,14 @@ export function CatFace({ cat, size = 64, hat = false, className }: { cat: House
       <path d={HEAD} fill={c.base} />
       <g clipPath={`url(#${clip})`}><Marks c={c} /></g>
       <path d={HEAD} fill="none" stroke={OL} strokeWidth={5} />
-      <Eye x={72} outer={eye.outer} inner={eye.inner} />
-      <Eye x={128} outer={eye.outer} inner={eye.inner} />
+      {sleepy ? (
+        <path d="M58 120 q14 12 28 0 M114 120 q14 12 28 0" stroke="#2A1E18" strokeWidth={5} strokeLinecap="round" fill="none" />
+      ) : (
+        <>
+          <Eye x={72} outer={eye.outer} inner={eye.inner} />
+          <Eye x={128} outer={eye.outer} inner={eye.inner} />
+        </>
+      )}
       <path d="M90 140 Q100 136 110 140 Q109 148 100 152 Q91 148 90 140 Z" fill={c.nose} stroke={c.noseLine} strokeWidth={2.5} strokeLinejoin="round" />
       <path d="M100 152 v4 M100 156 q-6 7 -13 3 M100 156 q6 7 13 3" stroke={dark && c.pattern === 'solid' ? '#9A8A86' : OL} strokeWidth={3} strokeLinecap="round" fill="none" />
       <path d="M62 152 h-36 M62 160 l-34 8 M138 152 h36 M138 160 l34 8" stroke={dark ? '#D8CCC8' : '#8A6A60'} strokeWidth={2.5} strokeLinecap="round" opacity={0.75} fill="none" />
@@ -239,5 +245,34 @@ export function CatRow({ size = 44, hat = false }: { size?: number; hat?: boolea
     <div className="cats">
       {order.map((c) => <CatFace key={c.id} cat={c} size={size} hat={hat && c === cats[0]} />)}
     </div>
+  );
+}
+
+const coatBase = (cat: HouseCat) => (COATS[cat.coat] ?? COATS['orange-tabby']).base;
+
+/** A cat hanging over the top edge of a card, paws first. */
+export function PeekCat({ role, size = 64, hat = false, className }: { role: Role; size?: number; hat?: boolean; className?: string }) {
+  const cats = useContext(CatsContext);
+  const cat = catForRole(cats, role);
+  const base = coatBase(cat);
+  return (
+    <span className={`peek${className ? ` ${className}` : ''}`} style={{ width: size, height: Math.round(size * 1.08) }}>
+      <CatFace cat={cat} size={size} hat={hat} />
+      <span className="pw l" style={{ background: base }} />
+      <span className="pw r" style={{ background: base }} />
+    </span>
+  );
+}
+
+/** A cat curled up asleep. */
+export function NapCat({ role, size = 44 }: { role: Role; size?: number }) {
+  const cats = useContext(CatsContext);
+  const cat = catForRole(cats, role);
+  return (
+    <span className="nap" style={{ width: Math.round(size * 2.1), height: Math.round(size * 1.2) }}>
+      <span className="nap-body" style={{ background: coatBase(cat) }} />
+      <CatFace cat={cat} size={size} sleepy />
+      <span className="zz" aria-hidden="true">z z</span>
+    </span>
   );
 }

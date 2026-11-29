@@ -67,7 +67,7 @@ export function EnvelopeScreen() {
   return (
     <>
       <div className="stack" style={{ gap: 4 }}>
-        <p className="eyebrow">This weekend's dinner</p>
+        <span className="hand">This weekend's dinner</span>
         <h1>{opened ? `${r.cuisine} night!` : "Something's cooking..."}</h1>
       </div>
       <div className="stage">

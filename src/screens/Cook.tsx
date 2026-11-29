@@ -70,7 +70,7 @@ export function CookScreen() {
   return (
     <>
       <div className="stack" style={{ gap: 4 }}>
-        <p className="eyebrow">Cook night · {r.cuisine}</p>
+        <span className="hand">Cook night · {r.cuisine}</span>
         <h1>{r.recipe}</h1>
         <p className="muted">Picked by {name(r.picker)}, cooked by {name(r.cook)}.</p>
       </div>

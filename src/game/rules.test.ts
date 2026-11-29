@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   RuleError, addCustomCuisine, afterStampRemoved, cancelRound, removeCustomCuisine, setNextPicker, allCuisines, callLifeline, emptyGame, finishRound, initials,
-  isOffMenu, monthKey, normalizeGame, openRound, renameCooks, rollPool, sealRound, setCats, wildAvailable,
+  isOffMenu, monthKey, normalizeGame, openRound, renameCooks, rollPool, sealRound, setCats, wildAvailable, weekStreak, neverBeen,
 } from './rules';
 import { catForRole, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
 import type { Entry, GameState, SealFields } from './types';
@@ -195,5 +195,29 @@ describe('cleaning up', () => {
     expect(setNextPicker(start(), 'b').nextPicker).toBe('b');
     const sealed = sealRound(start(), 'a', { cuisine: 'Thai', wild: false }, fields(), NOV, 'r1');
     expect(() => setNextPicker(sealed, 'b')).toThrow(RuleError);
+  });
+});
+
+describe('streaks and the passport', () => {
+  const at = (y: number, m: number, d: number) => new Date(y, m, d, 19, 0).toISOString();
+  it('counts weekends in a row, starting this week or last', () => {
+    const sat = new Date(2026, 10, 28, 12); // Saturday 28 Nov
+    expect(weekStreak([], sat)).toBe(0);
+    expect(weekStreak([at(2026, 10, 28), at(2026, 10, 21), at(2026, 10, 14)], sat)).toBe(3);
+    // Not stamped yet this week: last week's run still counts.
+    expect(weekStreak([at(2026, 10, 21), at(2026, 10, 14)], sat)).toBe(2);
+    // A missed week breaks it.
+    expect(weekStreak([at(2026, 10, 28), at(2026, 10, 14)], sat)).toBe(1);
+    expect(weekStreak([at(2026, 10, 7)], sat)).toBe(0);
+  });
+  it('treats Sunday as the same weekend as Saturday', () => {
+    const mon = new Date(2026, 10, 30, 9); // Monday after
+    expect(weekStreak([at(2026, 10, 29), at(2026, 10, 21)], mon)).toBe(2);
+  });
+  it('lists cuisines not stamped yet', () => {
+    const left = neverBeen(['mexican', 'Thai ']);
+    expect(left).not.toContain('Mexican');
+    expect(left).not.toContain('Thai');
+    expect(left[0]).toBe('Japanese');
   });
 });

@@ -1,21 +1,14 @@
-import { useState } from 'react';
+// Home fits on one screen: this weekend's envelope, three ticket stubs, a note from the dice cat, and the passport strip.
+import { useState, type ReactNode } from 'react';
+import { LATEST } from '../changelog';
 import { DEFAULT_CATS } from '../game/cats';
-import { wildAvailable } from '../game/rules';
-import type { Entry } from '../game/types';
+import { initials, weekStreak, wildAvailable } from '../game/rules';
 import { useKit } from '../kit';
-import { Cat, CatRow, useCats } from '../ui/Cat';
-import { Paw } from '../ui/icons';
-import { usePhoto } from '../ui/usePhoto';
-
-function Tile({ e }: { e: Entry }) {
-  const { duo } = useKit();
-  const url = usePhoto(duo, e.photoPath);
-  return url ? (
-    <div className="tile pic"><img src={url} alt={`${e.cuisine}: ${e.recipe}`} /></div>
-  ) : (
-    <div className="tile">{e.cuisine}</div>
-  );
-}
+import { usePrefs } from '../prefs';
+import { Cat, NapCat, PeekCat, useCats } from '../ui/Cat';
+import { GearIcon, Paw } from '../ui/icons';
+import { Notation } from '../ui/Notation';
+import { Postmark } from '../ui/Postmark';
 
 function Nudge() {
   const { duo, game, name, say } = useKit();
@@ -46,140 +39,182 @@ function Nudge() {
   return (
     <>
       {duo.kind === 'cloud' && (
-        <button className="btn ghost" type="button" onClick={nudge} disabled={busy}>{busy ? 'Sending...' : `Nudge ${name(r.cook)}`}</button>
+        <div className="env-actions">
+          <button className="btn ghost small" type="button" onClick={nudge} disabled={busy}>{busy ? 'Sending...' : `Nudge ${name(r.cook)}`}</button>
+        </div>
       )}
       {(showText || duo.kind === 'practice') && (
         <>
           <div className="soft"><p className="small" style={{ userSelect: 'all' }}>{text}</p></div>
-          <button className="linkish" type="button" onClick={copy}>Copy nudge text</button>
+          <button className="linkish start" type="button" onClick={copy}>Copy nudge text</button>
         </>
       )}
     </>
   );
 }
 
-export function HomeScreen() {
-  const { game: g, me, them, name, go, snap } = useKit();
-  const { dice } = useCats();
-  const r = g.round;
-  let hero;
+/** The kraft envelope at the top of Home. The head chef always peeks over it. */
+function Envelope({ wax, post, eyebrow, title, note, children }: {
+  wax: boolean; post: string; eyebrow: string; title: string; note?: string; children?: ReactNode;
+}) {
+  return (
+    <section className={`paper-env${wax ? '' : ' plain'}`} aria-label="This weekend's envelope">
+      <svg className="flap" viewBox="0 0 354 92" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,0 354,0 177,88" /></svg>
+      <PeekCat role="chef" size={62} hat className="env-peek" />
+      {wax && <span className="wax" aria-hidden="true"><Paw size={30} color="#F7D9E0" /></span>}
+      <span className="post" aria-hidden="true">{post}</span>
+      <p className="eyebrow">{eyebrow}</p>
+      <h2>{title}</h2>
+      {note && <p className="hand">{note}</p>}
+      {children}
+    </section>
+  );
+}
 
+function Hero() {
+  const { game: g, me, them, name, go } = useKit();
+  const { guard } = useCats();
+  const r = g.round;
   if (!r) {
-    hero =
-      g.nextPicker === me ? (
-        <div className="card center">
-          <Cat role="chef" size={92} hat />
-          <p className="eyebrow">This weekend</p>
-          <h2>Your turn to pick</h2>
-          <p className="muted">{name(them)} cooks whatever you choose.</p>
-          <button className="btn" type="button" onClick={() => go('pick')}>Pick a cuisine</button>
+    return g.nextPicker === me ? (
+      <Envelope wax={false} post="?" eyebrow="This weekend" title="Your turn to pick" note={`${name(them)} cooks whatever you choose.`}>
+        <div className="env-actions"><button className="btn" type="button" onClick={() => go('pick')}>Pick a cuisine</button></div>
+      </Envelope>
+    ) : (
+      <Envelope wax={false} post="?" eyebrow="This weekend" title={`${name(them)} is picking`} note="Your envelope lands here once it's sealed." />
+    );
+  }
+  if (r.status === 'sealed') {
+    return r.cook === me ? (
+      <Envelope wax post="?" eyebrow="This weekend" title={`${name(r.picker)} sealed your envelope`} note={`${guard.name} has been guarding it. Your lifeline is ready.`}>
+        <div className="env-actions"><button className="btn" type="button" onClick={() => go('envelope')}>Break the seal</button></div>
+      </Envelope>
+    ) : (
+      <Envelope wax post={initials(r.cuisine)} eyebrow="Sealed" title={`Waiting for ${name(r.cook)}`} note={`${r.cuisine} night is tucked inside.`}>
+        <Nudge />
+      </Envelope>
+    );
+  }
+  return r.cook === me ? (
+    <Envelope wax={false} post={initials(r.cuisine)} eyebrow={`Cook night · ${r.cuisine}`} title={r.recipe} note="The kitchen is yours.">
+      <div className="env-actions"><button className="btn" type="button" onClick={() => go('cook')}>Let's cook</button></div>
+    </Envelope>
+  ) : (
+    <Envelope wax={false} post={initials(r.cuisine)} eyebrow="Opened" title={`${name(r.cook)} is cooking`} note={`${r.recipe}, ${r.cuisine} night.`}>
+      {r.lifeline && (
+        <div className="soft">
+          <strong>Lifeline called: {r.lifeline.task}.</strong>
+          <span className="small muted">You're up, sous-chef.</span>
         </div>
-      ) : (
-        <div className="card center">
-          <div className="breathe"><Cat role="dice" size={92} /></div>
-          <p className="eyebrow">This weekend</p>
-          <h2>{name(them)} is picking</h2>
-          <p className="muted">Your envelope will show up here once it's sealed. Keep an apron handy.</p>
-        </div>
-      );
-  } else if (r.status === 'sealed') {
-    hero =
-      r.cook === me ? (
-        <button type="button" className="card center hero-btn" onClick={() => go('envelope')}>
-          <p className="eyebrow">New</p>
-          <div className="mini-env" aria-hidden="true">
-            <div className="b" /><div className="f" /><div className="s"><Paw size={20} /></div>
-          </div>
-          <h2>Your envelope has arrived</h2>
-          <p className="muted">{name(r.picker)} picked this weekend's dinner. You're cooking.</p>
-          <span className="btn">Open it</span>
-        </button>
-      ) : (
-        <div className="card">
-          <div className="row">
-            <Cat role="guard" size={64} />
-            <div className="grow stack tight"><p className="eyebrow">Sealed</p><h2>Waiting for {name(r.cook)}</h2></div>
-          </div>
-          <p className="muted">{r.cuisine} night is in the envelope. {name(r.cook)} opens it when they're ready to cook.</p>
-          <Nudge />
-        </div>
-      );
+      )}
+      <div className="env-actions"><button className="btn ghost small" type="button" onClick={() => go('cook')}>See tonight's plan</button></div>
+    </Envelope>
+  );
+}
+
+/** A note from the dice cat: set up your own cats, or what's up with the wild card. */
+function DiceNote() {
+  const { game: g, me, go } = useKit();
+  const { dice } = useCats();
+  const defaults = JSON.stringify(g.cats) === JSON.stringify(DEFAULT_CATS);
+  const wildOk = wildAvailable(g, new Date());
+  const myPick = !g.round && g.nextPicker === me;
+
+  let title: string;
+  let body: string;
+  let onClick: (() => void) | undefined;
+  if (defaults) {
+    title = 'Have cats of your own?';
+    body = 'Tap to make the kitchen cats look like yours.';
+    onClick = () => go('cats');
+  } else if (myPick && wildOk) {
+    title = 'Feeling lucky?';
+    body = `Let ${dice.name} roll the wild card when you pick. Once a month, no take-backs.`;
+    onClick = () => go('pick');
+  } else if (wildOk) {
+    title = 'The wild card is ready';
+    body = `Whoever picks next can let ${dice.name} roll the dice.`;
   } else {
-    hero =
-      r.cook === me ? (
-        <div className="card center">
-          <Cat role="guard" size={84} hat />
-          <p className="eyebrow">Cook night</p>
-          <h2>{r.recipe}</h2>
-          <p className="muted">{r.cuisine} night. The kitchen is yours.</p>
-          <button className="btn" type="button" onClick={() => go('cook')}>Let's cook</button>
-        </div>
-      ) : (
-        <div className="card">
-          <div className="row">
-            <Cat role="chef" size={64} />
-            <div className="grow stack tight"><p className="eyebrow">Opened</p><h2>{name(r.cook)} is cooking</h2></div>
-          </div>
-          <p className="muted">{r.recipe}, {r.cuisine} night.</p>
-          {r.lifeline && (
-            <div className="soft">
-              <strong>Lifeline called: {r.lifeline.task}.</strong>
-              <span className="small muted">You're up, sous-chef.</span>
-            </div>
-          )}
-          <button className="btn ghost" type="button" onClick={() => go('cook')}>See tonight's plan</button>
-        </div>
-      );
+    title = 'Wild card used';
+    body = `${dice.name} gets the dice back next month.`;
   }
 
-  const wildOk = wildAvailable(g, new Date());
-  const recent = snap.entries.slice(0, 4);
+  const inner = (
+    <>
+      <span className="grow stack tight">
+        <span className="hand">{dice.name}'s note</span>
+        <span className="t">{title}</span>
+        <span className="small muted">{body}</span>
+      </span>
+      <Cat role="dice" size={58} />
+    </>
+  );
+  return onClick ? (
+    <button type="button" className="ruled row" onClick={onClick}>{inner}</button>
+  ) : (
+    <section className="ruled row" aria-label={`${dice.name}'s note`}>{inner}</section>
+  );
+}
+
+export function HomeScreen() {
+  const { game: g, me, them, name, go, snap } = useKit();
+  const prefs = usePrefs();
+  const news = prefs.seenVersion !== LATEST;
+  const now = new Date();
+  const wildOk = wildAvailable(g, now);
+  const streak = weekStreak(snap.entries.map((e) => e.cookedAt), now);
+  const recent = snap.entries.slice(0, 3);
+  const weekend = snap.entries.length + 1;
+  const today = now.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  // Your job this weekend: whoever picks (or is due to pick) the envelope, or whoever cooks it.
+  const role = (g.round ? g.round.picker === me : g.nextPicker === me) ? 'picker' : 'cook';
 
   return (
     <>
-      <div className="stack tight">
-        <p className="eyebrow">Duo Kitchens</p>
-        <h1>Hi {name(me)}</h1>
-      </div>
+      <header className="page-head">
+        <div className="grow stack tight" style={{ alignItems: 'flex-start' }}>
+          <p className="hand">Weekend no. {weekend} · {today}</p>
+          <div className="luggage">
+            <svg className="string" width="40" height="30" viewBox="0 0 40 30" aria-hidden="true"><path d="M38 16C26 4 14 28 2 10" /></svg>
+            <div className="tag-edge">
+              <div className="tag-body">
+                <span className="hole" aria-hidden="true" />
+                <span className={`tag-role ${role}`}>This week · {role === 'picker' ? 'Picker' : 'Cook'}</span>
+                <h1>Hi, {name(me)}!</h1>
+              </div>
+            </div>
+            <PeekCat role="guard" size={42} className="tag-cat" />
+          </div>
+        </div>
+        <button type="button" className="icon-btn" aria-label={news ? 'Settings, with new updates' : 'Settings'} onClick={() => go('settings')}>
+          <GearIcon />
+          {news && <span className="dot" />}
+        </button>
+      </header>
       {!snap.partnerJoined && (
-        <button type="button" className="banner" style={{ textAlign: 'left', font: 'inherit', cursor: 'pointer' }} onClick={() => go('kitchen')}>
+        <button type="button" className="banner" style={{ textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }} onClick={() => go('kitchen')}>
           {name(them)} hasn't joined yet. Tap here for your kitchen code.
         </button>
       )}
-      {hero}
-      {JSON.stringify(g.cats) === JSON.stringify(DEFAULT_CATS) && (
-        <button type="button" className="soft row" style={{ font: 'inherit', color: 'inherit', textAlign: 'left', border: 'none', cursor: 'pointer' }} onClick={() => go('cats')}>
-          <CatRow size={40} />
-          <span className="stack tight">
-            <strong>Have cats of your own?</strong>
-            <span className="small muted">Make the kitchen cats look like yours. Tap to change them.</span>
-          </span>
-        </button>
-      )}
-      {g.lastCuisine && (
-        <div className="soft">
-          <strong>{g.lastCuisine} is off the menu</strong>
-          <span className="small muted">That was last time's cuisine.</span>
-        </div>
-      )}
-      <div className="soft row">
-        <Cat role="dice" size={48} />
-        <div className="stack tight">
-          <strong>Wild card</strong>
-          <span className="small muted">{wildOk ? `Ready. One roll a month, and ${dice.name} rolls the dice.` : 'Used this month. It comes back next month.'}</span>
-        </div>
+      <Hero />
+      <div className="stubs">
+        <div className="stub"><span>Off the menu</span><strong>{g.lastCuisine ?? 'None'}</strong></div>
+        <div className="stub"><span>Wild card</span><strong>{wildOk ? 'Unused' : 'Used'}</strong></div>
+        <div className="stub"><span>Streak</span><strong>{streak ? `${streak} ${streak === 1 ? 'weekend' : 'weekends'}` : 'Starts now'}</strong></div>
       </div>
-      <div className="card">
-        <div className="row">
-          <h3 className="grow">Our passport</h3>
+      <DiceNote />
+      <section className="strip" aria-label="Passport">
+        <div className="row" style={{ gap: 8 }}>
+          <h2>Passport</h2>
+          <span className="grow"><Notation>{snap.entries.length} {snap.entries.length === 1 ? 'stamp' : 'stamps'} so far</Notation></span>
           <button type="button" className="linkish" onClick={() => go('passport')}>See all</button>
         </div>
-        {recent.length ? (
-          <div className="tiles">{recent.map((e) => <Tile key={e.id} e={e} />)}</div>
-        ) : (
-          <p className="muted small">Your first stamp lands after your first dinner.</p>
-        )}
-      </div>
+        <div className="pm-row">
+          {recent.map((e) => <Postmark key={e.id} cuisine={e.cuisine} date={e.cookedAt} size={68} />)}
+          {!recent.length && <p className="small muted grow">Your first stamp lands after your first dinner.</p>}
+          <NapCat role="guard" size={42} />
+        </div>
+      </section>
     </>
   );
 }
