@@ -24,3 +24,12 @@ export function findersFor(cuisine: string): Finder[] {
     { name: 'The web', url: `https://www.google.com/search?q=${encodeURIComponent(`${name} dinner recipe`)}` },
   ];
 }
+
+/** The first web link in some text: "Check out Pad Thai on Tasty! https://tasty.co/..." → the link. */
+export function linkIn(text: string): string | null {
+  const m = /https?:\/\/[^\s<>"']+/i.exec(text);
+  if (m) return m[0].replace(/[).,!?;:]+$/, '');
+  const bare = text.trim();
+  // A bare address with no spaces, like "tasty.co/recipe/pad-thai".
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(bare) ? `https://${bare}` : null;
+}

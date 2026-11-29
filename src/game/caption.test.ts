@@ -70,3 +70,14 @@ describe('finding a recipe to import', () => {
     expect(findersFor('  ')).toEqual([]);
   });
 });
+
+describe('finding the link in pasted text', () => {
+  it('pulls the link out of shared text', async () => {
+    const { linkIn } = await import('./finders');
+    expect(linkIn('Check out Pad Thai on Tasty! https://tasty.co/recipe/pad-thai.')).toBe('https://tasty.co/recipe/pad-thai');
+    expect(linkIn('  https://www.budgetbytes.com/x/  ')).toBe('https://www.budgetbytes.com/x/');
+    expect(linkIn('tasty.co/recipe/pad-thai')).toBe('https://tasty.co/recipe/pad-thai');
+    expect(linkIn('just some words')).toBeNull();
+    expect(linkIn('')).toBeNull();
+  });
+});

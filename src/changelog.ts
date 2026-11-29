@@ -7,6 +7,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.4.2',
+    date: 'November 2026',
+    notes: [
+      'A Paste button for recipe links: copy the link from the recipe page, come back and tap Paste. It imports straight away.',
+      'Shared text with a link inside, like "Check out Pad Thai on Tasty! https://...", imports too.',
+    ],
+  },
+  {
     version: '0.4.1',
     date: 'November 2026',
     notes: [

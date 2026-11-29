@@ -2,7 +2,7 @@
 // Instagram/TikTok caption. The "?" explains how each one works.
 import { useState, type KeyboardEvent } from 'react';
 import { CAPTION_MAX, sortCaption } from '../game/caption';
-import { findersFor } from '../game/finders';
+import { findersFor, linkIn } from '../game/finders';
 import { LIMITS, other } from '../game/rules';
 import { errText, useKit } from '../kit';
 
@@ -21,6 +21,7 @@ export function RecipeImport() {
   const [help, setHelp] = useState(false);
   const card = seal.card;
   const finders = findersFor(draft.cuisine ?? '');
+  const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
 
   function fill(title: string, link: string, next: NonNullable<typeof card>) {
     setSeal({
@@ -31,12 +32,15 @@ export function RecipeImport() {
     });
   }
 
-  async function importLink() {
-    const link = url.trim();
-    if (!link) {
+  async function importLink(from = url) {
+    const text = from.trim();
+    if (!text) {
       setErr('Paste the link to a recipe page first.');
       return;
     }
+    // Shared text often wraps the link in words: "Check out Pad Thai on Tasty! https://..."
+    const link = linkIn(text) ?? text;
+    if (link !== from) setUrl(link);
     if (busy) return;
     setBusy(true);
     setErr('');
@@ -48,6 +52,23 @@ export function RecipeImport() {
       setErr(errText(e));
     }
     setBusy(false);
+  }
+
+  // iPhones ask "Paste?" the first time; that tap counts as the go-ahead.
+  async function pasteAndImport() {
+    setErr('');
+    let text = '';
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      setErr("Couldn't read what you copied. Press and hold in the box, tap Paste, then Import.");
+      return;
+    }
+    if (!linkIn(text)) {
+      setErr("What you copied isn't a link. In the recipe page, tap the share button, then Copy, and try again.");
+      return;
+    }
+    await importLink(text);
   }
 
   function importCaption() {
@@ -103,7 +124,7 @@ export function RecipeImport() {
       {help && (
         <div className="help-note rise" id="import-help">
           <p><strong>From a link</strong> is for recipe websites. Paste the page's link and tap Import. Most recipe sites publish their recipes in a standard format for search engines, and Duo Kitchens reads that: the name, time, servings, ingredients and steps. A few sites block it.</p>
-          <p>Not sure what to make? The links under the box search a few recipe sites for {draft.cuisine ?? 'your cuisine'}. They open in your browser; copy the link of a recipe you like and come back.</p>
+          <p>Not sure what to make? The links under the box search a few recipe sites for {draft.cuisine ?? 'your cuisine'}. They open in a browser window. When you find a recipe you like, tap that window's share button (the square with an arrow), then Copy. Tap Done to come back, then tap Paste here and the recipe comes in.</p>
           <p><strong>Paste a caption</strong> is for Instagram, TikTok and YouTube. Those apps don't let other apps read posts, so copy the caption from the post and paste it in. Duo Kitchens sorts it into ingredients and steps. Add the post's link too, and {name(other(me))} gets a button to watch the video.</p>
           <p>{name(other(me))} sees it all on cook night, once the envelope is open, with a checklist for the ingredients. If the recipe is only in the video, write it in the notes.</p>
         </div>
@@ -130,7 +151,11 @@ export function RecipeImport() {
                 value={url} maxLength={600} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => onKey(e, () => void importLink())}
                 aria-describedby={err ? 'import-err' : undefined}
               />
-              <button className="btn small" type="button" disabled={busy} onClick={() => void importLink()}>{busy ? 'Reading...' : 'Import'}</button>
+              {!url.trim() && canPaste ? (
+                <button className="btn small" type="button" disabled={busy} onClick={() => void pasteAndImport()}>{busy ? 'Reading...' : 'Paste'}</button>
+              ) : (
+                <button className="btn small" type="button" disabled={busy} onClick={() => void importLink()}>{busy ? 'Reading...' : 'Import'}</button>
+              )}
             </div>
           ) : null}
           {mode === 'link' && finders.length > 0 && (
@@ -141,7 +166,7 @@ export function RecipeImport() {
                   <a key={f.name} className="finder" href={f.url} target="_blank" rel="noopener noreferrer">{f.name}</a>
                 ))}
               </div>
-              <span className="small muted">Copy the link of one you like, come back here and tap Import.</span>
+              <span className="small muted">Found one? Tap the share button (the square with an arrow), then Copy. Come back here and tap {canPaste ? 'Paste' : 'Import'}.</span>
             </div>
           )}
           {mode === 'caption' && (
