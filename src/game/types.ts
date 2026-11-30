@@ -114,3 +114,28 @@ export interface SealFields {
   card: RecipeCard | null;
   shareList: boolean;
 }
+
+/**
+ * One row of the shared grocery list. A recipe on the list, an item you added yourself, a pantry
+ * staple, or a mark on a list line: "got" (in the basket), "have" (already in the kitchen) or
+ * "need" (a staple you've run out of). Marks name the line in `text`.
+ */
+export type GroceryKind = 'recipe' | 'extra' | 'staple' | 'got' | 'have' | 'need';
+
+export interface GroceryRow {
+  id: string;
+  kind: GroceryKind;
+  text: string;
+  cuisine: string;
+  ingredients: string[];
+  /** How many the recipe makes as written, or null when it doesn't say. */
+  makes: number | null;
+  /** How many you're cooking for. */
+  servings: number;
+  done: boolean;
+  addedBy: Slot;
+  addedAt: string;
+}
+
+export type NewGrocery = Pick<GroceryRow, 'kind' | 'text'> & Partial<Pick<GroceryRow, 'cuisine' | 'ingredients' | 'makes' | 'servings'>>;
+export type GroceryPatch = Partial<Pick<GroceryRow, 'makes' | 'servings' | 'done'>>;

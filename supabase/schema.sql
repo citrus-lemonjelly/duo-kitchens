@@ -66,6 +66,27 @@ create table if not exists public.saved_recipes (
 );
 create index if not exists saved_recipes_kitchen_idx on public.saved_recipes (kitchen_id, created_at desc);
 
+-- 0.7.0: the shared grocery list. Recipes on it (with their ingredients and how many you're
+-- cooking for), items you add yourself, pantry staples, and marks on list lines ("got" it,
+-- "have" it already, "need" a staple you've run out of).
+create table if not exists public.grocery_items (
+  id uuid primary key default gen_random_uuid(),
+  kitchen_id uuid not null references public.kitchens (id) on delete cascade,
+  kind text not null check (kind in ('recipe', 'extra', 'staple', 'got', 'have', 'need')),
+  text text not null check (char_length(text) between 1 and 240),
+  cuisine text not null default '' check (char_length(cuisine) <= 40),
+  ingredients jsonb not null default '[]'::jsonb check (jsonb_typeof(ingredients) = 'array' and pg_column_size(ingredients) < 32000),
+  makes int check (makes is null or makes between 1 and 50),
+  servings int not null default 2 check (servings between 1 and 50),
+  done boolean not null default false,
+  added_by text not null check (added_by in ('a', 'b')),
+  created_at timestamptz not null default now()
+);
+create index if not exists grocery_items_kitchen_idx on public.grocery_items (kitchen_id, created_at);
+-- A line is ticked (or a staple added) once, however many times both phones tap it.
+create unique index if not exists grocery_items_mark_idx on public.grocery_items (kitchen_id, kind, lower(text))
+  where kind in ('staple', 'got', 'have', 'need');
+
 -- One row per phone/browser that turned on notifications.
 create table if not exists public.push_subscriptions (
   endpoint text primary key check (char_length(endpoint) <= 1000),
@@ -117,6 +138,7 @@ alter table public.kitchen_state enable row level security;
 alter table public.passport_entries enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.saved_recipes enable row level security;
+alter table public.grocery_items enable row level security;
 
 drop policy if exists "members read kitchen" on public.kitchens;
 create policy "members read kitchen" on public.kitchens
@@ -176,6 +198,28 @@ drop policy if exists "members remove saved" on public.saved_recipes;
 create policy "members remove saved" on public.saved_recipes
   for delete to authenticated using (public.is_member(kitchen_id));
 
+drop policy if exists "members read groceries" on public.grocery_items;
+create policy "members read groceries" on public.grocery_items
+  for select to authenticated using (public.is_member(kitchen_id));
+
+-- You can only add to the list as yourself.
+drop policy if exists "members add groceries" on public.grocery_items;
+create policy "members add groceries" on public.grocery_items
+  for insert to authenticated with check (
+    public.is_member(kitchen_id)
+    and added_by = (select m.slot from public.kitchen_members m where m.kitchen_id = grocery_items.kitchen_id and m.user_id = auth.uid())
+  );
+
+drop policy if exists "members edit groceries" on public.grocery_items;
+create policy "members edit groceries" on public.grocery_items
+  for update to authenticated
+  using (public.is_member(kitchen_id))
+  with check (public.is_member(kitchen_id));
+
+drop policy if exists "members remove groceries" on public.grocery_items;
+create policy "members remove groceries" on public.grocery_items
+  for delete to authenticated using (public.is_member(kitchen_id));
+
 drop policy if exists "own push subscriptions" on public.push_subscriptions;
 create policy "own push subscriptions" on public.push_subscriptions
   for all to authenticated
@@ -183,7 +227,7 @@ create policy "own push subscriptions" on public.push_subscriptions
   with check (user_id = auth.uid() and public.is_member(kitchen_id));
 
 -- Signed-out visitors get nothing. Kitchens and members are only created through the functions below.
-revoke all on public.kitchens, public.kitchen_members, public.kitchen_state, public.passport_entries, public.push_subscriptions, public.saved_recipes from anon;
+revoke all on public.kitchens, public.kitchen_members, public.kitchen_state, public.passport_entries, public.push_subscriptions, public.saved_recipes, public.grocery_items from anon;
 revoke insert, update, delete on public.kitchens, public.kitchen_members from authenticated;
 revoke insert, delete on public.kitchen_state from authenticated;
 
@@ -365,6 +409,12 @@ end $$;
 do $$
 begin
   alter publication supabase_realtime add table public.saved_recipes;
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.grocery_items;
 exception when duplicate_object then null;
 end $$;
 

@@ -2,9 +2,9 @@
 // passport rows, private photo storage, realtime updates, and web push.
 import { createClient, type RealtimeChannel, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_CATS } from '../game/cats';
-import { cleanCard, cleanLine, cleanRecipe, cleanReview, cleanSaved, finishRound, normalizeGame } from '../game/rules';
-import type { Entry, GameState, SavedRecipe, Slot } from '../game/types';
-import { byNewest, emptySnapshot, savedNewest, type Duo, type DuoSnapshot, type ImportedRecipe, type PingKind, type PushState } from './types';
+import { cleanCard, cleanGrocery, cleanGroceryPatch, cleanLine, cleanRecipe, cleanReview, cleanSaved, finishRound, normalizeGame, normalizeGrocery } from '../game/rules';
+import type { Entry, GameState, GroceryRow, SavedRecipe, Slot } from '../game/types';
+import { byNewest, emptySnapshot, groceryOldest, savedNewest, type Duo, type DuoSnapshot, type ImportedRecipe, type PingKind, type PushState } from './types';
 
 /** What to say when a recipe link can't be read, by the reason the import function gives. */
 const IMPORT_ERRORS: Record<string, string> = {
@@ -74,6 +74,33 @@ const toSaved = (r: SavedRow): SavedRecipe => ({
   addedBy: slotOf(r.added_by),
   savedAt: r.created_at,
 });
+
+interface GroceryDbRow {
+  id: string;
+  kind: string;
+  text: string;
+  cuisine: string | null;
+  ingredients: unknown;
+  makes: number | null;
+  servings: number | null;
+  done: boolean | null;
+  added_by: string;
+  created_at: string;
+}
+const GROCERY_COLS = 'id, kind, text, cuisine, ingredients, makes, servings, done, added_by, created_at';
+const toGrocery = (r: GroceryDbRow): GroceryRow | null =>
+  normalizeGrocery({
+    id: r.id,
+    kind: r.kind as GroceryRow['kind'],
+    text: r.text,
+    cuisine: r.cuisine ?? '',
+    ingredients: Array.isArray(r.ingredients) ? (r.ingredients as string[]) : [],
+    makes: r.makes,
+    servings: r.servings ?? 2,
+    done: !!r.done,
+    addedBy: slotOf(r.added_by),
+    addedAt: r.created_at,
+  });
 
 /** This phone's time zone, so weekly reminders arrive on Thursday evening where you are. */
 const timeZone = () => {
@@ -145,6 +172,12 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
     set({ saved: [r, ...rest].sort(savedNewest) });
   }
 
+  function upsertGrocery(r: GroceryRow | null) {
+    if (!r) return;
+    const rest = snap.groceries.filter((x) => x.id !== r.id);
+    set({ groceries: [...rest, r].sort(groceryOldest) });
+  }
+
   function teardown() {
     if (channel) void sb.removeChannel(channel);
     channel = null;
@@ -162,11 +195,12 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
     const k = kitchenId;
     if (!k) return;
     try {
-      const [st, en, mem, sv] = await Promise.all([
+      const [st, en, mem, sv, gr] = await Promise.all([
         fetchState(k),
         sb.from('passport_entries').select(ENTRY_COLS).eq('kitchen_id', k).order('cooked_at', { ascending: false }).limit(300),
         sb.from('kitchen_members').select('slot').eq('kitchen_id', k),
         sb.from('saved_recipes').select(SAVED_COLS).eq('kitchen_id', k).order('created_at', { ascending: false }).limit(500),
+        sb.from('grocery_items').select(GROCERY_COLS).eq('kitchen_id', k).order('created_at', { ascending: true }).limit(600),
       ]);
       if (k !== kitchenId) return;
       if (st.version >= version) {
@@ -177,6 +211,8 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       if (!mem.error) set({ partnerJoined: (mem.data ?? []).length >= 2 });
       // Before the saved_recipes table exists this errors, and the book just shows no saved recipes.
       if (!sv.error) set({ saved: (sv.data as SavedRow[]).map(toSaved) });
+      // The same for the grocery list before its table exists.
+      if (!gr.error) set({ groceries: (gr.data as GroceryDbRow[]).map(toGrocery).filter((r): r is GroceryRow => !!r) });
     } catch {
       /* keep showing what we have; the next refresh will catch up */
     }
@@ -206,6 +242,14 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
           if (id) set({ saved: snap.saved.filter((r) => r.id !== id) });
         } else {
           upsertSaved(toSaved(p.new as SavedRow));
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'grocery_items', filter: `kitchen_id=eq.${k}` }, (p) => {
+        if (p.eventType === 'DELETE') {
+          const id = (p.old as { id?: string }).id;
+          if (id) set({ groceries: snap.groceries.filter((r) => r.id !== id) });
+        } else {
+          upsertGrocery(toGrocery(p.new as GroceryDbRow));
         }
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'kitchen_members', filter: `kitchen_id=eq.${k}` }, () => {
@@ -470,6 +514,70 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       const { error } = await sb.from('saved_recipes').delete().eq('id', id);
       if (error) throw friendly(error);
       set({ saved: snap.saved.filter((r) => r.id !== id) });
+    },
+
+    async addGrocery(input) {
+      const k = kitchenId;
+      const me = snap.me;
+      if (!k || !me) throw new Error('Join a kitchen to keep a grocery list.');
+      const c = cleanGrocery(input);
+      if (c.kind !== 'recipe' && c.kind !== 'extra') {
+        const same = snap.groceries.find((g) => g.kind === c.kind && g.text.toLowerCase() === c.text.toLowerCase());
+        if (same) return same.id;
+      }
+      const { data, error } = await sb.from('grocery_items').insert({ ...c, kitchen_id: k, added_by: me }).select(GROCERY_COLS).single();
+      if (error) throw friendly(error);
+      const r = toGrocery(data as GroceryDbRow);
+      upsertGrocery(r);
+      return r?.id ?? '';
+    },
+
+    async updateGrocery(id, patch) {
+      const p = cleanGroceryPatch(patch);
+      const before = snap.groceries.find((g) => g.id === id);
+      if (before) upsertGrocery({ ...before, ...p }); // ticks feel instant; the realtime echo confirms
+      const { data, error } = await sb.from('grocery_items').update(p).eq('id', id).select(GROCERY_COLS).single();
+      if (error) {
+        if (before) upsertGrocery(before);
+        throw friendly(error);
+      }
+      upsertGrocery(toGrocery(data as GroceryDbRow));
+    },
+
+    async removeGrocery(id) {
+      const { error } = await sb.from('grocery_items').delete().eq('id', id);
+      if (error) throw friendly(error);
+      set({ groceries: snap.groceries.filter((r) => r.id !== id) });
+    },
+
+    async markGrocery(kind, key, on) {
+      const k = kitchenId;
+      const me = snap.me;
+      if (!k || !me) throw new Error('Join a kitchen to keep a grocery list.');
+      const marks = snap.groceries.filter((g) => g.kind === kind && g.text === key);
+      if (on) {
+        if (marks.length) return;
+        const c = cleanGrocery({ kind, text: key });
+        const { data, error } = await sb.from('grocery_items').insert({ ...c, kitchen_id: k, added_by: me }).select(GROCERY_COLS).single();
+        // Both phones ticked the same line at once: it's ticked either way.
+        if (error && (error as { code?: string }).code !== '23505') throw friendly(error);
+        if (data) upsertGrocery(toGrocery(data as GroceryDbRow));
+      } else {
+        set({ groceries: snap.groceries.filter((g) => !(g.kind === kind && g.text === key)) });
+        const { error } = await sb.from('grocery_items').delete().eq('kitchen_id', k).eq('kind', kind).eq('text', key);
+        if (error) {
+          set({ groceries: [...snap.groceries, ...marks].sort(groceryOldest) });
+          throw friendly(error);
+        }
+      }
+    },
+
+    async clearGroceries() {
+      const k = kitchenId;
+      if (!k) return;
+      const { error } = await sb.from('grocery_items').delete().eq('kitchen_id', k).neq('kind', 'staple');
+      if (error) throw friendly(error);
+      set({ groceries: snap.groceries.filter((g) => g.kind === 'staple') });
     },
 
     async removeEntry(entryId) {

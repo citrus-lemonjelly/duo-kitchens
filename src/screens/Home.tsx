@@ -1,6 +1,7 @@
 // Home fits on one screen: this weekend's envelope, three ticket stubs, a note from the dice cat, and the passport strip.
 import { useState, type ReactNode } from 'react';
 import { LATEST } from '../changelog';
+import { onThisDay } from '../game/calendar';
 import { DEFAULT_CATS } from '../game/cats';
 import { initials, shoppingOpen, shoppingOpens, weekStreak, wildAvailable } from '../game/rules';
 import { useKit } from '../kit';
@@ -10,6 +11,9 @@ import { Cat, NapCat, PeekCat, useCats } from '../ui/Cat';
 import { CartIcon, GearIcon, Paw } from '../ui/icons';
 import { Notation } from '../ui/Notation';
 import { Postmark } from '../ui/Postmark';
+import { AddToGroceries } from '../ui/AddToGroceries';
+import { usePhoto } from '../ui/usePhoto';
+import { Paws, useCookAgain } from './Passport';
 
 function Nudge() {
   const { duo, game, name, say } = useKit();
@@ -197,6 +201,33 @@ function usePrompt() {
   return null;
 }
 
+/** A dinner cooked on this date in an earlier year, with a way to cook it again or shop for it. */
+function OnThisDay() {
+  const { duo, snap, go } = useKit();
+  const { can, again } = useCookAgain();
+  const e = onThisDay(snap.entries, new Date())[0];
+  const src = usePhoto(duo, e?.photoPath ?? null);
+  if (!e) return null;
+  const years = new Date().getFullYear() - new Date(e.cookedAt).getFullYear();
+  return (
+    <section className="card otd" aria-label="On this day">
+      <div className="row" style={{ gap: 12 }}>
+        {src ? <img className="otd-photo" src={src} alt="" /> : <Postmark cuisine={e.cuisine} size={64} />}
+        <span className="stack tight grow">
+          <span className="eyebrow">On this day · {years === 1 ? 'a year ago' : `${years} years ago`}</span>
+          <span className="t">{e.recipe}</span>
+          {e.rating ? <Paws n={e.rating} size={14} /> : <span className="small muted">{e.cuisine}</span>}
+        </span>
+      </div>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        {can && <button type="button" className="btn small" onClick={() => again(e)}>Cook it again</button>}
+        <AddToGroceries title={e.recipe} cuisine={e.cuisine} card={e.card} remember={(c) => duo.setRecipe(e.id, e.link.trim(), c)} />
+        <button type="button" className="linkish" onClick={() => go('calendar')}>Calendar</button>
+      </div>
+    </section>
+  );
+}
+
 export function HomeScreen() {
   const { game: g, me, them, name, go, snap } = useKit();
   const prefs = usePrefs();
@@ -245,6 +276,7 @@ export function HomeScreen() {
         <div className="stub"><span>Streak</span><strong>{streak ? `${streak} ${streak === 1 ? 'weekend' : 'weekends'}` : 'Starts now'}</strong></div>
       </div>
       {prompt ?? <DiceNote />}
+      <OnThisDay />
       <section className="strip" aria-label="Passport">
         <div className="row" style={{ gap: 8 }}>
           <h2>Passport</h2>

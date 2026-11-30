@@ -7,6 +7,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.7.0',
+    date: 'December 2026',
+    notes: [
+      'The Recipes tab now has three pages: Recipes, Calendar and Groceries.',
+      'Calendar: every dinner on the day you cooked it, with its plate photo. Tap a day to see it, cook it again, or shop for it. Each month ends with its tally: dinners, new cuisines, paws, the top plate and who cooked.',
+      'Grocery list, shared live between both phones: add any recipe from the book or the calendar, and everything you need is added up and sorted by aisle.',
+      'Cooking for: each recipe on the list scales to how many you’re feeding (2 to start). Cooking ahead? Turn it up. If a recipe doesn’t say how many it makes, the app asks once and remembers.',
+      'Tick things off as you shop, mark what you already have, add your own items, and share the list to Notes or a message.',
+      'Pantry staples: set the things you always have in Settings, and the list folds them out of the way.',
+      'On this day: Home shows what you cooked on this date in an earlier year.',
+    ],
+  },
+  {
     version: '0.6.0',
     date: 'December 2026',
     notes: [

@@ -2,9 +2,10 @@
 import { useEffect, useState } from 'react';
 import type { PushState } from '../backend/types';
 import { CHANGELOG, LATEST } from '../changelog';
+import { SUGGESTED_STAPLES } from '../game/grocery';
 import { errText, useKit } from '../kit';
 import { ACCENTS, getPrefs, isDark, setPrefs, usePrefs, type Accent, type Motion, type Theme } from '../prefs';
-import { BackIcon, BellIcon } from '../ui/icons';
+import { BackIcon, BellIcon, CloseIcon, PlusIcon } from '../ui/icons';
 
 const PUSH_TEXT: Record<PushState, string> = {
   on: 'On. This phone gets a ping when your partner seals, opens, or calls for help.',
@@ -15,13 +16,56 @@ const PUSH_TEXT: Record<PushState, string> = {
   'not-configured': 'Notifications aren’t set up for this kitchen yet.',
 };
 
+/** Things you always have in, shared by the kitchen. The grocery list folds them away. */
+function Staples() {
+  const { duo, snap, say } = useKit();
+  const [text, setText] = useState('');
+  const staples = snap.groceries.filter((g) => g.kind === 'staple');
+  const have = new Set(staples.map((g) => g.text.toLowerCase()));
+  const ideas = SUGGESTED_STAPLES.filter((x) => !have.has(x));
+  const act = (p: Promise<unknown>) => p.catch((e) => say(errText(e), 'dice'));
+
+  async function add(t: string) {
+    if (!t.trim()) return;
+    await act(duo.addGrocery({ kind: 'staple', text: t.trim().toLowerCase() }));
+    setText('');
+  }
+
+  return (
+    <section className="card" aria-labelledby="staples-h">
+      <h3 id="staples-h">Pantry staples</h3>
+      <p className="small muted">Things you always have in. The grocery list ticks them off and folds them into one line, for both of you.</p>
+      {staples.length > 0 && (
+        <ul className="staples" aria-label="Your staples">
+          {staples.map((g) => (
+            <li key={g.id} className="tag">
+              {g.text}
+              <button type="button" className="tag-x" aria-label={`Remove ${g.text}`} onClick={() => void act(duo.removeGrocery(g.id))}><CloseIcon /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {ideas.length > 0 && (
+        <div className="staples" aria-label="Ideas">
+          {ideas.map((x) => <button key={x} type="button" className="tag idea" onClick={() => void add(x)}>+ {x}</button>)}
+        </div>
+      )}
+      <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); void add(text); }}>
+        <label className="vh" htmlFor="staple-new">Add a staple</label>
+        <input id="staple-new" className="field grow" maxLength={60} autoComplete="off" placeholder="Rice, honey..." value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="submit" className="btn small" disabled={!text.trim()}><PlusIcon />Add</button>
+      </form>
+    </section>
+  );
+}
+
 /** Back to Home or the Kitchen, whichever you came from. */
 export function BackTo() {
   const { go, prev } = useKit();
-  const to = prev === 'home' ? 'home' : 'kitchen';
+  const to = prev === 'home' || prev === 'groceries' ? prev : 'kitchen';
   return (
     <button type="button" className="linkish start row" style={{ gap: 4, textDecoration: 'none' }} onClick={() => go(to)}>
-      <BackIcon />{to === 'home' ? 'Home' : 'Kitchen'}
+      <BackIcon />{to === 'home' ? 'Home' : to === 'groceries' ? 'Groceries' : 'Kitchen'}
     </button>
   );
 }
@@ -176,6 +220,7 @@ export function SettingsScreen() {
         <h1>Settings</h1>
       </div>
       <Appearance />
+      <Staples />
       {cloud && <Notifications />}
       <WhatsNew />
       {cloud && (

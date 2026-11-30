@@ -1,7 +1,7 @@
 // The game's rules as pure functions: each takes the current state and returns the next one,
 // or throws a RuleError with a sentence that can be shown to the player as-is.
 import { cleanCat, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
-import type { DraftPick, Entry, GameState, HouseCat, NewEntry, NewSaved, RecipeCard, Round, SavedRecipe, SealFields, Slot } from './types';
+import type { DraftPick, Entry, GameState, GroceryKind, GroceryPatch, GroceryRow, HouseCat, NewEntry, NewGrocery, NewSaved, RecipeCard, Round, SavedRecipe, SealFields, Slot } from './types';
 
 export const BASE_CUISINES = [
   'Mexican', 'Thai', 'Japanese', 'Indian', 'Greek', 'French', 'Korean', 'Moroccan',
@@ -382,4 +382,54 @@ export function weekStreak(cookedAt: string[], now: Date): number {
 export function neverBeen(stamped: string[]): string[] {
   const done = new Set(stamped.map((c) => c.trim().toLowerCase()));
   return BASE_CUISINES.filter((c) => !done.has(c.toLowerCase()));
+}
+
+const GROCERY_KINDS: GroceryKind[] = ['recipe', 'extra', 'staple', 'got', 'have', 'need'];
+const count = (v: unknown, fallback: number | null): number | null => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n >= 1 && n <= 50 ? n : fallback;
+};
+
+/** A grocery row before it's saved: the kind, its text, and for a recipe its ingredients and servings. */
+export function cleanGrocery(raw: Partial<NewGrocery>): Required<NewGrocery> {
+  const kind = GROCERY_KINDS.includes(raw.kind as GroceryKind) ? (raw.kind as GroceryKind) : null;
+  if (!kind) throw new RuleError('That is not something the list can hold.');
+  const text = cleanLine(raw.text, kind === 'recipe' ? LIMITS.recipe : 240);
+  if (!text) throw new RuleError(kind === 'extra' || kind === 'staple' ? 'Type what to add.' : 'That item has no name.');
+  const recipe = kind === 'recipe';
+  const ingredients = recipe
+    ? (Array.isArray(raw.ingredients) ? raw.ingredients : []).map((x) => cleanLine(x, LIMITS.ingredient)).filter(Boolean).slice(0, LIMITS.cardItems)
+    : [];
+  if (recipe && !ingredients.length) throw new RuleError('That recipe has no ingredients to shop for.');
+  return {
+    kind,
+    text,
+    cuisine: recipe ? cleanLine(raw.cuisine, LIMITS.cuisine) : '',
+    ingredients,
+    makes: recipe ? count(raw.makes, null) : null,
+    servings: recipe ? count(raw.servings, 2)! : 1,
+  };
+}
+
+export function cleanGroceryPatch(raw: GroceryPatch): GroceryPatch {
+  const out: GroceryPatch = {};
+  if ('makes' in raw) out.makes = count(raw.makes, null);
+  if (raw.servings !== undefined) {
+    const s = count(raw.servings, null);
+    if (s == null) throw new RuleError('Cook for 1 to 50.');
+    out.servings = s;
+  }
+  if (raw.done !== undefined) out.done = !!raw.done;
+  return out;
+}
+
+/** A grocery row read back from storage. */
+export function normalizeGrocery(raw: Partial<GroceryRow>): GroceryRow | null {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string') return null;
+  try {
+    const c = cleanGrocery(raw);
+    return { ...c, id: raw.id, done: !!raw.done, addedBy: raw.addedBy === 'b' ? 'b' : 'a', addedAt: str(raw.addedAt) || new Date(0).toISOString() };
+  } catch {
+    return null;
+  }
 }

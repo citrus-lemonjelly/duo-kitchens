@@ -6,8 +6,10 @@ import {
   ALL_RECIPES, bookCuisines, buildBook, filterBook, type BookItem, type BookQuery, type BookSort, type PawFilter, type Shelf,
 } from '../game/book';
 import { errText, useKit } from '../kit';
+import { AddToGroceries } from '../ui/AddToGroceries';
 import { Cat } from '../ui/Cat';
 import { Paw, PlusIcon } from '../ui/icons';
+import { RecipesNav } from '../ui/RecipesNav';
 import { Paws, RecipeView, useCookAgain } from './Passport';
 import { SaveRecipeForm } from './SaveRecipe';
 
@@ -128,6 +130,7 @@ function Page({ it, open, toggle }: { it: BookItem; open: boolean; toggle: () =>
               </button>
             )}
             <span className="grow" />
+            <AddToGroceries title={it.recipe} cuisine={it.cuisine} card={it.card} remember={view ? (c) => view.save(it.link, c) : undefined} />
             {can && (
               <button type="button" className="btn ghost small" onClick={() => again({ cuisine: it.cuisine, recipe: it.recipe, link: it.link, card: it.card })}>
                 {it.times ? 'Cook it again' : 'Pick it for the envelope'}
@@ -176,12 +179,14 @@ export function BookScreen() {
       {!adding && <button type="button" className="btn small" onClick={() => setAdding(true)}><PlusIcon />Save a recipe</button>}
     </header>
   );
+  const nav = <RecipesNav on="book" />;
   const form = adding && <SaveRecipeForm cuisines={cuisines.map((c) => c.label)} onDone={saved} />;
 
   if (!book.length) {
     return (
       <>
         {head}
+        {nav}
         {form}
         {!adding && (
           <div className="card center">
@@ -203,6 +208,7 @@ export function BookScreen() {
   return (
     <>
       {head}
+      {nav}
       {form}
 
       <div className="seg shelf-seg" role="group" aria-label="Shelf">

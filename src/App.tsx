@@ -19,6 +19,8 @@ import { setPrefs, usePrefs, wantsReducedMotion } from './prefs';
 import { CatsScreen } from './screens/Cats';
 import { SettingsScreen } from './screens/Settings';
 import { BookScreen } from './screens/Book';
+import { CalendarScreen } from './screens/Calendar';
+import { GroceriesScreen } from './screens/Groceries';
 import { ShopScreen } from './screens/Shop';
 import { YearScreen } from './screens/Year';
 import { TimerDock } from './ui/TimerDock';
@@ -193,6 +195,8 @@ export function App({ duo }: { duo: Duo }) {
     shop: <ShopScreen />,
     year: <YearScreen />,
     book: <BookScreen />,
+    calendar: <CalendarScreen />,
+    groceries: <GroceriesScreen />,
   };
 
   const r = game.round;
@@ -203,7 +207,7 @@ export function App({ duo }: { duo: Duo }) {
       also: ['pick', 'seal', 'envelope', 'cook', 'shop', ...(prevRef.current === 'home' && view === 'settings' ? (['settings'] as View[]) : [])],
     },
     { id: 'passport', label: 'Passport', icon: <PassportIcon />, dot: false, also: ['year'] },
-    { id: 'book', label: 'Recipes', icon: <BookIcon />, dot: false, also: [] },
+    { id: 'book', label: 'Recipes', icon: <BookIcon />, dot: false, also: ['calendar', 'groceries'] },
     { id: 'kitchen', label: 'Kitchen', icon: <KitchenIcon />, dot: !snap.partnerJoined || unseenNews, also: [...(prevRef.current === 'home' && view === 'settings' ? [] : (['settings'] as View[])), 'cats'] },
   ];
 
