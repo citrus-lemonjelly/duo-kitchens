@@ -713,3 +713,13 @@ body:has(.timer-dock) .step-view { padding-bottom: calc(env(safe-area-inset-bott
 .plan-match .small { font-weight: 400; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .next-up { border-color: var(--accent); }
 .week-plans { gap: 8px; }
+
+/* A Friday saved for the envelope: a little sealed envelope in the corner of the day. */
+.cal-day.env-saved { background: var(--latte); }
+.cal-env {
+  position: absolute; bottom: 3px; left: 50%; width: 12px; height: 8px; margin-left: -6px; border-radius: 2px;
+  border: 1.5px solid var(--seal); background: linear-gradient(to bottom right, transparent 46%, var(--seal) 47%, var(--seal) 53%, transparent 54%),
+    linear-gradient(to bottom left, transparent 46%, var(--seal) 47%, var(--seal) 53%, transparent 54%);
+  background-size: 100% 200%; background-position: top;
+}
+.cal-dinner.env-friday { padding: 12px; border: 1.5px dashed var(--seal); border-radius: 10px; }

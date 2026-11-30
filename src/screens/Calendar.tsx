@@ -3,7 +3,7 @@
 // plan a weeknight dinner ahead. Weekends stay envelope nights. The month's tally sits underneath.
 import { useMemo, useState } from 'react';
 import { byDay, dayKey, monthGrid, monthSummary } from '../game/calendar';
-import { isEnvelopeNight, parseDay } from '../game/rules';
+import { isEnvelopeNight, isEnvelopePlan, isFriday, parseDay } from '../game/rules';
 import type { Entry, Plan } from '../game/types';
 import { useKit } from '../kit';
 import { AddToGroceries } from '../ui/AddToGroceries';
@@ -13,7 +13,7 @@ import { RecipesNav } from '../ui/RecipesNav';
 import { StepByStep } from '../ui/StepByStep';
 import { usePhoto } from '../ui/usePhoto';
 import { Paws, useCookAgain } from './Passport';
-import { cookLine, PlanForm, PlannedDinner } from './PlanDinner';
+import { cookLine, EnvelopeFriday, PlanForm, PlannedDinner, useSaveForEnvelope } from './PlanDinner';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -43,11 +43,12 @@ function DayCell({ k, day, inMonth, dinners, plan, today, future, picked, onPick
   const withPhoto = dinners?.find((e) => e.photoPath);
   const src = usePhoto(duo, withPhoto?.photoPath ?? null);
   if (!inMonth) return <span className="cal-day out" aria-hidden="true">{day}</span>;
-  const label = `${dayName(k)}${first ? `: ${dinners!.map((e) => e.recipe).join(' and ')}` : plan ? `: planned, ${plan.recipe}` : ''}`;
+  const env = !!plan && isEnvelopePlan(plan);
+  const label = `${dayName(k)}${first ? `: ${dinners!.map((e) => e.recipe).join(' and ')}` : env ? ': saved for the envelope' : plan ? `: planned, ${plan.recipe}` : ''}`;
   return (
     <button
       type="button"
-      className={`cal-day${first ? ' has' : ''}${plan && !first ? ' planned' : ''}${today ? ' today' : ''}${picked ? ' picked' : ''}${future ? ' future' : ''}`}
+      className={`cal-day${first ? ' has' : ''}${plan && !first ? (env ? ' env-saved' : ' planned') : ''}${today ? ' today' : ''}${picked ? ' picked' : ''}${future ? ' future' : ''}`}
       aria-label={label}
       aria-pressed={picked}
       onClick={onPick}
@@ -55,7 +56,7 @@ function DayCell({ k, day, inMonth, dinners, plan, today, future, picked, onPick
       {first && (src ? <img className="cal-plate" src={src} alt="" /> : <span className="cal-ring" aria-hidden="true" />)}
       <span className="cal-num">{day}</span>
       {dinners && dinners.length > 1 && <span className="cal-more" aria-hidden="true">+{dinners.length - 1}</span>}
-      {plan && !first && <span className="cal-plan" aria-hidden="true" />}
+      {plan && !first && <span className={env ? 'cal-env' : 'cal-plan'} aria-hidden="true" />}
     </button>
   );
 }
@@ -145,6 +146,8 @@ export function CalendarScreen() {
   const pickedDate = picked ? parseDay(picked) : null;
   const upcoming = !!picked && picked >= todayKey;
   const envelope = !!pickedDate && isEnvelopeNight(pickedDate);
+  const friday = !!pickedDate && isFriday(pickedDate);
+  const saveForEnvelope = useSaveForEnvelope();
   const label = pickedDate ? pickedDate.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : '';
   const month = new Date(ym.y, ym.m, 1).toLocaleDateString(undefined, { month: 'long' });
 
@@ -188,7 +191,7 @@ export function CalendarScreen() {
           <span className="lab">{dayName(picked)}{picked === todayKey ? ' · today' : ''}</span>
           {dinners?.map((e) => <Dinner key={e.id} e={e} />)}
           {plan && !dinners?.length && (
-            upcoming ? <PlannedDinner p={plan} label={label} /> : (
+            isEnvelopePlan(plan) ? <EnvelopeFriday p={plan} label={label} upcoming={upcoming} /> : upcoming ? <PlannedDinner p={plan} label={label} /> : (
               <div className="stack tight">
                 <span className="eyebrow">Planned{plan.cuisine ? ` · ${plan.cuisine}` : ''}</span>
                 <span className="t">{plan.recipe}</span>
@@ -202,8 +205,11 @@ export function CalendarScreen() {
             ) : upcoming ? (
               planning ? <PlanForm day={picked} label={label} onDone={() => setPlanning(false)} /> : (
                 <div className="stack tight">
-                  <p className="muted">Nothing planned yet.</p>
-                  <button type="button" className="btn small" onClick={() => setPlanning(true)}>Plan a dinner</button>
+                  <p className="muted">{friday ? 'Nothing planned yet. Fridays can be envelope night too.' : 'Nothing planned yet.'}</p>
+                  <div className="cal-actions">
+                    <button type="button" className="btn small" onClick={() => setPlanning(true)}>Plan a dinner</button>
+                    {friday && <button type="button" className="btn ghost small" onClick={() => void saveForEnvelope(picked)}>Save it for the envelope</button>}
+                  </div>
                 </div>
               )
             ) : (

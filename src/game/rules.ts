@@ -445,6 +445,11 @@ export function parseDay(day: unknown): Date | null {
 /** Saturday and Sunday belong to the envelope. */
 export const isEnvelopeNight = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 
+/** Friday can go either way: a planned dinner, or saved for the envelope with this plan. */
+export const ENVELOPE_PLAN = 'Envelope night';
+export const isFriday = (d: Date) => d.getDay() === 5;
+export const isEnvelopePlan = (p: { recipe: string }) => p.recipe.trim().toLowerCase() === ENVELOPE_PLAN.toLowerCase();
+
 /** How far ahead a dinner can be planned. */
 export const PLAN_AHEAD_DAYS = 120;
 
@@ -461,6 +466,10 @@ export function cleanPlan(raw: Partial<NewPlan>, today: string): NewPlan {
   if (d.getTime() - t.getTime() > PLAN_AHEAD_DAYS * 86400000) throw new RuleError('That’s too far ahead. Plan up to four months out.');
   const recipe = cleanLine(raw.recipe, LIMITS.recipe);
   if (!recipe) throw new RuleError('What’s for dinner? Give it a name.');
+  if (isEnvelopePlan({ recipe })) {
+    if (!isFriday(d)) throw new RuleError('Only a Friday can be saved for the envelope. Weekends already are.');
+    return { day: String(raw.day), recipe: ENVELOPE_PLAN, cuisine: '', link: '', card: null, cook: 'both', note: '' };
+  }
   const cook = raw.cook === 'a' || raw.cook === 'b' || raw.cook === 'both' ? raw.cook : null;
   if (!cook) throw new RuleError('Say who’s cooking.');
   return {

@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { LATEST } from '../changelog';
 import { dayKey, onThisDay, plansAhead } from '../game/calendar';
-import { parseDay } from '../game/rules';
+import { isEnvelopePlan, parseDay } from '../game/rules';
 import { DEFAULT_CATS } from '../game/cats';
 import { initials, shoppingOpen, shoppingOpens, weekStreak, wildAvailable } from '../game/rules';
 import { useKit } from '../kit';
@@ -208,7 +208,7 @@ function usePrompt() {
 function NextUp() {
   const { snap, name, me, go } = useKit();
   const [steps, setSteps] = useState(false);
-  const p = plansAhead(snap.plans, new Date(), 7)[0];
+  const p = plansAhead(snap.plans, new Date(), 7).filter((x) => !isEnvelopePlan(x))[0];
   if (!p) return null;
   const d = parseDay(p.day)!;
   const tonight = p.day === dayKey(new Date());

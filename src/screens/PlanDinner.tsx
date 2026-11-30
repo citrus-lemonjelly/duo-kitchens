@@ -1,8 +1,9 @@
 // Planning a weeknight dinner on the calendar. Either of you can plan any weeknight: pick a dish
 // from the recipe book (its recipe comes along) or just type one, and say who's cooking.
-// Weekends stay envelope nights.
+// Weekends stay envelope nights, and a Friday can be saved for the envelope too.
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ALL_RECIPES, buildBook, filterBook, type BookItem } from '../game/book';
+import { ENVELOPE_PLAN } from '../game/rules';
 import type { Plan, PlanCook } from '../game/types';
 import { errText, useKit } from '../kit';
 import { AddToGroceries } from '../ui/AddToGroceries';
@@ -85,6 +86,48 @@ export function PlanForm({ day, label, plan, onDone }: { day: string; label: str
         <button type="button" className="linkish" disabled={busy} onClick={onDone}>Cancel</button>
       </div>
     </form>
+  );
+}
+
+/** Saves a Friday for the envelope, so neither of you plans a dinner over it. */
+export function useSaveForEnvelope() {
+  const { duo, say } = useKit();
+  return async (day: string) => {
+    try {
+      await duo.planDinner({ day, recipe: ENVELOPE_PLAN, cuisine: '', link: '', card: null, cook: 'both', note: '' });
+      say('Friday is saved for the envelope.', 'guard');
+    } catch (e) {
+      say(errText(e), 'dice');
+    }
+  };
+}
+
+/** A Friday saved for the envelope: free it up, or plan a dinner instead. */
+export function EnvelopeFriday({ p, label, upcoming }: { p: Plan; label: string; upcoming: boolean }) {
+  const { duo, me, name, say } = useKit();
+  const [planning, setPlanning] = useState(false);
+  if (planning) return <PlanForm day={p.day} label={label} onDone={() => setPlanning(false)} />;
+  async function free() {
+    try {
+      await duo.removePlan(p.id);
+      say('Friday is free to plan.', 'dice');
+    } catch (e) {
+      say(errText(e), 'dice');
+    }
+  }
+  return (
+    <article className="cal-dinner env-friday">
+      <div className="stack tight">
+        <span className="eyebrow">Envelope night</span>
+        <span className="small muted">Saved for the envelope by {p.addedBy === me ? 'you' : name(p.addedBy)}.</span>
+      </div>
+      {upcoming && (
+        <div className="cal-actions">
+          <button type="button" className="btn ghost small" onClick={() => setPlanning(true)}>Plan a dinner instead</button>
+          <button type="button" className="linkish" onClick={() => void free()}>Free it up</button>
+        </div>
+      )}
+    </article>
   );
 }
 

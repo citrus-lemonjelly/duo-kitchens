@@ -7,6 +7,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.8.1',
+    date: 'December 2026',
+    notes: [
+      'Fridays can go either way: plan a dinner, or tap "Save it for the envelope" so it’s kept for envelope night on both phones. Changed your mind? Plan a dinner instead, or free it up.',
+    ],
+  },
+  {
     version: '0.8.0',
     date: 'December 2026',
     notes: [
