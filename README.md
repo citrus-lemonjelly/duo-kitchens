@@ -82,7 +82,8 @@ Notifications let the cook's phone buzz when the envelope is sealed, and the pic
 | Notification sender | `supabase/functions/ping/index.ts` |
 | Weekly reminders (hourly cron job) | `supabase/functions/remind/index.ts`, `supabase/remind.sql` |
 | Cook-night timers, year in the kitchen | `src/game/timers.ts`, `src/timers.ts`, `src/game/year.ts` |
-| Recipe book (one page per dish, filters) | `src/game/book.ts`, `src/screens/Book.tsx` |
+| Recipe book (one page per dish, filters, Want to try shelf) | `src/game/book.ts`, `src/screens/Book.tsx`, `src/screens/SaveRecipe.tsx` |
+| Videos in the app, bringing a recipe into a stamp, step by step | `src/game/video.ts`, `src/ui/RecipeLink.tsx`, `src/ui/BringIn.tsx`, `src/ui/StepByStep.tsx` |
 | Offline support + notification display | `public/sw.js` |
 
 Each kitchen's game is one JSON document. Every save checks a version number, so if both phones save at once, the second one re-applies its change on top of the first instead of overwriting it. Finishing dinner saves the new state and the passport stamp together in one database call. Photos are shrunk on the phone before upload and kept in a private bucket that only your two accounts can read.

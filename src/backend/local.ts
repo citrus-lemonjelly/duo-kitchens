@@ -1,8 +1,8 @@
 // Practice mode: the whole game on this one device, in localStorage. Used when the app is
 // built without Supabase settings, so it can be tried (and developed) with no account.
-import { cleanReview, emptyGame, finishRound, normalizeEntry, normalizeGame } from '../game/rules';
-import type { Entry, GameState, Slot } from '../game/types';
-import { byNewest, emptySnapshot, type Duo, type DuoSnapshot, type PushState } from './types';
+import { cleanRecipe, cleanReview, cleanSaved, emptyGame, finishRound, normalizeEntry, normalizeGame, normalizeSaved } from '../game/rules';
+import type { Entry, GameState, SavedRecipe, Slot } from '../game/types';
+import { byNewest, emptySnapshot, savedNewest, type Duo, type DuoSnapshot, type PushState } from './types';
 
 const KEY = 'duo-kitchens-practice';
 
@@ -11,6 +11,7 @@ interface Saved {
   game: GameState | null;
   entries: Entry[];
   photos: Record<string, string>;
+  recipes: SavedRecipe[];
 }
 
 function load(): Saved {
@@ -22,12 +23,13 @@ function load(): Saved {
         game: raw.game ? normalizeGame(raw.game) : null,
         entries: Array.isArray(raw.entries) ? raw.entries.map(normalizeEntry) : [],
         photos: raw.photos && typeof raw.photos === 'object' ? raw.photos : {},
+        recipes: Array.isArray(raw.recipes) ? raw.recipes.map(normalizeSaved).filter((r): r is SavedRecipe => !!r) : [],
       };
     }
   } catch {
     /* fall through to a fresh kitchen */
   }
-  return { me: 'a', game: null, entries: [], photos: {} };
+  return { me: 'a', game: null, entries: [], photos: {}, recipes: [] };
 }
 
 const readAsDataUrl = (b: Blob) =>
@@ -49,6 +51,7 @@ export function createLocalDuo(): Duo {
       me: saved.me,
       game: saved.game,
       entries: [...saved.entries].sort(byNewest),
+      saved: [...saved.recipes].sort(savedNewest),
       partnerJoined: true,
     };
   }
@@ -84,7 +87,7 @@ export function createLocalDuo(): Duo {
     signOut: async () => {},
 
     async createKitchen(myName, partnerName, firstPicker) {
-      saved = { me: 'a', game: emptyGame({ a: myName, b: partnerName }, firstPicker), entries: [], photos: {} };
+      saved = { me: 'a', game: emptyGame({ a: myName, b: partnerName }, firstPicker), entries: [], photos: {}, recipes: [] };
       commit();
     },
     joinKitchen: unsupported,
@@ -127,6 +130,31 @@ export function createLocalDuo(): Duo {
       commit();
     },
 
+    async setRecipe(entryId, link, card) {
+      const recipe = cleanRecipe(link, card);
+      saved = { ...saved, entries: saved.entries.map((e) => (e.id === entryId ? { ...e, ...recipe } : e)) };
+      commit();
+    },
+
+    async saveRecipe(input) {
+      const id = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const r: SavedRecipe = { ...cleanSaved(input), id, addedBy: saved.me, savedAt: new Date().toISOString() };
+      saved = { ...saved, recipes: [r, ...saved.recipes] };
+      commit();
+      return r.id;
+    },
+
+    async updateSaved(id, link, card) {
+      const recipe = cleanRecipe(link, card);
+      saved = { ...saved, recipes: saved.recipes.map((r) => (r.id === id ? { ...r, ...recipe } : r)) };
+      commit();
+    },
+
+    async removeSaved(id) {
+      saved = { ...saved, recipes: saved.recipes.filter((r) => r.id !== id) };
+      commit();
+    },
+
     async removeEntry(entryId) {
       const gone = saved.entries.find((e) => e.id === entryId);
       const photos = { ...saved.photos };
@@ -153,7 +181,7 @@ export function createLocalDuo(): Duo {
       commit();
     },
     reset() {
-      saved = { me: 'a', game: null, entries: [], photos: {} };
+      saved = { me: 'a', game: null, entries: [], photos: {}, recipes: [] };
       commit();
     },
   };

@@ -7,6 +7,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.6.0',
+    date: 'December 2026',
+    notes: [
+      'Save recipes to try: tap "Save a recipe" in the recipe book, paste a link or a caption, and it waits on the Want to try shelf for either of you.',
+      'Saved recipes show up when you fill the envelope for that cuisine, or pick one straight from the book.',
+      'Keep the screen on is now a little lightbulb in the corner of cook night. Lit means it’s on.',
+      'Watch the video plays right in the app, so you don’t lose your place in the recipe.',
+      'Bring the recipe in: dishes that only kept a link (or nothing) can have the recipe added, and it stays in the recipe book.',
+      'Cook anything from the recipe book step by step, timers included, even on a weeknight.',
+    ],
+  },
+  {
     version: '0.5.0',
     date: 'December 2026',
     notes: [

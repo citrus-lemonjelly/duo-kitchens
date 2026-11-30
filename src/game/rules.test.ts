@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   RuleError, addCustomCuisine, afterStampRemoved, cancelRound, removeCustomCuisine, setNextPicker, allCuisines, callLifeline, emptyGame, finishRound, initials,
-  isOffMenu, monthKey, normalizeEntry, normalizeGame, cleanReview, shoppingOpens, shoppingOpen, openRound, renameCooks, rollPool, sealRound, setCats, wildAvailable, weekStreak, neverBeen,
+  isOffMenu, monthKey, normalizeEntry, normalizeGame, cleanReview, shoppingOpens, shoppingOpen, openRound, renameCooks, rollPool, sealRound, setCats, wildAvailable, weekStreak, neverBeen, cleanRecipe, cleanSaved, normalizeSaved,
 } from './rules';
 import { catForRole, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
 import type { Entry, GameState, SealFields } from './types';
@@ -265,5 +265,30 @@ describe('cooking it again, reviews and the shopping list', () => {
   it('reads old stamps without a recipe or review', () => {
     const old = { id: 'x', cuisine: 'Thai', recipe: 'Curry', chef: 'a', picker: 'b', cookedAt: '2026-01-01', wild: false, lifeline: null, photoPath: null } as unknown as Entry;
     expect(normalizeEntry(old)).toMatchObject({ link: '', card: null, rating: null, note: '' });
+  });
+});
+
+describe('bringing a recipe into a stamp', () => {
+  it('keeps a cleaned card and link, and refuses an empty one', () => {
+    const r = cleanRecipe(' https://example.com/x ', { ingredients: ['2 eggs', ''], steps: ['Whisk'], minutes: 10, serves: '2', site: 'example.com' });
+    expect(r.link).toBe('https://example.com/x');
+    expect(r.card.ingredients).toEqual(['2 eggs']);
+    expect(() => cleanRecipe('', { ingredients: [], steps: [] })).toThrow(/no ingredients/);
+    expect(() => cleanRecipe('', null)).toThrow();
+  });
+});
+
+describe('saving a recipe to try', () => {
+  it('needs a name and a cuisine, and cleans the rest', () => {
+    const r = cleanSaved({ recipe: '  Chicken tagine ', cuisine: 'Moroccan', link: ' https://example.com/t ', card: null, note: ' looks cosy ' });
+    expect(r).toEqual({ recipe: 'Chicken tagine', cuisine: 'Moroccan', link: 'https://example.com/t', card: null, note: 'looks cosy' });
+    expect(() => cleanSaved({ recipe: '', cuisine: 'Thai' })).toThrow(/name/);
+    expect(() => cleanSaved({ recipe: 'Curry', cuisine: ' ' })).toThrow(/cuisine/);
+  });
+
+  it('reads saved recipes back, dropping broken ones', () => {
+    expect(normalizeSaved({ id: 'x', recipe: 'Curry', cuisine: 'Thai', addedBy: 'b', savedAt: '2026-01-01T00:00:00.000Z' })?.addedBy).toBe('b');
+    expect(normalizeSaved({ id: 'x', recipe: '', cuisine: 'Thai' })).toBeNull();
+    expect(normalizeSaved({ recipe: 'Curry', cuisine: 'Thai' })).toBeNull();
   });
 });

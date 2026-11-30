@@ -1,4 +1,4 @@
-import type { Entry, GameState, RecipeCard, Slot } from '../game/types';
+import type { Entry, GameState, NewSaved, RecipeCard, SavedRecipe, Slot } from '../game/types';
 
 export type Phase = 'loading' | 'signed-out' | 'recovery' | 'no-kitchen' | 'ready' | 'error';
 
@@ -8,6 +8,8 @@ export interface DuoSnapshot {
   me: Slot | null;
   game: GameState | null;
   entries: Entry[];
+  /** Recipes saved to the book to try some day, newest first. */
+  saved: SavedRecipe[];
   inviteCode: string | null;
   /** False until the second person has joined with the invite code. */
   partnerJoined: boolean;
@@ -44,6 +46,13 @@ export interface Duo {
   setPhoto(entryId: string, photo: Blob): Promise<void>;
   /** The picker's review of a stamped dinner: 1 to 5 paws and a short note. */
   rateEntry(entryId: string, rating: number, note: string): Promise<void>;
+  /** Saves a recipe onto a stamp that didn't keep one (or only kept its link). */
+  setRecipe(entryId: string, link: string, card: RecipeCard): Promise<void>;
+  /** Saves a recipe to the book's "Want to try" shelf. Resolves its id. */
+  saveRecipe(recipe: NewSaved): Promise<string>;
+  /** Adds the recipe (link and card) to a saved recipe that didn't have one. */
+  updateSaved(id: string, link: string, card: RecipeCard): Promise<void>;
+  removeSaved(id: string): Promise<void>;
   /** Deletes a stamp and its photo for good. */
   removeEntry(entryId: string): Promise<void>;
   photoUrl(path: string): Promise<string | null>;
@@ -65,7 +74,8 @@ export interface Duo {
 }
 
 export function emptySnapshot(phase: Phase): DuoSnapshot {
-  return { phase, me: null, game: null, entries: [], inviteCode: null, partnerJoined: false, email: null, error: null };
+  return { phase, me: null, game: null, entries: [], saved: [], inviteCode: null, partnerJoined: false, email: null, error: null };
 }
 
 export const byNewest = (x: Entry, y: Entry) => (x.cookedAt < y.cookedAt ? 1 : x.cookedAt > y.cookedAt ? -1 : 0);
+export const savedNewest = (x: SavedRecipe, y: SavedRecipe) => (x.savedAt < y.savedAt ? 1 : x.savedAt > y.savedAt ? -1 : 0);

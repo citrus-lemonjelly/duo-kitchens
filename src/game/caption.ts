@@ -56,6 +56,7 @@ export function sortCaption(text: string, link = ''): SortedCaption | null {
       continue;
     }
     if (PROMO.test(raw)) continue;
+    if (/^\s*(?:https?:\/\/|www\.)\S+\s*$/i.test(raw)) continue; // a link on its own line is the post, not a step
     const numbered = NUMBERED.test(bare(raw));
     const line = bare(raw).replace(NUMBERED, '').trim();
     if (!line) continue;

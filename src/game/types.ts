@@ -85,6 +85,21 @@ export interface Entry {
 
 export type NewEntry = Omit<Entry, 'id' | 'photoPath' | 'cookedAt' | 'rating' | 'note'>;
 
+/** A recipe saved to the book to try some day, before it's ever been cooked. */
+export interface SavedRecipe {
+  id: string;
+  cuisine: string;
+  recipe: string;
+  link: string;
+  card: RecipeCard | null;
+  /** Why it's worth trying, in a few words. */
+  note: string;
+  addedBy: Slot;
+  savedAt: string;
+}
+
+export type NewSaved = Pick<SavedRecipe, 'cuisine' | 'recipe' | 'link' | 'card' | 'note'>;
+
 export interface DraftPick {
   cuisine: string | null;
   wild: boolean;

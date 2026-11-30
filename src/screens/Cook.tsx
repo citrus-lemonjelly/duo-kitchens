@@ -4,95 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { callLifeline, TASKS } from '../game/rules';
 import { errText, useKit } from '../kit';
 import { Cat, useCats } from '../ui/Cat';
-import { BackIcon, CloseIcon, DocIcon, NextIcon } from '../ui/icons';
+import { BulbIcon } from '../ui/icons';
 import { SceneBits } from './Envelope';
 import type { RecipeCard } from '../game/types';
-import { isVideoLink } from '../game/caption';
 import { setPrefs, usePrefs } from '../prefs';
-import { cardMeta, Checklist, StepList, StepTimers, useTicks } from '../ui/RecipeBits';
+import { cardMeta, Checklist, StepList, useTicks } from '../ui/RecipeBits';
+import { RecipeLink } from '../ui/RecipeLink';
+import { StepByStep } from '../ui/StepByStep';
 import { canWakeLock, useWakeLock } from '../ui/useWakeLock';
-
-/** Cook night, one step at a time: big type, a timer button, swipe or tap to move on. */
-function StepByStep({ roundId, card, onClose }: { roundId: string; card: RecipeCard; onClose: () => void }) {
-  const key = `duo-step-${roundId}`;
-  const last = card.steps.length - 1;
-  const [i, setI] = useState(() => {
-    try {
-      const n = Number(localStorage.getItem(key));
-      return Number.isInteger(n) && n >= 0 && n <= last ? n : 0;
-    } catch {
-      return 0;
-    }
-  });
-  const [ticks, toggle] = useTicks(roundId);
-  const [showIng, setShowIng] = useState(false);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const touch = useRef<number | null>(null);
-
-  const goTo = (n: number) => {
-    const next = Math.min(last, Math.max(0, n));
-    setI(next);
-    try { localStorage.setItem(key, String(next)); } catch { /* private mode */ }
-  };
-
-  useEffect(() => {
-    closeRef.current?.focus();
-    document.body.classList.add('no-scroll');
-    return () => document.body.classList.remove('no-scroll');
-  }, []);
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowRight') goTo(i + 1);
-      if (e.key === 'ArrowLeft') goTo(i - 1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
-  const step = card.steps[i] ?? '';
-  return (
-    <div
-      className="step-view" role="dialog" aria-modal="true" aria-label="Step by step"
-      onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
-      onTouchEnd={(e) => {
-        const x0 = touch.current;
-        const x1 = e.changedTouches[0]?.clientX;
-        touch.current = null;
-        if (x0 == null || x1 == null || Math.abs(x1 - x0) < 60) return;
-        goTo(x1 < x0 ? i + 1 : i - 1);
-      }}
-    >
-      <div className="step-top">
-        <span className="hand">Step {i + 1} of {card.steps.length}</span>
-        <button ref={closeRef} type="button" className="icon-btn" aria-label="Back to the full recipe" onClick={onClose}><CloseIcon /></button>
-      </div>
-      <div className="step-dots" aria-hidden="true">
-        {card.steps.map((_, n) => <span key={n} className={n === i ? 'on' : n < i ? 'past' : ''} />)}
-      </div>
-      <div className="step-body" aria-live="polite">
-        <p className="step-text">{step}</p>
-        <StepTimers step={step} n={i + 1} big />
-      </div>
-      {card.ingredients.length > 0 && (
-        <div className="step-ing">
-          <button type="button" className="linkish start" aria-expanded={showIng} onClick={() => setShowIng(!showIng)}>
-            {showIng ? 'Hide the ingredients' : `Ingredients (${ticks.length}/${card.ingredients.length} ready)`}
-          </button>
-          {showIng && <Checklist items={card.ingredients} ticks={ticks} toggle={toggle} />}
-        </div>
-      )}
-      <div className="step-nav">
-        <button type="button" className="btn ghost" disabled={i === 0} onClick={() => goTo(i - 1)}><BackIcon />Back</button>
-        {i < last ? (
-          <button type="button" className="btn" onClick={() => goTo(i + 1)}>Next<NextIcon /></button>
-        ) : (
-          <button type="button" className="btn" onClick={onClose}>All done</button>
-        )}
-      </div>
-    </div>
-  );
-}
 
 function RecipeCardView({ roundId, card }: { roundId: string; card: RecipeCard }) {
   const [ticks, toggle] = useTicks(roundId);
@@ -116,24 +35,43 @@ function RecipeCardView({ roundId, card }: { roundId: string; card: RecipeCard }
           <StepList steps={card.steps} timers />
         </div>
       )}
-      {focus && <StepByStep roundId={roundId} card={card} onClose={() => setFocus(false)} />}
+      {focus && <StepByStep id={roundId} card={card} onClose={() => setFocus(false)} />}
     </section>
   );
 }
 
-/** "Keep the screen on" for cook night, remembered on this phone. */
-function AwakeSwitch() {
+/** "Keep the screen on": a small lightbulb in the corner, lit while it's on. Remembered on this phone. */
+function AwakeBulb() {
   const prefs = usePrefs();
   useWakeLock(prefs.awake);
   if (!canWakeLock()) return null;
+  const flip = () => setPrefs({ awake: !prefs.awake, awakeTip: true });
   return (
-    <label className="switch-row">
-      <span className="grow stack tight">
-        <strong>Keep the screen on</strong>
-        <span className="small muted">So it doesn't lock while your hands are busy.</span>
-      </span>
-      <input type="checkbox" role="switch" className="switch" checked={prefs.awake} onChange={(e) => setPrefs({ awake: e.target.checked })} />
-    </label>
+    <button
+      type="button" className={`bulb${prefs.awake ? ' on' : ''}`} aria-pressed={prefs.awake}
+      aria-label="Keep the screen on" title={prefs.awake ? 'The screen stays on' : 'The screen can sleep'} onClick={flip}
+    >
+      <BulbIcon />
+    </button>
+  );
+}
+
+/** The first time a phone sees cook night: a note with a hand-drawn arrow pointing at the bulb. */
+function BulbTip() {
+  const prefs = usePrefs();
+  if (prefs.awakeTip || !canWakeLock()) return null;
+  return (
+    <div className="bulb-tip rise" role="note">
+      <svg className="bulb-arrow" width="70" height="48" viewBox="0 0 70 48" aria-hidden="true">
+        <path d="M8 46c4-14 16-8 24-18s10-16 24-23" />
+        <path d="M47 3.5l9.5 1.2-4.2 8.3" />
+      </svg>
+      <p className="hand">Sticky fingers? The little bulb keeps your screen awake until dinner's done.</p>
+      <div className="row" style={{ gap: 8 }}>
+        <span className="small muted grow">{prefs.awake ? "It's on now. Tap it to let the screen sleep." : 'Tap it to turn it on.'}</span>
+        <button type="button" className="btn small" onClick={() => setPrefs({ awakeTip: true })}>Got it</button>
+      </div>
+    </div>
   );
 }
 
@@ -200,13 +138,17 @@ export function CookScreen() {
 
   return (
     <>
-      <div className="stack" style={{ gap: 4 }}>
-        <span className="hand">Cook night · {r.cuisine}</span>
-        <h1>{r.recipe}</h1>
-        <p className="muted">Picked by {name(r.picker)}, cooked by {name(r.cook)}.</p>
+      <div className="row cook-head" style={{ alignItems: 'flex-start', gap: 10 }}>
+        <div className="grow stack" style={{ gap: 4 }}>
+          <span className="hand">Cook night · {r.cuisine}</span>
+          <h1>{r.recipe}</h1>
+          <p className="muted">Picked by {name(r.picker)}, cooked by {name(r.cook)}.</p>
+        </div>
+        {me === r.cook && <AwakeBulb />}
+        {me === r.cook && <BulbTip />}
       </div>
       {isUrl ? (
-        <a className="btn ghost" href={link} target="_blank" rel="noopener noreferrer"><DocIcon />{isVideoLink(link) ? 'Watch the video' : 'Open the recipe'}</a>
+        <RecipeLink link={link} />
       ) : (
         link && (
           <div className="soft">
@@ -215,7 +157,6 @@ export function CookScreen() {
           </div>
         )
       )}
-      {me === r.cook && <AwakeSwitch />}
       {r.card && <RecipeCardView roundId={r.id} card={r.card} />}
       <SceneBits r={r} />
       <section className="card">

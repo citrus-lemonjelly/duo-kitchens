@@ -1,7 +1,7 @@
 // The game's rules as pure functions: each takes the current state and returns the next one,
 // or throws a RuleError with a sentence that can be shown to the player as-is.
 import { cleanCat, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
-import type { DraftPick, Entry, GameState, HouseCat, NewEntry, RecipeCard, Round, SealFields, Slot } from './types';
+import type { DraftPick, Entry, GameState, HouseCat, NewEntry, NewSaved, RecipeCard, Round, SavedRecipe, SealFields, Slot } from './types';
 
 export const BASE_CUISINES = [
   'Mexican', 'Thai', 'Japanese', 'Indian', 'Greek', 'French', 'Korean', 'Moroccan',
@@ -51,7 +51,40 @@ const isSlot = (v: unknown): v is Slot => v === 'a' || v === 'b';
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
 
+/** A recipe for the "Want to try" shelf: it needs a name and a cuisine; the rest is optional. */
+export function cleanSaved(raw: Partial<NewSaved>): NewSaved {
+  const recipe = cleanLine(raw.recipe, LIMITS.recipe);
+  const cuisine = cleanLine(raw.cuisine, LIMITS.cuisine);
+  if (!recipe) throw new RuleError('Give the recipe a name.');
+  if (!cuisine) throw new RuleError('Pick a cuisine for it.');
+  return {
+    recipe,
+    cuisine,
+    link: str(raw.link).trim().slice(0, LIMITS.link),
+    card: cleanCard(raw.card),
+    note: cleanLine(raw.note, LIMITS.note),
+  };
+}
+
+/** A saved recipe read back from storage. */
+export function normalizeSaved(raw: Partial<SavedRecipe>): SavedRecipe | null {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string') return null;
+  try {
+    const c = cleanSaved(raw);
+    return { ...c, id: raw.id, addedBy: raw.addedBy === 'b' ? 'b' : 'a', savedAt: str(raw.savedAt) || new Date(0).toISOString() };
+  } catch {
+    return null;
+  }
+}
+
 /** An imported recipe, cleaned and capped. Null if there's nothing worth keeping. */
+/** A recipe brought into a stamp after the fact: the link (or pasted notes) and the card. */
+export function cleanRecipe(link: unknown, card: unknown): { link: string; card: RecipeCard } {
+  const c = cleanCard(card);
+  if (!c || (!c.ingredients.length && !c.steps.length)) throw new RuleError('That recipe has no ingredients or steps to save.');
+  return { link: String(link ?? '').trim().slice(0, LIMITS.link), card: c };
+}
+
 export function cleanCard(raw: unknown): RecipeCard | null {
   if (!raw || typeof raw !== 'object') return null;
   const c = raw as Record<string, unknown>;

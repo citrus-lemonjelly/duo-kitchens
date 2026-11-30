@@ -16,6 +16,8 @@ export interface Prefs {
   lastCats: HouseCat[] | null;
   /** Keep the screen on during cook night and while a timer runs. */
   awake: boolean;
+  /** The cook-night tip pointing at the lightbulb has been seen on this phone. */
+  awakeTip: boolean;
 }
 
 interface Tone {
@@ -32,7 +34,7 @@ export const ACCENTS: Record<Accent, { label: string; light: Tone; dark: Tone }>
 };
 
 const KEY = 'duo-kitchens-prefs';
-const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null, awake: true };
+const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null, awake: true, awakeTip: false };
 const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
 
 function load(): Prefs {
@@ -46,6 +48,7 @@ function load(): Prefs {
       seenVersion: typeof raw.seenVersion === 'string' ? raw.seenVersion : null,
       lastCats: Array.isArray(raw.lastCats) ? normalizeCats(raw.lastCats) : null,
       awake: raw.awake !== false,
+      awakeTip: raw.awakeTip === true,
     };
   } catch {
     return DEFAULTS;

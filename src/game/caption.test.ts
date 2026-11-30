@@ -41,6 +41,11 @@ Follow @someone for more!
     expect(r.card.steps).toEqual(['Scramble the eggs', 'Add the rice']);
   });
 
+  it('leaves out a link on its own line', () => {
+    const r = sortCaption('Soup\nIngredients:\n1 onion\nMethod:\n1. Cook it\nhttps://www.instagram.com/reel/C9abcDEF12x/')!;
+    expect(r.card.steps).toEqual(['Cook it']);
+  });
+
   it('returns null for a caption with no recipe in it', () => {
     expect(sortCaption('Date night 💕 #foodie')).toBeNull();
     expect(sortCaption('')).toBeNull();

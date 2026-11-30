@@ -52,6 +52,20 @@ alter table public.passport_entries add column if not exists card jsonb check (c
 alter table public.passport_entries add column if not exists rating smallint check (rating is null or rating between 1 and 5);
 alter table public.passport_entries add column if not exists note text not null default '' check (char_length(note) <= 200);
 
+-- 0.6.0: recipes saved to the book to try some day, before they've been cooked.
+create table if not exists public.saved_recipes (
+  id uuid primary key default gen_random_uuid(),
+  kitchen_id uuid not null references public.kitchens (id) on delete cascade,
+  cuisine text not null check (char_length(cuisine) between 1 and 40),
+  recipe text not null check (char_length(recipe) between 1 and 160),
+  link text not null default '' check (char_length(link) <= 600),
+  card jsonb check (card is null or (jsonb_typeof(card) = 'object' and pg_column_size(card) < 64000)),
+  note text not null default '' check (char_length(note) <= 200),
+  added_by text not null check (added_by in ('a', 'b')),
+  created_at timestamptz not null default now()
+);
+create index if not exists saved_recipes_kitchen_idx on public.saved_recipes (kitchen_id, created_at desc);
+
 -- One row per phone/browser that turned on notifications.
 create table if not exists public.push_subscriptions (
   endpoint text primary key check (char_length(endpoint) <= 1000),
@@ -102,6 +116,7 @@ alter table public.kitchen_members enable row level security;
 alter table public.kitchen_state enable row level security;
 alter table public.passport_entries enable row level security;
 alter table public.push_subscriptions enable row level security;
+alter table public.saved_recipes enable row level security;
 
 drop policy if exists "members read kitchen" on public.kitchens;
 create policy "members read kitchen" on public.kitchens
@@ -139,6 +154,28 @@ drop policy if exists "members remove passport" on public.passport_entries;
 create policy "members remove passport" on public.passport_entries
   for delete to authenticated using (public.is_member(kitchen_id));
 
+drop policy if exists "members read saved" on public.saved_recipes;
+create policy "members read saved" on public.saved_recipes
+  for select to authenticated using (public.is_member(kitchen_id));
+
+-- You can only save a recipe as yourself.
+drop policy if exists "members add saved" on public.saved_recipes;
+create policy "members add saved" on public.saved_recipes
+  for insert to authenticated with check (
+    public.is_member(kitchen_id)
+    and added_by = (select m.slot from public.kitchen_members m where m.kitchen_id = saved_recipes.kitchen_id and m.user_id = auth.uid())
+  );
+
+drop policy if exists "members edit saved" on public.saved_recipes;
+create policy "members edit saved" on public.saved_recipes
+  for update to authenticated
+  using (public.is_member(kitchen_id))
+  with check (public.is_member(kitchen_id));
+
+drop policy if exists "members remove saved" on public.saved_recipes;
+create policy "members remove saved" on public.saved_recipes
+  for delete to authenticated using (public.is_member(kitchen_id));
+
 drop policy if exists "own push subscriptions" on public.push_subscriptions;
 create policy "own push subscriptions" on public.push_subscriptions
   for all to authenticated
@@ -146,7 +183,7 @@ create policy "own push subscriptions" on public.push_subscriptions
   with check (user_id = auth.uid() and public.is_member(kitchen_id));
 
 -- Signed-out visitors get nothing. Kitchens and members are only created through the functions below.
-revoke all on public.kitchens, public.kitchen_members, public.kitchen_state, public.passport_entries, public.push_subscriptions from anon;
+revoke all on public.kitchens, public.kitchen_members, public.kitchen_state, public.passport_entries, public.push_subscriptions, public.saved_recipes from anon;
 revoke insert, update, delete on public.kitchens, public.kitchen_members from authenticated;
 revoke insert, delete on public.kitchen_state from authenticated;
 
@@ -322,6 +359,12 @@ end $$;
 do $$
 begin
   alter publication supabase_realtime add table public.kitchen_members;
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.saved_recipes;
 exception when duplicate_object then null;
 end $$;
 

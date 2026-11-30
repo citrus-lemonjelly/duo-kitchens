@@ -1,13 +1,15 @@
 // Every dinner you've cooked, stamped, with a photo of the plate, the picker's review, and the
 // recipe kept so it can be cooked again.
 import { useEffect, useState } from 'react';
-import { isVideoLink } from '../game/caption';
 import { afterStampRemoved, isOffMenu, LIMITS, neverBeen, other } from '../game/rules';
 import type { Entry, RecipeCard } from '../game/types';
 import { EMPTY_SEAL, errText, useKit } from '../kit';
 import { shrinkPhoto } from '../photo';
 import { Cat, PeekCat, useCats } from '../ui/Cat';
-import { CameraIcon, DocIcon, Paw } from '../ui/icons';
+import { CameraIcon, Paw } from '../ui/icons';
+import { BringIn } from '../ui/BringIn';
+import { RecipeLink } from '../ui/RecipeLink';
+import { StepByStep } from '../ui/StepByStep';
 import { cardMeta, StepList } from '../ui/RecipeBits';
 import { recapYear } from '../game/year';
 import { Notation } from '../ui/Notation';
@@ -111,16 +113,24 @@ export function useCookAgain() {
   return { can, again };
 }
 
-/** A saved recipe: the link (or pasted text) and the imported card. */
-export function RecipeView({ link, card }: { link: string; card: RecipeCard | null }) {
+/**
+ * A saved recipe: the link (or pasted text) and the imported card. With `id` and `save`, a recipe that
+ * only kept its link can be brought into the app, and the card opens step by step (`id` keeps your place).
+ */
+export function RecipeView({ link, card, id, save }: {
+  link: string;
+  card: RecipeCard | null;
+  id?: string;
+  save?: (link: string, card: RecipeCard) => Promise<void>;
+}) {
+  const [steps, setSteps] = useState(false);
   const isUrl = /^https?:\/\/\S+$/.test(link);
   return (
     <div className="stack rise" style={{ gap: 10 }}>
-      {isUrl ? (
-        <a className="btn ghost small" href={link} target="_blank" rel="noopener noreferrer"><DocIcon />{isVideoLink(link) ? 'Watch the video' : 'Open the recipe'}</a>
-      ) : (
+      {isUrl ? <RecipeLink link={link} small /> : (
         link && <p className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{link}</p>
       )}
+      {!card && id && save && <BringIn id={id} link={link} save={save} />}
       {card && (
         <div className="ruled recipe-card">
           {cardMeta(card) && <span className="hand" style={{ fontSize: 18 }}>{cardMeta(card)}</span>}
@@ -132,18 +142,23 @@ export function RecipeView({ link, card }: { link: string; card: RecipeCard | nu
           )}
           {card.steps.length > 0 && (
             <>
-              <h3>Steps</h3>
-              <StepList steps={card.steps} />
+              <div className="row" style={{ gap: 8 }}>
+                <h3 className="grow">Steps</h3>
+                {id && <button type="button" className="btn small" onClick={() => setSteps(true)}>Cook it step by step</button>}
+              </div>
+              <StepList steps={card.steps} timers={!!id} />
             </>
           )}
         </div>
       )}
+      {steps && card && id && <StepByStep id={id} card={card} onClose={() => setSteps(false)} />}
     </div>
   );
 }
 
 /** The saved recipe, and "Cook it again" when it's your turn to pick. */
 function SavedRecipe({ e }: { e: Entry }) {
+  const { duo } = useKit();
   const { can, again } = useCookAgain();
   const [open, setOpen] = useState(false);
   const link = e.link.trim();
@@ -161,7 +176,7 @@ function SavedRecipe({ e }: { e: Entry }) {
         <span className="grow" />
         {can && <button type="button" className="btn ghost small" onClick={() => again(e)}>Cook it again</button>}
       </div>
-      {open && <RecipeView link={link} card={e.card} />}
+      {open && <RecipeView link={link} card={e.card} id={`book-${e.id}`} save={(l, c) => duo.setRecipe(e.id, l, c)} />}
     </div>
   );
 }

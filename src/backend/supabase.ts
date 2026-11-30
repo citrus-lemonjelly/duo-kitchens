@@ -2,9 +2,9 @@
 // passport rows, private photo storage, realtime updates, and web push.
 import { createClient, type RealtimeChannel, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_CATS } from '../game/cats';
-import { cleanCard, cleanReview, finishRound, normalizeGame } from '../game/rules';
-import type { Entry, GameState, Slot } from '../game/types';
-import { byNewest, emptySnapshot, type Duo, type DuoSnapshot, type ImportedRecipe, type PingKind, type PushState } from './types';
+import { cleanCard, cleanLine, cleanRecipe, cleanReview, cleanSaved, finishRound, normalizeGame } from '../game/rules';
+import type { Entry, GameState, SavedRecipe, Slot } from '../game/types';
+import { byNewest, emptySnapshot, savedNewest, type Duo, type DuoSnapshot, type ImportedRecipe, type PingKind, type PushState } from './types';
 
 /** What to say when a recipe link can't be read, by the reason the import function gives. */
 const IMPORT_ERRORS: Record<string, string> = {
@@ -51,6 +51,28 @@ const toEntry = (r: EntryRow): Entry => ({
   card: cleanCard(r.card),
   rating: typeof r.rating === 'number' && r.rating >= 1 && r.rating <= 5 ? r.rating : null,
   note: r.note ?? '',
+});
+
+interface SavedRow {
+  id: string;
+  cuisine: string;
+  recipe: string;
+  link: string | null;
+  card: unknown;
+  note: string | null;
+  added_by: string;
+  created_at: string;
+}
+const SAVED_COLS = 'id, cuisine, recipe, link, card, note, added_by, created_at';
+const toSaved = (r: SavedRow): SavedRecipe => ({
+  id: r.id,
+  cuisine: cleanLine(r.cuisine, 40),
+  recipe: cleanLine(r.recipe, 160),
+  link: r.link ?? '',
+  card: cleanCard(r.card),
+  note: r.note ?? '',
+  addedBy: slotOf(r.added_by),
+  savedAt: r.created_at,
 });
 
 /** This phone's time zone, so weekly reminders arrive on Thursday evening where you are. */
@@ -118,6 +140,11 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
     set({ entries: [e, ...rest].sort(byNewest) });
   }
 
+  function upsertSaved(r: SavedRecipe) {
+    const rest = snap.saved.filter((x) => x.id !== r.id);
+    set({ saved: [r, ...rest].sort(savedNewest) });
+  }
+
   function teardown() {
     if (channel) void sb.removeChannel(channel);
     channel = null;
@@ -135,10 +162,11 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
     const k = kitchenId;
     if (!k) return;
     try {
-      const [st, en, mem] = await Promise.all([
+      const [st, en, mem, sv] = await Promise.all([
         fetchState(k),
         sb.from('passport_entries').select(ENTRY_COLS).eq('kitchen_id', k).order('cooked_at', { ascending: false }).limit(300),
         sb.from('kitchen_members').select('slot').eq('kitchen_id', k),
+        sb.from('saved_recipes').select(SAVED_COLS).eq('kitchen_id', k).order('created_at', { ascending: false }).limit(500),
       ]);
       if (k !== kitchenId) return;
       if (st.version >= version) {
@@ -147,6 +175,8 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       }
       if (!en.error) set({ entries: (en.data as EntryRow[]).map(toEntry) });
       if (!mem.error) set({ partnerJoined: (mem.data ?? []).length >= 2 });
+      // Before the saved_recipes table exists this errors, and the book just shows no saved recipes.
+      if (!sv.error) set({ saved: (sv.data as SavedRow[]).map(toSaved) });
     } catch {
       /* keep showing what we have; the next refresh will catch up */
     }
@@ -168,6 +198,14 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
           if (id) set({ entries: snap.entries.filter((e) => e.id !== id) });
         } else {
           upsertEntry(toEntry(p.new as EntryRow));
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'saved_recipes', filter: `kitchen_id=eq.${k}` }, (p) => {
+        if (p.eventType === 'DELETE') {
+          const id = (p.old as { id?: string }).id;
+          if (id) set({ saved: snap.saved.filter((r) => r.id !== id) });
+        } else {
+          upsertSaved(toSaved(p.new as SavedRow));
         }
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'kitchen_members', filter: `kitchen_id=eq.${k}` }, () => {
@@ -400,6 +438,38 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       const { data, error } = await sb.from('passport_entries').update(review).eq('id', entryId).select(ENTRY_COLS).single();
       if (error) throw friendly(error);
       upsertEntry(toEntry(data as EntryRow));
+    },
+
+    async setRecipe(entryId, link, card) {
+      const recipe = cleanRecipe(link, card);
+      const { data, error } = await sb.from('passport_entries').update(recipe).eq('id', entryId).select(ENTRY_COLS).single();
+      if (error) throw friendly(error);
+      upsertEntry(toEntry(data as EntryRow));
+    },
+
+    async saveRecipe(input) {
+      const k = kitchenId;
+      const me = snap.me;
+      if (!k || !me) throw new Error('Join a kitchen to save recipes.');
+      const row = { ...cleanSaved(input), kitchen_id: k, added_by: me };
+      const { data, error } = await sb.from('saved_recipes').insert(row).select(SAVED_COLS).single();
+      if (error) throw friendly(error);
+      const r = toSaved(data as SavedRow);
+      upsertSaved(r);
+      return r.id;
+    },
+
+    async updateSaved(id, link, card) {
+      const recipe = cleanRecipe(link, card);
+      const { data, error } = await sb.from('saved_recipes').update(recipe).eq('id', id).select(SAVED_COLS).single();
+      if (error) throw friendly(error);
+      upsertSaved(toSaved(data as SavedRow));
+    },
+
+    async removeSaved(id) {
+      const { error } = await sb.from('saved_recipes').delete().eq('id', id);
+      if (error) throw friendly(error);
+      set({ saved: snap.saved.filter((r) => r.id !== id) });
     },
 
     async removeEntry(entryId) {

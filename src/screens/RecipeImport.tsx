@@ -43,8 +43,16 @@ export function RecipeImport() {
   const finders = findersFor(draft.cuisine ?? '');
   const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
   const before = madeBefore(snap.entries, draft.cuisine ?? '');
+  // Saved recipes of this cuisine that haven't been cooked yet.
+  const cuisineKey = (draft.cuisine ?? '').trim().toLowerCase();
+  const toTry = cuisineKey
+    ? snap.saved
+      .filter((r) => r.cuisine.trim().toLowerCase() === cuisineKey)
+      .filter((r) => !snap.entries.some((e) => e.cuisine.trim().toLowerCase() === cuisineKey && e.recipe.trim().toLowerCase() === r.recipe.trim().toLowerCase()))
+      .slice(0, 4)
+    : [];
 
-  function again(e: Entry) {
+  function again(e: Pick<Entry, 'recipe' | 'link' | 'card'>) {
     setErr('');
     setSeal({ ...seal, recipe: e.recipe, link: e.link || seal.link, card: e.card, shareList: false });
   }
@@ -174,6 +182,16 @@ export function RecipeImport() {
                     {e.recipe}
                     {e.rating ? <span className="rated" aria-label={`, ${e.rating} paws`}><Paw size={14} color="currentColor" />{e.rating}</span> : null}
                   </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {toTry.length > 0 && (
+            <div className="finders">
+              <span className="small" id="try-lab">From your Want to try shelf:</span>
+              <div className="finder-row" role="group" aria-labelledby="try-lab">
+                {toTry.map((r) => (
+                  <button key={r.id} type="button" className="finder again" onClick={() => again(r)}>{r.recipe}</button>
                 ))}
               </div>
             </div>

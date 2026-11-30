@@ -60,3 +60,36 @@ describe('recipe book', () => {
     expect(names('az')).toEqual(['Bibimbap', 'Green curry', 'Moussaka', 'pad see ew']);
   });
 });
+
+describe('the Want to try shelf', () => {
+  const saved = (recipe: string, cuisine: string, day: number, more = {}) => ({
+    id: `s${n++}`, recipe, cuisine, link: '', card: null, note: '', addedBy: 'b' as const, savedAt: new Date(2026, 1, day).toISOString(), ...more,
+  });
+  const entries = [e('Thai', 'Pad See Ew', 3, { rating: 4 })];
+  const book = buildBook(entries, [
+    saved('Chicken tagine', 'Moroccan', 2, { note: 'Saw it on TV', card: card(['preserved lemon']) }),
+    saved('pad see ew', 'thai', 1, { card: card(['gai lan']) }),
+  ]);
+
+  it('gives saved recipes their own page, and joins one already cooked to its dish', () => {
+    expect(book).toHaveLength(2);
+    const tagine = book.find((b) => b.recipe === 'Chicken tagine')!;
+    expect(tagine.times).toBe(0);
+    expect(tagine.saved?.note).toBe('Saw it on TV');
+    expect(tagine.last).toBe(new Date(2026, 1, 2).toISOString());
+    const pse = book.find((b) => b.cuisine === 'Thai')!;
+    expect(pse.times).toBe(1);
+    expect(pse.saved).not.toBeNull();
+    expect(pse.card?.ingredients).toEqual(['gai lan']); // the stamp had none, so the save's recipe fills in
+  });
+
+  it('filters by shelf, and paws only count cooked dishes', () => {
+    const names = (q: Partial<typeof ALL_RECIPES>) => filterBook(book, { ...ALL_RECIPES, ...q }).map((b) => b.recipe);
+    expect(names({ shelf: 'try' })).toEqual(['Chicken tagine']);
+    expect(names({ shelf: 'cooked' })).toEqual(['Pad See Ew']);
+    expect(names({ paws: 'unrated' })).toEqual([]);
+    expect(names({ shelf: 'try', paws: '5' })).toEqual(['Chicken tagine']); // paws don't apply to the shelf
+    expect(names({ text: 'preserved' })).toEqual(['Chicken tagine']);
+    expect(names({ text: 'tv' })).toEqual(['Chicken tagine']);
+  });
+});
