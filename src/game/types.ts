@@ -139,3 +139,23 @@ export interface GroceryRow {
 
 export type NewGrocery = Pick<GroceryRow, 'kind' | 'text'> & Partial<Pick<GroceryRow, 'cuisine' | 'ingredients' | 'makes' | 'servings'>>;
 export type GroceryPatch = Partial<Pick<GroceryRow, 'makes' | 'servings' | 'done'>>;
+
+/** Who's cooking a planned dinner: one of you, or both together. */
+export type PlanCook = Slot | 'both';
+
+/** A dinner planned for a weeknight. Weekends stay envelope nights, so they can't be planned. */
+export interface Plan {
+  id: string;
+  /** The night, "2026-12-02", on the phone's own calendar. */
+  day: string;
+  cuisine: string;
+  recipe: string;
+  link: string;
+  card: RecipeCard | null;
+  cook: PlanCook;
+  note: string;
+  addedBy: Slot;
+  addedAt: string;
+}
+
+export type NewPlan = Pick<Plan, 'day' | 'cuisine' | 'recipe' | 'link' | 'card' | 'cook' | 'note'>;

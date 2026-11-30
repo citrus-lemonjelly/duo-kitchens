@@ -1,8 +1,9 @@
 // Practice mode: the whole game on this one device, in localStorage. Used when the app is
 // built without Supabase settings, so it can be tried (and developed) with no account.
-import { cleanGrocery, cleanGroceryPatch, cleanRecipe, cleanReview, cleanSaved, emptyGame, finishRound, normalizeEntry, normalizeGame, normalizeGrocery, normalizeSaved } from '../game/rules';
-import type { Entry, GameState, GroceryRow, SavedRecipe, Slot } from '../game/types';
-import { byNewest, emptySnapshot, groceryOldest, savedNewest, type Duo, type DuoSnapshot, type PushState } from './types';
+import { cleanGrocery, cleanGroceryPatch, cleanPlan, cleanRecipe, cleanReview, cleanSaved, emptyGame, finishRound, normalizeEntry, normalizeGame, normalizeGrocery, normalizePlan, normalizeSaved } from '../game/rules';
+import { dayKey } from '../game/calendar';
+import type { Entry, GameState, GroceryRow, Plan, SavedRecipe, Slot } from '../game/types';
+import { byNewest, emptySnapshot, groceryOldest, planByDay, savedNewest, type Duo, type DuoSnapshot, type PushState } from './types';
 
 const KEY = 'duo-kitchens-practice';
 
@@ -13,6 +14,7 @@ interface Saved {
   photos: Record<string, string>;
   recipes: SavedRecipe[];
   groceries: GroceryRow[];
+  plans: Plan[];
 }
 
 function load(): Saved {
@@ -26,12 +28,13 @@ function load(): Saved {
         photos: raw.photos && typeof raw.photos === 'object' ? raw.photos : {},
         recipes: Array.isArray(raw.recipes) ? raw.recipes.map(normalizeSaved).filter((r): r is SavedRecipe => !!r) : [],
         groceries: Array.isArray(raw.groceries) ? raw.groceries.map(normalizeGrocery).filter((r): r is GroceryRow => !!r) : [],
+        plans: Array.isArray(raw.plans) ? raw.plans.map(normalizePlan).filter((r): r is Plan => !!r) : [],
       };
     }
   } catch {
     /* fall through to a fresh kitchen */
   }
-  return { me: 'a', game: null, entries: [], photos: {}, recipes: [], groceries: [] };
+  return { me: 'a', game: null, entries: [], photos: {}, recipes: [], groceries: [], plans: [] };
 }
 
 const readAsDataUrl = (b: Blob) =>
@@ -55,6 +58,7 @@ export function createLocalDuo(): Duo {
       entries: [...saved.entries].sort(byNewest),
       saved: [...saved.recipes].sort(savedNewest),
       groceries: [...saved.groceries].sort(groceryOldest),
+      plans: [...saved.plans].sort(planByDay),
       partnerJoined: true,
     };
   }
@@ -90,7 +94,7 @@ export function createLocalDuo(): Duo {
     signOut: async () => {},
 
     async createKitchen(myName, partnerName, firstPicker) {
-      saved = { me: 'a', game: emptyGame({ a: myName, b: partnerName }, firstPicker), entries: [], photos: {}, recipes: [], groceries: [] };
+      saved = { me: 'a', game: emptyGame({ a: myName, b: partnerName }, firstPicker), entries: [], photos: {}, recipes: [], groceries: [], plans: [] };
       commit();
     },
     joinKitchen: unsupported,
@@ -193,6 +197,20 @@ export function createLocalDuo(): Duo {
       commit();
     },
 
+    async planDinner(input) {
+      const c = cleanPlan(input, dayKey(new Date()));
+      const before = saved.plans.find((p) => p.day === c.day);
+      const plan: Plan = { ...c, id: before?.id ?? `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, addedBy: saved.me, addedAt: new Date().toISOString() };
+      saved = { ...saved, plans: [...saved.plans.filter((p) => p.day !== c.day), plan] };
+      commit();
+      return plan.id;
+    },
+
+    async removePlan(id) {
+      saved = { ...saved, plans: saved.plans.filter((p) => p.id !== id) };
+      commit();
+    },
+
     async removeEntry(entryId) {
       const gone = saved.entries.find((e) => e.id === entryId);
       const photos = { ...saved.photos };
@@ -219,7 +237,7 @@ export function createLocalDuo(): Duo {
       commit();
     },
     reset() {
-      saved = { me: 'a', game: null, entries: [], photos: {}, recipes: [], groceries: [] };
+      saved = { me: 'a', game: null, entries: [], photos: {}, recipes: [], groceries: [], plans: [] };
       commit();
     },
   };

@@ -85,6 +85,7 @@ Notifications let the cook's phone buzz when the envelope is sealed, and the pic
 | Recipe book (one page per dish, filters, Want to try shelf) | `src/game/book.ts`, `src/screens/Book.tsx`, `src/screens/SaveRecipe.tsx` |
 | Videos in the app, bringing a recipe into a stamp, step by step | `src/game/video.ts`, `src/ui/RecipeLink.tsx`, `src/ui/BringIn.tsx`, `src/ui/StepByStep.tsx` |
 | Dinner calendar, month tally, On this day | `src/game/calendar.ts`, `src/screens/Calendar.tsx` |
+| Planning weeknight dinners (weekends stay envelopes) | `src/screens/PlanDinner.tsx`, `cleanPlan` in `src/game/rules.ts` |
 | Shared grocery list (scaling, aisles, staples, sharing) | `src/game/grocery.ts`, `src/screens/Groceries.tsx`, `src/ui/AddToGroceries.tsx` |
 | Offline support + notification display | `public/sw.js` |
 

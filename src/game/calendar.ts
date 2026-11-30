@@ -100,6 +100,13 @@ export function monthSummary(all: Entry[], year: number, month: number): MonthSu
   };
 }
 
+/** Planned dinners from today through the next `days` days, soonest first. */
+export function plansAhead<P extends { day: string }>(plans: P[], today: Date, days: number): P[] {
+  const from = dayKey(today);
+  const to = dayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days - 1));
+  return plans.filter((p) => p.day >= from && p.day <= to).sort((x, y) => (x.day < y.day ? -1 : 1));
+}
+
 /** Dinners cooked on today's date in an earlier year, the most recent year first. */
 export function onThisDay(entries: Entry[], today: Date): Entry[] {
   return entries

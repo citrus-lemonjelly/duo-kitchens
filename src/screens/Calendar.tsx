@@ -1,9 +1,10 @@
 // The dinner calendar: each month with a plate photo on every night you cooked for each other (or a
-// postmark ring when there's no photo). Tap a day to see the dinner, cook it again or shop for it.
-// The month's tally sits underneath.
+// postmark ring when there's no photo). Tap a day to see the dinner, cook it again or shop for it, or
+// plan a weeknight dinner ahead. Weekends stay envelope nights. The month's tally sits underneath.
 import { useMemo, useState } from 'react';
 import { byDay, dayKey, monthGrid, monthSummary } from '../game/calendar';
-import type { Entry } from '../game/types';
+import { isEnvelopeNight, parseDay } from '../game/rules';
+import type { Entry, Plan } from '../game/types';
 import { useKit } from '../kit';
 import { AddToGroceries } from '../ui/AddToGroceries';
 import { Cat } from '../ui/Cat';
@@ -12,6 +13,7 @@ import { RecipesNav } from '../ui/RecipesNav';
 import { StepByStep } from '../ui/StepByStep';
 import { usePhoto } from '../ui/usePhoto';
 import { Paws, useCookAgain } from './Passport';
+import { cookLine, PlanForm, PlannedDinner } from './PlanDinner';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -22,11 +24,15 @@ const dayName = (key: string) => {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 };
 
-function DayCell({ k, day, inMonth, dinners, today, future, picked, onPick }: {
+/** How many months ahead the calendar goes, for planning. */
+const MONTHS_AHEAD = 3;
+
+function DayCell({ k, day, inMonth, dinners, plan, today, future, picked, onPick }: {
   k: string;
   day: number;
   inMonth: boolean;
   dinners: Entry[] | undefined;
+  plan: Plan | undefined;
   today: boolean;
   future: boolean;
   picked: boolean;
@@ -37,11 +43,11 @@ function DayCell({ k, day, inMonth, dinners, today, future, picked, onPick }: {
   const withPhoto = dinners?.find((e) => e.photoPath);
   const src = usePhoto(duo, withPhoto?.photoPath ?? null);
   if (!inMonth) return <span className="cal-day out" aria-hidden="true">{day}</span>;
-  const label = `${dayName(k)}${first ? `: ${dinners!.map((e) => e.recipe).join(' and ')}` : future ? ', ahead' : ''}`;
+  const label = `${dayName(k)}${first ? `: ${dinners!.map((e) => e.recipe).join(' and ')}` : plan ? `: planned, ${plan.recipe}` : ''}`;
   return (
     <button
       type="button"
-      className={`cal-day${first ? ' has' : ''}${today ? ' today' : ''}${picked ? ' picked' : ''}${future ? ' future' : ''}`}
+      className={`cal-day${first ? ' has' : ''}${plan && !first ? ' planned' : ''}${today ? ' today' : ''}${picked ? ' picked' : ''}${future ? ' future' : ''}`}
       aria-label={label}
       aria-pressed={picked}
       onClick={onPick}
@@ -49,6 +55,7 @@ function DayCell({ k, day, inMonth, dinners, today, future, picked, onPick }: {
       {first && (src ? <img className="cal-plate" src={src} alt="" /> : <span className="cal-ring" aria-hidden="true" />)}
       <span className="cal-num">{day}</span>
       {dinners && dinners.length > 1 && <span className="cal-more" aria-hidden="true">+{dinners.length - 1}</span>}
+      {plan && !first && <span className="cal-plan" aria-hidden="true" />}
     </button>
   );
 }
@@ -101,30 +108,44 @@ function TopPlate({ e }: { e: Entry }) {
 }
 
 export function CalendarScreen() {
-  const { snap, name } = useKit();
+  const { snap, name, me } = useKit();
   const now = new Date();
+  const [planning, setPlanning] = useState(false);
   const todayKey = dayKey(now);
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [picked, setPicked] = useState<string | null>(todayKey);
   const days = useMemo(() => byDay(snap.entries), [snap.entries]);
+  const plans = useMemo(() => new Map(snap.plans.map((p) => [p.day, p])), [snap.plans]);
   const grid = useMemo(() => monthGrid(ym.y, ym.m), [ym]);
   const sum = useMemo(() => monthSummary(snap.entries, ym.y, ym.m), [snap.entries, ym]);
   const earliest = snap.entries.reduce<string | null>((min, e) => (!min || e.cookedAt < min ? e.cookedAt : min), null);
   const first = earliest ? new Date(earliest) : now;
   const canBack = ym.y > first.getFullYear() || (ym.y === first.getFullYear() && ym.m > first.getMonth());
-  const canNext = ym.y < now.getFullYear() || (ym.y === now.getFullYear() && ym.m < now.getMonth());
+  const last = new Date(now.getFullYear(), now.getMonth() + MONTHS_AHEAD, 1);
+  const canNext = ym.y < last.getFullYear() || (ym.y === last.getFullYear() && ym.m < last.getMonth());
 
   function move(by: number) {
     const d = new Date(ym.y, ym.m + by, 1);
     setYm({ y: d.getFullYear(), m: d.getMonth() });
     // Open the latest dinner of the month you land on, so there's something to look at.
     const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    setPlanning(false);
     const latest = [...days.keys()].filter((x) => x.startsWith(k)).sort().pop();
-    setPicked(latest ?? (k === todayKey.slice(0, 7) ? todayKey : null));
+    const nextPlan = snap.plans.find((p) => p.day.startsWith(k) && p.day >= todayKey)?.day;
+    setPicked(k === todayKey.slice(0, 7) ? todayKey : k > todayKey ? nextPlan ?? null : latest ?? null);
+  }
+
+  function pick(k: string) {
+    setPlanning(false);
+    setPicked(picked === k ? null : k);
   }
 
   const dinners = picked ? days.get(picked) : undefined;
-  const future = !!picked && picked > todayKey;
+  const plan = picked ? plans.get(picked) : undefined;
+  const pickedDate = picked ? parseDay(picked) : null;
+  const upcoming = !!picked && picked >= todayKey;
+  const envelope = !!pickedDate && isEnvelopeNight(pickedDate);
+  const label = pickedDate ? pickedDate.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : '';
   const month = new Date(ym.y, ym.m, 1).toLocaleDateString(undefined, { month: 'long' });
 
   return (
@@ -152,8 +173,8 @@ export function CalendarScreen() {
               {week.map((c) => (
                 <span key={c.key} role="gridcell">
                   <DayCell
-                    k={c.key} day={c.day} inMonth={c.inMonth} dinners={days.get(c.key)} today={c.key === todayKey}
-                    future={c.key > todayKey} picked={picked === c.key} onPick={() => setPicked(picked === c.key ? null : c.key)}
+                    k={c.key} day={c.day} inMonth={c.inMonth} dinners={days.get(c.key)} plan={plans.get(c.key)} today={c.key === todayKey}
+                    future={c.key > todayKey} picked={picked === c.key} onPick={() => pick(c.key)}
                   />
                 </span>
               ))}
@@ -165,15 +186,29 @@ export function CalendarScreen() {
       {picked && (
         <section className="card cal-card rise" aria-live="polite" aria-label={dayName(picked)}>
           <span className="lab">{dayName(picked)}{picked === todayKey ? ' · today' : ''}</span>
-          {dinners?.length ? (
-            dinners.map((e) => <Dinner key={e.id} e={e} />)
-          ) : future ? (
-            <div className="stack tight">
-              <p className="muted">Nothing planned yet.</p>
-              <button type="button" className="btn ghost small" disabled>Plan a dinner (coming soon)</button>
-            </div>
-          ) : (
-            <p className="muted">No dinner stamped on this day.</p>
+          {dinners?.map((e) => <Dinner key={e.id} e={e} />)}
+          {plan && !dinners?.length && (
+            upcoming ? <PlannedDinner p={plan} label={label} /> : (
+              <div className="stack tight">
+                <span className="eyebrow">Planned{plan.cuisine ? ` · ${plan.cuisine}` : ''}</span>
+                <span className="t">{plan.recipe}</span>
+                <span className="small muted">{cookLine(plan.cook, name, me)}</span>
+              </div>
+            )
+          )}
+          {!dinners?.length && !plan && (
+            envelope ? (
+              <p className="muted">{upcoming ? 'Envelope night. Weekends are for the envelope, so there’s nothing to plan.' : 'No dinner stamped on this day.'}</p>
+            ) : upcoming ? (
+              planning ? <PlanForm day={picked} label={label} onDone={() => setPlanning(false)} /> : (
+                <div className="stack tight">
+                  <p className="muted">Nothing planned yet.</p>
+                  <button type="button" className="btn small" onClick={() => setPlanning(true)}>Plan a dinner</button>
+                </div>
+              )
+            ) : (
+              <p className="muted">No dinner stamped on this day.</p>
+            )
           )}
         </section>
       )}

@@ -2,11 +2,13 @@
 // scales each to how many you're cooking for, adds up what matches, and sorts it by aisle. Both
 // phones see the same list and ticks as they happen, so you can split up in the shop.
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { buildList, shareText, type ListLine, type ListRecipe, type Marks, type ShareOptions } from '../game/grocery';
+import { plansAhead } from '../game/calendar';
+import { buildList, parseServes, shareText, type ListLine, type ListRecipe, type Marks, type ShareOptions } from '../game/grocery';
 import type { GroceryRow } from '../game/types';
 import { errText, useKit } from '../kit';
 import { Cat } from '../ui/Cat';
 import { CloseIcon, PlusIcon } from '../ui/icons';
+import { COOKING_FOR } from '../ui/AddToGroceries';
 import { RecipesNav, Stepper } from '../ui/RecipesNav';
 
 const SHARE_KEY = 'duo-share-options';
@@ -105,6 +107,25 @@ export function GroceriesScreen() {
     return buildList(rs, marks, rows.filter((g) => g.kind === 'staple').map((g) => g.text));
   }, [rows]);
 
+  // Planned dinners in the next week that have a recipe and aren't on the list yet.
+  const onList = new Set(recipes.map((r) => r.text.toLowerCase()));
+  const week = plansAhead(snap.plans, new Date(), 7).filter((p) => p.card?.ingredients.length && !onList.has(p.recipe.toLowerCase()));
+  const [adding, setAdding] = useState(false);
+
+  async function addWeek() {
+    setAdding(true);
+    try {
+      for (const p of week) {
+        await duo.addGrocery({ kind: 'recipe', text: p.recipe, cuisine: p.cuisine, ingredients: p.card!.ingredients, makes: parseServes(p.card!.serves), servings: COOKING_FOR });
+      }
+      say(week.length === 1 ? `${week[0]!.recipe} is on the list.` : `${week.length} planned dinners are on the list.`, 'chef');
+    } catch (e) {
+      say(errText(e), 'dice');
+    } finally {
+      setAdding(false);
+    }
+  }
+
   const total = list.count + extras.length;
   const done = list.done + extras.filter((x) => x.done).length;
   const empty = !recipes.length && !extras.length;
@@ -152,6 +173,15 @@ export function GroceriesScreen() {
         </div>
       </header>
       <RecipesNav on="groceries" />
+
+      {week.length > 0 && (
+        <section className="card week-plans" aria-label="This week's plans">
+          <p className="small"><b>Planned this week:</b> {week.map((p) => p.recipe).join(', ')}</p>
+          <button type="button" className="btn ghost small" disabled={adding} onClick={() => void addWeek()}>
+            {week.length === 1 ? 'Add it to the list' : `Add all ${week.length} to the list`}
+          </button>
+        </section>
+      )}
 
       {empty ? (
         <div className="card center">

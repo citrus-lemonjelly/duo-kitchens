@@ -1,6 +1,6 @@
 // The dinner calendar: days, the month grid, the month summary and "On this day".
 import { describe, expect, it } from 'vitest';
-import { byDay, dayKey, monthGrid, monthSummary, onThisDay } from './calendar';
+import { byDay, dayKey, monthGrid, monthSummary, onThisDay, plansAhead } from './calendar';
 import type { Entry } from './types';
 
 // Local noon, so the day never shifts with the test machine's time zone.
@@ -42,6 +42,11 @@ describe('the dinner calendar', () => {
     expect(s.cooked).toEqual({ a: 3, b: 1 });
     expect(s.firsts).toEqual(['Gyros', 'Green curry', 'Lomo saltado']);
     expect(monthSummary(all, 2026, 11)).toMatchObject({ dinners: 0, paws: null, top: null, firsts: [] });
+  });
+
+  it('finds the plans for the week ahead', () => {
+    const plans = [{ day: '2026-12-07' }, { day: '2026-11-30' }, { day: '2026-11-27' }, { day: '2026-12-04' }];
+    expect(plansAhead(plans, new Date(2026, 10, 30, 20), 7).map((p) => p.day)).toEqual(['2026-11-30', '2026-12-04']);
   });
 
   it('finds dinners on this day in earlier years', () => {

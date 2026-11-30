@@ -1,7 +1,7 @@
 // The game's rules as pure functions: each takes the current state and returns the next one,
 // or throws a RuleError with a sentence that can be shown to the player as-is.
 import { cleanCat, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
-import type { DraftPick, Entry, GameState, GroceryKind, GroceryPatch, GroceryRow, HouseCat, NewEntry, NewGrocery, NewSaved, RecipeCard, Round, SavedRecipe, SealFields, Slot } from './types';
+import type { DraftPick, Entry, GameState, GroceryKind, GroceryPatch, GroceryRow, HouseCat, NewEntry, NewGrocery, NewPlan, NewSaved, Plan, RecipeCard, Round, SavedRecipe, SealFields, Slot } from './types';
 
 export const BASE_CUISINES = [
   'Mexican', 'Thai', 'Japanese', 'Indian', 'Greek', 'French', 'Korean', 'Moroccan',
@@ -432,4 +432,63 @@ export function normalizeGrocery(raw: Partial<GroceryRow>): GroceryRow | null {
   } catch {
     return null;
   }
+}
+
+/** "2026-12-02" → that date at local midnight, or null if it isn't a real day. */
+export function parseDay(day: unknown): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day ?? ''));
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]) ? d : null;
+}
+
+/** Saturday and Sunday belong to the envelope. */
+export const isEnvelopeNight = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
+
+/** How far ahead a dinner can be planned. */
+export const PLAN_AHEAD_DAYS = 120;
+
+/**
+ * A planned dinner before it's saved. `today` is the phone's own date ("2026-11-30"): plans are
+ * for tonight or later, on a weeknight, no more than four months out.
+ */
+export function cleanPlan(raw: Partial<NewPlan>, today: string): NewPlan {
+  const d = parseDay(raw.day);
+  const t = parseDay(today);
+  if (!d || !t) throw new RuleError('Pick a night on the calendar.');
+  if (d < t) throw new RuleError('That night has passed.');
+  if (isEnvelopeNight(d)) throw new RuleError('Weekends are for the envelope. Pick a weeknight.');
+  if (d.getTime() - t.getTime() > PLAN_AHEAD_DAYS * 86400000) throw new RuleError('That’s too far ahead. Plan up to four months out.');
+  const recipe = cleanLine(raw.recipe, LIMITS.recipe);
+  if (!recipe) throw new RuleError('What’s for dinner? Give it a name.');
+  const cook = raw.cook === 'a' || raw.cook === 'b' || raw.cook === 'both' ? raw.cook : null;
+  if (!cook) throw new RuleError('Say who’s cooking.');
+  return {
+    day: String(raw.day),
+    recipe,
+    cuisine: cleanLine(raw.cuisine, LIMITS.cuisine),
+    link: str(raw.link).trim().slice(0, LIMITS.link),
+    card: cleanCard(raw.card),
+    cook,
+    note: cleanLine(raw.note, LIMITS.note),
+  };
+}
+
+/** A planned dinner read back from storage. Past nights are fine here; they stay on the calendar. */
+export function normalizePlan(raw: Partial<Plan>): Plan | null {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !parseDay(raw.day)) return null;
+  const recipe = cleanLine(raw.recipe, LIMITS.recipe);
+  if (!recipe) return null;
+  return {
+    id: raw.id,
+    day: String(raw.day),
+    recipe,
+    cuisine: cleanLine(raw.cuisine, LIMITS.cuisine),
+    link: str(raw.link).trim().slice(0, LIMITS.link),
+    card: cleanCard(raw.card),
+    cook: raw.cook === 'a' || raw.cook === 'b' ? raw.cook : 'both',
+    note: cleanLine(raw.note, LIMITS.note),
+    addedBy: raw.addedBy === 'b' ? 'b' : 'a',
+    addedAt: str(raw.addedAt) || new Date(0).toISOString(),
+  };
 }

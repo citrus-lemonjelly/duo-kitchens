@@ -1,7 +1,8 @@
 // Home fits on one screen: this weekend's envelope, three ticket stubs, a note from the dice cat, and the passport strip.
 import { useState, type ReactNode } from 'react';
 import { LATEST } from '../changelog';
-import { onThisDay } from '../game/calendar';
+import { dayKey, onThisDay, plansAhead } from '../game/calendar';
+import { parseDay } from '../game/rules';
 import { DEFAULT_CATS } from '../game/cats';
 import { initials, shoppingOpen, shoppingOpens, weekStreak, wildAvailable } from '../game/rules';
 import { useKit } from '../kit';
@@ -14,6 +15,8 @@ import { Postmark } from '../ui/Postmark';
 import { AddToGroceries } from '../ui/AddToGroceries';
 import { usePhoto } from '../ui/usePhoto';
 import { Paws, useCookAgain } from './Passport';
+import { cookLine } from './PlanDinner';
+import { StepByStep } from '../ui/StepByStep';
 
 function Nudge() {
   const { duo, game, name, say } = useKit();
@@ -201,6 +204,32 @@ function usePrompt() {
   return null;
 }
 
+/** Tonight's planned dinner, or the next one this week. */
+function NextUp() {
+  const { snap, name, me, go } = useKit();
+  const [steps, setSteps] = useState(false);
+  const p = plansAhead(snap.plans, new Date(), 7)[0];
+  if (!p) return null;
+  const d = parseDay(p.day)!;
+  const tonight = p.day === dayKey(new Date());
+  const when = tonight ? 'Tonight' : d.toLocaleDateString(undefined, { weekday: 'long' });
+  return (
+    <section className="card next-up" aria-label={`${when}'s dinner`}>
+      <div className="stack tight">
+        <span className="eyebrow">{when}{p.cuisine ? ` · ${p.cuisine}` : ''}</span>
+        <span className="t">{p.recipe}</span>
+        <span className="small muted">{cookLine(p.cook, name, me)}{p.note ? ` · ${p.note}` : ''}</span>
+      </div>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        {p.card && p.card.steps.length > 0 && <button type="button" className="btn small" onClick={() => setSteps(true)}>Step by step</button>}
+        <AddToGroceries title={p.recipe} cuisine={p.cuisine} card={p.card} />
+        <button type="button" className="linkish" onClick={() => go('calendar')}>Calendar</button>
+      </div>
+      {steps && p.card && <StepByStep id={`plan-${p.id}`} card={p.card} onClose={() => setSteps(false)} />}
+    </section>
+  );
+}
+
 /** A dinner cooked on this date in an earlier year, with a way to cook it again or shop for it. */
 function OnThisDay() {
   const { duo, snap, go } = useKit();
@@ -276,6 +305,7 @@ export function HomeScreen() {
         <div className="stub"><span>Streak</span><strong>{streak ? `${streak} ${streak === 1 ? 'weekend' : 'weekends'}` : 'Starts now'}</strong></div>
       </div>
       {prompt ?? <DiceNote />}
+      <NextUp />
       <OnThisDay />
       <section className="strip" aria-label="Passport">
         <div className="row" style={{ gap: 8 }}>

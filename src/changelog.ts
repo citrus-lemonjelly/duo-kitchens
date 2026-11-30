@@ -7,6 +7,17 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.8.0',
+    date: 'December 2026',
+    notes: [
+      'Plan weeknight dinners: tap any night from Monday to Friday on the calendar and tap "Plan a dinner". Either of you can plan any night.',
+      'Pick a dish from the recipe book (its recipe comes along) or just type one, say who’s cooking (or cook together), and add a note.',
+      'Weekends stay envelope nights, so Saturday and Sunday can’t be planned.',
+      'Home shows tonight’s dinner, or the next one this week, with step by step one tap away.',
+      'Groceries offers to add everything planned for the week in one go.',
+    ],
+  },
+  {
     version: '0.7.0',
     date: 'December 2026',
     notes: [

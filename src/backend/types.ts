@@ -1,4 +1,4 @@
-import type { Entry, GameState, GroceryPatch, GroceryRow, NewGrocery, NewSaved, RecipeCard, SavedRecipe, Slot } from '../game/types';
+import type { Entry, GameState, GroceryPatch, GroceryRow, NewGrocery, NewPlan, NewSaved, Plan, RecipeCard, SavedRecipe, Slot } from '../game/types';
 
 export type Phase = 'loading' | 'signed-out' | 'recovery' | 'no-kitchen' | 'ready' | 'error';
 
@@ -12,6 +12,8 @@ export interface DuoSnapshot {
   saved: SavedRecipe[];
   /** The shared grocery list: recipes, your own items, staples and ticks, oldest first. */
   groceries: GroceryRow[];
+  /** Weeknight dinners planned on the calendar, by night. */
+  plans: Plan[];
   inviteCode: string | null;
   /** False until the second person has joined with the invite code. */
   partnerJoined: boolean;
@@ -63,6 +65,9 @@ export interface Duo {
   markGrocery(kind: 'got' | 'have' | 'need', key: string, on: boolean): Promise<void>;
   /** Starts a new list: everything but the staples goes. */
   clearGroceries(): Promise<void>;
+  /** Plans a weeknight dinner, replacing whatever was planned for that night. Resolves its id. */
+  planDinner(plan: NewPlan): Promise<string>;
+  removePlan(id: string): Promise<void>;
   /** Deletes a stamp and its photo for good. */
   removeEntry(entryId: string): Promise<void>;
   photoUrl(path: string): Promise<string | null>;
@@ -84,9 +89,10 @@ export interface Duo {
 }
 
 export function emptySnapshot(phase: Phase): DuoSnapshot {
-  return { phase, me: null, game: null, entries: [], saved: [], groceries: [], inviteCode: null, partnerJoined: false, email: null, error: null };
+  return { phase, me: null, game: null, entries: [], saved: [], groceries: [], plans: [], inviteCode: null, partnerJoined: false, email: null, error: null };
 }
 
 export const byNewest = (x: Entry, y: Entry) => (x.cookedAt < y.cookedAt ? 1 : x.cookedAt > y.cookedAt ? -1 : 0);
 export const savedNewest = (x: SavedRecipe, y: SavedRecipe) => (x.savedAt < y.savedAt ? 1 : x.savedAt > y.savedAt ? -1 : 0);
 export const groceryOldest = (x: GroceryRow, y: GroceryRow) => (x.addedAt < y.addedAt ? -1 : x.addedAt > y.addedAt ? 1 : 0);
+export const planByDay = (x: Plan, y: Plan) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0);

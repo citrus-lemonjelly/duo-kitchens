@@ -87,6 +87,23 @@ create index if not exists grocery_items_kitchen_idx on public.grocery_items (ki
 create unique index if not exists grocery_items_mark_idx on public.grocery_items (kitchen_id, kind, lower(text))
   where kind in ('staple', 'got', 'have', 'need');
 
+-- 0.8.0: weeknight dinners planned ahead on the calendar, by either of you. One dinner a night;
+-- weekends stay envelope nights (the app checks; the check here keeps Saturday and Sunday free too).
+create table if not exists public.planned_dinners (
+  id uuid primary key default gen_random_uuid(),
+  kitchen_id uuid not null references public.kitchens (id) on delete cascade,
+  day date not null check (extract(isodow from day) between 1 and 5),
+  cuisine text not null default '' check (char_length(cuisine) <= 40),
+  recipe text not null check (char_length(recipe) between 1 and 160),
+  link text not null default '' check (char_length(link) <= 600),
+  card jsonb check (card is null or (jsonb_typeof(card) = 'object' and pg_column_size(card) < 64000)),
+  cook text not null check (cook in ('a', 'b', 'both')),
+  note text not null default '' check (char_length(note) <= 200),
+  added_by text not null check (added_by in ('a', 'b')),
+  created_at timestamptz not null default now(),
+  unique (kitchen_id, day)
+);
+
 -- One row per phone/browser that turned on notifications.
 create table if not exists public.push_subscriptions (
   endpoint text primary key check (char_length(endpoint) <= 1000),
@@ -139,6 +156,7 @@ alter table public.passport_entries enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.saved_recipes enable row level security;
 alter table public.grocery_items enable row level security;
+alter table public.planned_dinners enable row level security;
 
 drop policy if exists "members read kitchen" on public.kitchens;
 create policy "members read kitchen" on public.kitchens
@@ -220,6 +238,31 @@ drop policy if exists "members remove groceries" on public.grocery_items;
 create policy "members remove groceries" on public.grocery_items
   for delete to authenticated using (public.is_member(kitchen_id));
 
+drop policy if exists "members read plans" on public.planned_dinners;
+create policy "members read plans" on public.planned_dinners
+  for select to authenticated using (public.is_member(kitchen_id));
+
+-- You can only plan a dinner as yourself.
+drop policy if exists "members add plans" on public.planned_dinners;
+create policy "members add plans" on public.planned_dinners
+  for insert to authenticated with check (
+    public.is_member(kitchen_id)
+    and added_by = (select m.slot from public.kitchen_members m where m.kitchen_id = planned_dinners.kitchen_id and m.user_id = auth.uid())
+  );
+
+drop policy if exists "members edit plans" on public.planned_dinners;
+create policy "members edit plans" on public.planned_dinners
+  for update to authenticated
+  using (public.is_member(kitchen_id))
+  with check (
+    public.is_member(kitchen_id)
+    and added_by = (select m.slot from public.kitchen_members m where m.kitchen_id = planned_dinners.kitchen_id and m.user_id = auth.uid())
+  );
+
+drop policy if exists "members remove plans" on public.planned_dinners;
+create policy "members remove plans" on public.planned_dinners
+  for delete to authenticated using (public.is_member(kitchen_id));
+
 drop policy if exists "own push subscriptions" on public.push_subscriptions;
 create policy "own push subscriptions" on public.push_subscriptions
   for all to authenticated
@@ -227,7 +270,7 @@ create policy "own push subscriptions" on public.push_subscriptions
   with check (user_id = auth.uid() and public.is_member(kitchen_id));
 
 -- Signed-out visitors get nothing. Kitchens and members are only created through the functions below.
-revoke all on public.kitchens, public.kitchen_members, public.kitchen_state, public.passport_entries, public.push_subscriptions, public.saved_recipes, public.grocery_items from anon;
+revoke all on public.kitchens, public.kitchen_members, public.kitchen_state, public.passport_entries, public.push_subscriptions, public.saved_recipes, public.grocery_items, public.planned_dinners from anon;
 revoke insert, update, delete on public.kitchens, public.kitchen_members from authenticated;
 revoke insert, delete on public.kitchen_state from authenticated;
 
@@ -415,6 +458,12 @@ end $$;
 do $$
 begin
   alter publication supabase_realtime add table public.grocery_items;
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.planned_dinners;
 exception when duplicate_object then null;
 end $$;
 
