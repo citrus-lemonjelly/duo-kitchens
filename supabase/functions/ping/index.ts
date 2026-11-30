@@ -1,5 +1,5 @@
 // Supabase Edge Function: sends your partner a phone notification.
-// The app calls it after sealing, opening, a lifeline, finishing dinner, or a nudge.
+// The app calls it after sealing, opening, a lifeline, finishing dinner, a nudge, or a review.
 // The text is built here from the saved game, so a client can only trigger messages that are true.
 //
 // Deploy:  supabase functions deploy ping
@@ -8,7 +8,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 
 type Slot = 'a' | 'b';
-type Kind = 'sealed' | 'opened' | 'lifeline' | 'done' | 'nudge';
+type Kind = 'sealed' | 'opened' | 'lifeline' | 'done' | 'nudge' | 'rated';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
     const { data: who, error: authErr } = await admin.auth.getUser(token);
     if (authErr || !who.user) return reply({ error: 'not_signed_in' }, 401);
 
-    const { kind } = (await req.json().catch(() => ({}))) as { kind?: Kind };
+    const { kind, entry } = (await req.json().catch(() => ({}))) as { kind?: Kind; entry?: string };
     const { data: me } = await admin
       .from('kitchen_members')
       .select('kitchen_id, slot')
@@ -76,7 +76,27 @@ Deno.serve(async (req) => {
     if (!partner) return reply({ sent: 0, reason: 'no_partner' });
 
     const { data: state } = await admin.from('kitchen_state').select('data').eq('kitchen_id', me.kitchen_id).single();
-    const msg = kind ? buildMessage(kind, state?.data, me.slot as Slot) : null;
+    let msg = kind && kind !== 'rated' ? buildMessage(kind, state?.data, me.slot as Slot) : null;
+    if (kind === 'rated' && typeof entry === 'string' && /^[0-9a-f-]{36}$/i.test(entry)) {
+      // A review: only the picker of that dinner, in this kitchen, once it has paws.
+      const { data: e } = await admin
+        .from('passport_entries')
+        .select('recipe, cuisine, picker, rating, note')
+        .eq('id', entry)
+        .eq('kitchen_id', me.kitchen_id)
+        .maybeSingle();
+      if (e && e.picker === me.slot && e.rating >= 1 && e.rating <= 5) {
+        const names = state?.data?.names ?? {};
+        const who = String(names[me.slot] || 'Your partner').slice(0, 24);
+        const dish = String(e.recipe || `${e.cuisine} night`).slice(0, 60);
+        const note = String(e.note ?? '').slice(0, 120);
+        msg = {
+          title: `${who} gave ${dish} ${e.rating} ${e.rating === 1 ? 'paw' : 'paws'}`,
+          body: note ? `"${note}"` : 'Tap to see it in the passport.',
+          tag: 'duo-review',
+        };
+      }
+    }
     if (!msg) return reply({ error: 'nothing_to_send' }, 400);
 
     const { data: subs } = await admin.from('push_subscriptions').select('endpoint, keys').eq('user_id', partner.user_id);

@@ -42,6 +42,8 @@ export interface Round {
   table: string;
   /** Ingredients and steps imported from the link, if any. */
   card: RecipeCard | null;
+  /** The picker lets the cook see the ingredients (only) from Friday, to shop ahead. */
+  shareList: boolean;
   status: 'sealed' | 'opened';
   sealedAt: string;
   openedAt: string | null;
@@ -73,9 +75,15 @@ export interface Entry {
   wild: boolean;
   lifeline: string | null;
   photoPath: string | null;
+  /** The recipe link or notes, and the imported card, so the dinner can be cooked again. */
+  link: string;
+  card: RecipeCard | null;
+  /** The picker's review of the cook's dinner: 1 to 5 paws and a short note. */
+  rating: number | null;
+  note: string;
 }
 
-export type NewEntry = Omit<Entry, 'id' | 'photoPath' | 'cookedAt'>;
+export type NewEntry = Omit<Entry, 'id' | 'photoPath' | 'cookedAt' | 'rating' | 'note'>;
 
 export interface DraftPick {
   cuisine: string | null;
@@ -89,4 +97,5 @@ export interface SealFields {
   drinks: string;
   table: string;
   card: RecipeCard | null;
+  shareList: boolean;
 }

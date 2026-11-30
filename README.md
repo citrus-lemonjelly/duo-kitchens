@@ -52,6 +52,12 @@ Notifications let the cook's phone buzz when the envelope is sealed, and the pic
    ```
    The private key only ever goes into Supabase secrets. Never put it in GitHub or in the app.
 4. Push again so the app is rebuilt with the public key.
+5. Optional, for the weekly reminders (Thursday's pick, Friday's shopping list): deploy the `remind` function, give it a long random key, keep the same key in the database vault, and schedule it:
+   ```
+   npx supabase functions deploy remind --no-verify-jwt
+   npx supabase secrets set REMIND_KEY=<a long random string>
+   ```
+   Then in **SQL Editor** run `select vault.create_secret('<the same string>', 'duo_remind_key');`, and run [`supabase/remind.sql`](supabase/remind.sql) with your project ref filled in.
 
 ### 4. Each of you, on your own phone
 
@@ -74,6 +80,9 @@ Notifications let the cook's phone buzz when the envelope is sealed, and the pic
 | The cats | `src/ui/Cat.tsx` |
 | Database, security rules, invite codes, storage | `supabase/schema.sql` |
 | Notification sender | `supabase/functions/ping/index.ts` |
+| Weekly reminders (hourly cron job) | `supabase/functions/remind/index.ts`, `supabase/remind.sql` |
+| Cook-night timers, year in the kitchen | `src/game/timers.ts`, `src/timers.ts`, `src/game/year.ts` |
+| Recipe book (one page per dish, filters) | `src/game/book.ts`, `src/screens/Book.tsx` |
 | Offline support + notification display | `public/sw.js` |
 
 Each kitchen's game is one JSON document. Every save checks a version number, so if both phones save at once, the second one re-applies its change on top of the first instead of overwriting it. Finishing dinner saves the new state and the passport stamp together in one database call. Photos are shrunk on the phone before upload and kept in a private bucket that only your two accounts can read.

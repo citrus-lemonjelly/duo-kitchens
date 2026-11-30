@@ -4,7 +4,7 @@ import type { Duo, DuoSnapshot } from './backend/types';
 import type { DraftPick, GameState, SealFields, Slot } from './game/types';
 import type { Role } from './game/cats';
 
-export type View = 'home' | 'pick' | 'seal' | 'envelope' | 'cook' | 'passport' | 'kitchen' | 'settings' | 'cats';
+export type View = 'home' | 'pick' | 'seal' | 'envelope' | 'cook' | 'passport' | 'kitchen' | 'settings' | 'cats' | 'shop' | 'year' | 'book';
 
 export interface Kit {
   duo: Duo;
@@ -37,7 +37,7 @@ export function useKit(): Kit {
   return k;
 }
 
-export const EMPTY_SEAL: SealFields = { recipe: '', link: '', playlist: '', drinks: '', table: '', card: null };
+export const EMPTY_SEAL: SealFields = { recipe: '', link: '', playlist: '', drinks: '', table: '', card: null, shareList: false };
 
 export function errText(e: unknown): string {
   return e instanceof Error && e.message ? e.message : 'That didn’t save. Check your connection and try again.';

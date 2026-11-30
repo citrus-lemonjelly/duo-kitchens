@@ -1,5 +1,5 @@
 // Settings that belong to this phone, not the shared kitchen: theme, accent colour, animations,
-// which release notes you've seen, and the last cats you saw (shown before you sign in).
+// which release notes you've seen, the last cats you saw (shown before you sign in), and keeping the screen on.
 import { useSyncExternalStore } from 'react';
 import { normalizeCats } from './game/cats';
 import type { HouseCat } from './game/types';
@@ -14,6 +14,8 @@ export interface Prefs {
   motion: Motion;
   seenVersion: string | null;
   lastCats: HouseCat[] | null;
+  /** Keep the screen on during cook night and while a timer runs. */
+  awake: boolean;
 }
 
 interface Tone {
@@ -30,7 +32,7 @@ export const ACCENTS: Record<Accent, { label: string; light: Tone; dark: Tone }>
 };
 
 const KEY = 'duo-kitchens-prefs';
-const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null };
+const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null, awake: true };
 const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
 
 function load(): Prefs {
@@ -43,6 +45,7 @@ function load(): Prefs {
       motion: pick(raw.motion, ['full', 'reduced'] as const, 'full'),
       seenVersion: typeof raw.seenVersion === 'string' ? raw.seenVersion : null,
       lastCats: Array.isArray(raw.lastCats) ? normalizeCats(raw.lastCats) : null,
+      awake: raw.awake !== false,
     };
   } catch {
     return DEFAULTS;

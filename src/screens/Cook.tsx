@@ -1,63 +1,139 @@
-// Cook night: the recipe, the scene, the one lifeline, and stamping the passport.
+// Cook night: the recipe (with timers and a step-by-step view), the scene, the one lifeline,
+// and stamping the passport. The screen stays on while you cook, if you like.
 import { useEffect, useRef, useState } from 'react';
 import { callLifeline, TASKS } from '../game/rules';
 import { errText, useKit } from '../kit';
 import { Cat, useCats } from '../ui/Cat';
-import { DocIcon } from '../ui/icons';
+import { BackIcon, CloseIcon, DocIcon, NextIcon } from '../ui/icons';
 import { SceneBits } from './Envelope';
 import type { RecipeCard } from '../game/types';
 import { isVideoLink } from '../game/caption';
+import { setPrefs, usePrefs } from '../prefs';
+import { cardMeta, Checklist, StepList, StepTimers, useTicks } from '../ui/RecipeBits';
+import { canWakeLock, useWakeLock } from '../ui/useWakeLock';
 
-// Ticked ingredients stay ticked on this phone for the night, so a reload doesn't lose your place.
-function useTicks(roundId: string) {
-  const key = `duo-check-${roundId}`;
-  const [ticks, setTicks] = useState<number[]>(() => {
+/** Cook night, one step at a time: big type, a timer button, swipe or tap to move on. */
+function StepByStep({ roundId, card, onClose }: { roundId: string; card: RecipeCard; onClose: () => void }) {
+  const key = `duo-step-${roundId}`;
+  const last = card.steps.length - 1;
+  const [i, setI] = useState(() => {
     try {
-      const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
-      return Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n)) : [];
+      const n = Number(localStorage.getItem(key));
+      return Number.isInteger(n) && n >= 0 && n <= last ? n : 0;
     } catch {
-      return [];
+      return 0;
     }
   });
-  const toggle = (i: number) => {
-    const next = ticks.includes(i) ? ticks.filter((n) => n !== i) : [...ticks, i];
-    setTicks(next);
-    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
+  const [ticks, toggle] = useTicks(roundId);
+  const [showIng, setShowIng] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const touch = useRef<number | null>(null);
+
+  const goTo = (n: number) => {
+    const next = Math.min(last, Math.max(0, n));
+    setI(next);
+    try { localStorage.setItem(key, String(next)); } catch { /* private mode */ }
   };
-  return [ticks, toggle] as const;
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    document.body.classList.add('no-scroll');
+    return () => document.body.classList.remove('no-scroll');
+  }, []);
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight') goTo(i + 1);
+      if (e.key === 'ArrowLeft') goTo(i - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const step = card.steps[i] ?? '';
+  return (
+    <div
+      className="step-view" role="dialog" aria-modal="true" aria-label="Step by step"
+      onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
+      onTouchEnd={(e) => {
+        const x0 = touch.current;
+        const x1 = e.changedTouches[0]?.clientX;
+        touch.current = null;
+        if (x0 == null || x1 == null || Math.abs(x1 - x0) < 60) return;
+        goTo(x1 < x0 ? i + 1 : i - 1);
+      }}
+    >
+      <div className="step-top">
+        <span className="hand">Step {i + 1} of {card.steps.length}</span>
+        <button ref={closeRef} type="button" className="icon-btn" aria-label="Back to the full recipe" onClick={onClose}><CloseIcon /></button>
+      </div>
+      <div className="step-dots" aria-hidden="true">
+        {card.steps.map((_, n) => <span key={n} className={n === i ? 'on' : n < i ? 'past' : ''} />)}
+      </div>
+      <div className="step-body" aria-live="polite">
+        <p className="step-text">{step}</p>
+        <StepTimers step={step} n={i + 1} big />
+      </div>
+      {card.ingredients.length > 0 && (
+        <div className="step-ing">
+          <button type="button" className="linkish start" aria-expanded={showIng} onClick={() => setShowIng(!showIng)}>
+            {showIng ? 'Hide the ingredients' : `Ingredients (${ticks.length}/${card.ingredients.length} ready)`}
+          </button>
+          {showIng && <Checklist items={card.ingredients} ticks={ticks} toggle={toggle} />}
+        </div>
+      )}
+      <div className="step-nav">
+        <button type="button" className="btn ghost" disabled={i === 0} onClick={() => goTo(i - 1)}><BackIcon />Back</button>
+        {i < last ? (
+          <button type="button" className="btn" onClick={() => goTo(i + 1)}>Next<NextIcon /></button>
+        ) : (
+          <button type="button" className="btn" onClick={onClose}>All done</button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function RecipeCardView({ roundId, card }: { roundId: string; card: RecipeCard }) {
   const [ticks, toggle] = useTicks(roundId);
-  const meta = [card.minutes ? `${card.minutes} min` : '', card.serves ? `Serves ${card.serves}` : '', card.site ? `From ${card.site}` : '']
-    .filter(Boolean).join(' · ');
+  const [focus, setFocus] = useState(false);
+  const meta = cardMeta(card);
   return (
     <section className="ruled recipe-card" aria-label="The recipe">
       {meta && <span className="hand" style={{ fontSize: 19 }}>{meta}</span>}
       {card.ingredients.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <h3>Ingredients <span className="small muted" style={{ fontWeight: 400 }}>{ticks.length}/{card.ingredients.length} ready</span></h3>
-          <ul className="checklist">
-            {card.ingredients.map((ing, i) => (
-              <li key={i}>
-                <label>
-                  <input type="checkbox" checked={ticks.includes(i)} onChange={() => toggle(i)} />
-                  <span>{ing}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
+          <Checklist items={card.ingredients} ticks={ticks} toggle={toggle} />
         </div>
       )}
       {card.steps.length > 0 && (
         <div className="stack" style={{ gap: 8 }}>
-          <h3>Steps</h3>
-          <ol className="steps">
-            {card.steps.map((st, i) => <li key={i}><span>{st}</span></li>)}
-          </ol>
+          <div className="row" style={{ gap: 8 }}>
+            <h3 className="grow">Steps</h3>
+            <button type="button" className="btn small" onClick={() => setFocus(true)}>Step by step</button>
+          </div>
+          <StepList steps={card.steps} timers />
         </div>
       )}
+      {focus && <StepByStep roundId={roundId} card={card} onClose={() => setFocus(false)} />}
     </section>
+  );
+}
+
+/** "Keep the screen on" for cook night, remembered on this phone. */
+function AwakeSwitch() {
+  const prefs = usePrefs();
+  useWakeLock(prefs.awake);
+  if (!canWakeLock()) return null;
+  return (
+    <label className="switch-row">
+      <span className="grow stack tight">
+        <strong>Keep the screen on</strong>
+        <span className="small muted">So it doesn't lock while your hands are busy.</span>
+      </span>
+      <input type="checkbox" role="switch" className="switch" checked={prefs.awake} onChange={(e) => setPrefs({ awake: e.target.checked })} />
+    </label>
   );
 }
 
@@ -139,6 +215,7 @@ export function CookScreen() {
           </div>
         )
       )}
+      {me === r.cook && <AwakeSwitch />}
       {r.card && <RecipeCardView roundId={r.id} card={r.card} />}
       <SceneBits r={r} />
       <section className="card">

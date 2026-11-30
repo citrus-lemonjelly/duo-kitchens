@@ -18,8 +18,12 @@ import { LATEST } from './changelog';
 import { setPrefs, usePrefs, wantsReducedMotion } from './prefs';
 import { CatsScreen } from './screens/Cats';
 import { SettingsScreen } from './screens/Settings';
+import { BookScreen } from './screens/Book';
+import { ShopScreen } from './screens/Shop';
+import { YearScreen } from './screens/Year';
+import { TimerDock } from './ui/TimerDock';
 import { Cat, CatsContext } from './ui/Cat';
-import { HomeIcon, KitchenIcon, Leaf, PassportIcon, Paw } from './ui/icons';
+import { BookIcon, HomeIcon, KitchenIcon, Leaf, PassportIcon, Paw } from './ui/icons';
 import { UpdateBanner } from './ui/UpdateBanner';
 
 /** Tells you what your partner just did, the moment it syncs. */
@@ -31,7 +35,7 @@ function partnerNews(prev: GameState, next: GameState, me: Slot, name: (s: Slot)
   if (nr && pr && pr.id === nr.id && !pr.lifeline && nr.lifeline && nr.picker === me) {
     return [`Lifeline! ${name(nr.cook)} needs help with ${nr.lifeline.task.toLowerCase()}.`, 'guard'];
   }
-  if (!nr && pr && pr.picker === me) return [`${pr.cuisine} night is stamped in the passport.`, 'dice'];
+  if (!nr && pr && pr.picker === me) return [`${pr.cuisine} night is stamped in the passport. Tap Passport to review it.`, 'dice'];
   return null;
 }
 
@@ -186,6 +190,9 @@ export function App({ duo }: { duo: Duo }) {
     kitchen: <KitchenScreen />,
     settings: <SettingsScreen />,
     cats: <CatsScreen />,
+    shop: <ShopScreen />,
+    year: <YearScreen />,
+    book: <BookScreen />,
   };
 
   const r = game.round;
@@ -193,9 +200,10 @@ export function App({ duo }: { duo: Duo }) {
     {
       id: 'home', label: 'Home', icon: <HomeIcon />,
       dot: (!!r && r.cook === me && r.status === 'sealed') || (!r && game.nextPicker === me),
-      also: ['pick', 'seal', 'envelope', 'cook', ...(prevRef.current === 'home' && view === 'settings' ? (['settings'] as View[]) : [])],
+      also: ['pick', 'seal', 'envelope', 'cook', 'shop', ...(prevRef.current === 'home' && view === 'settings' ? (['settings'] as View[]) : [])],
     },
-    { id: 'passport', label: 'Passport', icon: <PassportIcon />, dot: false, also: [] },
+    { id: 'passport', label: 'Passport', icon: <PassportIcon />, dot: false, also: ['year'] },
+    { id: 'book', label: 'Recipes', icon: <BookIcon />, dot: false, also: [] },
     { id: 'kitchen', label: 'Kitchen', icon: <KitchenIcon />, dot: !snap.partnerJoined || unseenNews, also: [...(prevRef.current === 'home' && view === 'settings' ? [] : (['settings'] as View[])), 'cats'] },
   ];
 
@@ -208,6 +216,7 @@ export function App({ duo }: { duo: Duo }) {
         )}
         {screens[view]}
       </main>
+      <TimerDock />
       <nav className="tabs" aria-label="Main">
         <div className="tabs-in">
           {tabs.map((t) => {

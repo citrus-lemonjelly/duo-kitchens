@@ -17,7 +17,7 @@ export interface DuoSnapshot {
 
 export type ImportedRecipe = RecipeCard & { title: string };
 
-export type PingKind = 'sealed' | 'opened' | 'lifeline' | 'done' | 'nudge';
+export type PingKind = 'sealed' | 'opened' | 'lifeline' | 'done' | 'nudge' | 'rated';
 
 export type PushState = 'unsupported' | 'needs-install' | 'off' | 'on' | 'blocked' | 'not-configured';
 
@@ -42,16 +42,21 @@ export interface Duo {
   /** Stamps the passport and closes out the round together. Resolves the new entry's id. */
   finish(): Promise<string>;
   setPhoto(entryId: string, photo: Blob): Promise<void>;
+  /** The picker's review of a stamped dinner: 1 to 5 paws and a short note. */
+  rateEntry(entryId: string, rating: number, note: string): Promise<void>;
   /** Deletes a stamp and its photo for good. */
   removeEntry(entryId: string): Promise<void>;
   photoUrl(path: string): Promise<string | null>;
 
   /** Reads a recipe from a link (name, time, servings, ingredients, steps). Throws a sentence to show if it can't. */
   importRecipe(url: string): Promise<ImportedRecipe>;
-  /** Notifies the partner's phones. Resolves how many devices it reached. */
-  ping(kind: PingKind): Promise<number>;
+  /** Notifies the partner's phones. Resolves how many devices it reached. `entryId` goes with 'rated'. */
+  ping(kind: PingKind, entryId?: string): Promise<number>;
   pushState(): Promise<PushState>;
   enablePush(): Promise<PushState>;
+  /** Weekly reminders on this phone (Thursday's pick, Friday's shopping list). Null when notifications are off. */
+  reminders(): Promise<boolean | null>;
+  setReminders(on: boolean): Promise<void>;
 
   /** Practice mode only: hand the phone to the other cook. */
   switchMe?(): void;

@@ -99,7 +99,44 @@ function Notifications() {
       <div className="row"><BellIcon /><h3 className="grow">Notifications</h3></div>
       <p className="small muted">{PUSH_TEXT[state]}</p>
       {state === 'off' && <button className="btn" type="button" disabled={busy} onClick={enable}>{busy ? 'One moment...' : 'Turn on notifications'}</button>}
+      {state === 'on' && <Reminders />}
     </section>
+  );
+}
+
+/** Weekly reminders on this phone: Thursday evening if it's your pick, Friday morning for a shared shopping list. */
+function Reminders() {
+  const { duo, say } = useKit();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    duo.reminders().then((v) => { if (live) setOn(v); }, () => {});
+    return () => { live = false; };
+  }, [duo]);
+
+  async function change(next: boolean) {
+    setBusy(true);
+    setOn(next);
+    try {
+      await duo.setReminders(next);
+    } catch (e) {
+      setOn(!next);
+      say(errText(e), 'chef');
+    }
+    setBusy(false);
+  }
+
+  if (on === null) return null;
+  return (
+    <label className="switch-row">
+      <span className="grow stack tight">
+        <strong>Weekly reminders</strong>
+        <span className="small muted">Thursday at 6pm if it's your turn to pick, and Friday at 9am when a shopping list is shared with you.</span>
+      </span>
+      <input type="checkbox" role="switch" className="switch" checked={on} disabled={busy} onChange={(e) => void change(e.target.checked)} />
+    </label>
   );
 }
 

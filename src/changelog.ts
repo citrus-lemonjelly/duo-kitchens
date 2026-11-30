@@ -7,6 +7,21 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.5.0',
+    date: 'December 2026',
+    notes: [
+      'Timers on cook night: tap the time in a step, like "25 min", and it rings when it’s done, on any screen.',
+      'Step by step: one big step at a time. Swipe or tap Next, with the timer right there.',
+      'The screen stays on while you cook. Turn it off on the cook screen if you like.',
+      'Recipe book: a new Recipes tab with every dish you’ve cooked, its recipe and its paws. Search it, or filter by cuisine or paws.',
+      'Stamps keep the recipe now. Tap "See the recipe" in the passport, or "Cook it again" when it’s your pick.',
+      'Review the dinner: the picker gives it 1 to 5 paws and a note for the chef, who gets a ping.',
+      'Share the shopping list: when you seal an imported recipe, the cook can see just the ingredients from Friday.',
+      'Weekly reminders: Thursday at 6pm if it’s your pick, and Friday morning when a shopping list is shared. Turn them off in Settings.',
+      'Year in the kitchen: your dinners, firsts and best-rated plate on one page, with a picture to share. From the Passport tab.',
+    ],
+  },
+  {
     version: '0.4.2',
     date: 'November 2026',
     notes: [

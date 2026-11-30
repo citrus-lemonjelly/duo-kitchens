@@ -1,11 +1,15 @@
-// Every dinner you've cooked, stamped, with a photo of the plate.
+// Every dinner you've cooked, stamped, with a photo of the plate, the picker's review, and the
+// recipe kept so it can be cooked again.
 import { useEffect, useState } from 'react';
-import { afterStampRemoved, neverBeen } from '../game/rules';
-import type { Entry } from '../game/types';
-import { errText, useKit } from '../kit';
+import { isVideoLink } from '../game/caption';
+import { afterStampRemoved, isOffMenu, LIMITS, neverBeen, other } from '../game/rules';
+import type { Entry, RecipeCard } from '../game/types';
+import { EMPTY_SEAL, errText, useKit } from '../kit';
 import { shrinkPhoto } from '../photo';
 import { Cat, PeekCat, useCats } from '../ui/Cat';
-import { CameraIcon, Paw } from '../ui/icons';
+import { CameraIcon, DocIcon, Paw } from '../ui/icons';
+import { cardMeta, StepList } from '../ui/RecipeBits';
+import { recapYear } from '../game/year';
 import { Notation } from '../ui/Notation';
 import { Postmark } from '../ui/Postmark';
 import { usePhoto } from '../ui/usePhoto';
@@ -17,6 +21,150 @@ const fmtDate = (iso: string) => {
     return '';
   }
 };
+
+/** A row of paws, filled up to the rating. */
+export function Paws({ n, size = 20 }: { n: number; size?: number }) {
+  return (
+    <span className="paws" role="img" aria-label={`${n} out of 5 paws`}>
+      {[1, 2, 3, 4, 5].map((k) => <span key={k} className={k <= n ? 'on' : ''}><Paw size={size} color="currentColor" /></span>)}
+    </span>
+  );
+}
+
+/** The picker rates the cook's dinner: 1 to 5 paws and a short note. */
+function Review({ e }: { e: Entry }) {
+  const { duo, me, name, say } = useKit();
+  const mine = me === e.picker;
+  const [editing, setEditing] = useState(false);
+  const [rating, setRating] = useState(e.rating ?? 0);
+  const [note, setNote] = useState(e.note);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    if (!rating) return say('Tap the paws to rate it first.', 'chef');
+    setBusy(true);
+    try {
+      const first = e.rating == null;
+      await duo.rateEntry(e.id, rating, note);
+      setEditing(false);
+      say(first ? `Review sent to ${name(e.chef)}.` : 'Review updated.', 'chef');
+      if (first) void duo.ping('rated', e.id);
+    } catch (err) {
+      say(errText(err), 'chef');
+    }
+    setBusy(false);
+  }
+
+  if (e.rating && !editing) {
+    return (
+      <div className="review">
+        <div className="row" style={{ gap: 8 }}>
+          <Paws n={e.rating} />
+          <span className="grow" />
+          {mine && <button type="button" className="linkish" onClick={() => { setRating(e.rating ?? 0); setNote(e.note); setEditing(true); }}>Change</button>}
+        </div>
+        {e.note && <p className="hand">"{e.note}" <span className="small muted">- {name(e.picker)}</span></p>}
+      </div>
+    );
+  }
+  if (!mine) return <p className="small muted">Waiting for {name(e.picker)}'s review.</p>;
+  return (
+    <div className="review edit">
+      <span className="lab" id={`rate-${e.id}`}>How was {name(e.chef)}'s cooking?</span>
+      <div className="paw-pick" role="radiogroup" aria-labelledby={`rate-${e.id}`}>
+        {[1, 2, 3, 4, 5].map((k) => (
+          <button
+            key={k} type="button" role="radio" aria-checked={rating === k} aria-label={`${k} ${k === 1 ? 'paw' : 'paws'}`}
+            className={k <= rating ? 'on' : ''} onClick={() => setRating(k)}
+          >
+            <Paw size={30} color="currentColor" />
+          </button>
+        ))}
+      </div>
+      <label className="vh" htmlFor={`note-${e.id}`}>A note for {name(e.chef)} (optional)</label>
+      <input
+        className="field" id={`note-${e.id}`} maxLength={LIMITS.note} autoComplete="off" placeholder={`A note for ${name(e.chef)} (optional)`}
+        value={note} onChange={(ev) => setNote(ev.target.value)}
+      />
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="btn small" disabled={busy} onClick={() => void save()}>{busy ? 'Saving...' : 'Send the review'}</button>
+        {editing && <button type="button" className="linkish" onClick={() => setEditing(false)}>Cancel</button>}
+      </div>
+    </div>
+  );
+}
+
+/** "Cook it again": puts a past dinner's recipe in the envelope when it's your turn to pick. */
+export function useCookAgain() {
+  const { game, me, name, setDraft, setSeal, go, say } = useKit();
+  const can = !game.round && game.nextPicker === me;
+  function again(e: Pick<Entry, 'cuisine' | 'recipe' | 'link' | 'card'>) {
+    if (isOffMenu(game, e.cuisine)) {
+      say(`${e.cuisine} was last time's cuisine. It's back on the menu next weekend.`, 'dice');
+      return;
+    }
+    setDraft({ cuisine: e.cuisine, wild: false });
+    setSeal({ ...EMPTY_SEAL, recipe: e.recipe, link: e.link, card: e.card });
+    say(`${e.recipe} is in the envelope. Check it over, then seal it for ${name(other(me))}.`, 'chef');
+    go('seal');
+  }
+  return { can, again };
+}
+
+/** A saved recipe: the link (or pasted text) and the imported card. */
+export function RecipeView({ link, card }: { link: string; card: RecipeCard | null }) {
+  const isUrl = /^https?:\/\/\S+$/.test(link);
+  return (
+    <div className="stack rise" style={{ gap: 10 }}>
+      {isUrl ? (
+        <a className="btn ghost small" href={link} target="_blank" rel="noopener noreferrer"><DocIcon />{isVideoLink(link) ? 'Watch the video' : 'Open the recipe'}</a>
+      ) : (
+        link && <p className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{link}</p>
+      )}
+      {card && (
+        <div className="ruled recipe-card">
+          {cardMeta(card) && <span className="hand" style={{ fontSize: 18 }}>{cardMeta(card)}</span>}
+          {card.ingredients.length > 0 && (
+            <>
+              <h3>Ingredients</h3>
+              <ul className="plain-list">{card.ingredients.map((x, i) => <li key={i}>{x}</li>)}</ul>
+            </>
+          )}
+          {card.steps.length > 0 && (
+            <>
+              <h3>Steps</h3>
+              <StepList steps={card.steps} />
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The saved recipe, and "Cook it again" when it's your turn to pick. */
+function SavedRecipe({ e }: { e: Entry }) {
+  const { can, again } = useCookAgain();
+  const [open, setOpen] = useState(false);
+  const link = e.link.trim();
+  const has = !!e.card || !!link;
+  if (!has && !can) return null;
+
+  return (
+    <div className="saved">
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        {has && (
+          <button type="button" className="linkish" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? 'Hide the recipe' : 'See the recipe'}
+          </button>
+        )}
+        <span className="grow" />
+        {can && <button type="button" className="btn ghost small" onClick={() => again(e)}>Cook it again</button>}
+      </div>
+      {open && <RecipeView link={link} card={e.card} />}
+    </div>
+  );
+}
 
 function EntryCard({ e, fresh }: { e: Entry; fresh: boolean }) {
   const { duo, name, say, snap } = useKit();
@@ -89,6 +237,8 @@ function EntryCard({ e, fresh }: { e: Entry; fresh: boolean }) {
         </div>
         <span className={fresh ? 'stamp-in' : ''} aria-hidden="true"><Postmark cuisine={e.cuisine} date={e.cookedAt} size={68} /></span>
       </div>
+      <Review e={e} />
+      <SavedRecipe e={e} />
       <button type="button" className="linkish start" disabled={busy} onClick={() => void remove()}>
         {confirm ? 'Tap again to remove it for good' : 'Remove from passport'}
       </button>
@@ -97,7 +247,7 @@ function EntryCard({ e, fresh }: { e: Entry; fresh: boolean }) {
 }
 
 export function PassportScreen() {
-  const { snap, highlight, setHighlight, name, me, them } = useKit();
+  const { snap, highlight, setHighlight, name, me, them, go } = useKit();
   const { guard } = useCats();
   const es = snap.entries;
   const distinct = new Set(es.map((e) => e.cuisine.toLowerCase())).size;
@@ -107,6 +257,9 @@ export function PassportScreen() {
 
   useEffect(() => {
     if (!highlight) return;
+    // A review prompt from Home can point at an older stamp further down.
+    const el = document.getElementById(`entry-${highlight}`);
+    if (el && el !== document.querySelector('.entry')) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const t = window.setTimeout(() => setHighlight(null), 2500);
     return () => window.clearTimeout(t);
   }, [highlight, setHighlight]);
@@ -125,6 +278,16 @@ export function PassportScreen() {
           <span>{distinct} {distinct === 1 ? 'cuisine' : 'cuisines'}</span>
         </div>
       </header>
+      {es.length > 0 && (
+        <button type="button" className="ruled row" onClick={() => go('year')}>
+          <span className="grow stack tight">
+            <span className="hand">Year in the kitchen</span>
+            <span className="t">Our {recapYear(new Date())} so far</span>
+            <span className="small muted">Dinners, firsts, the best-rated plate, and a picture to share.</span>
+          </span>
+          <Cat role="chef" size={52} hat />
+        </button>
+      )}
       <section className="booklet" aria-label="Stamps">
         <PeekCat role="dice" size={62} />
         {es.map((e) => (

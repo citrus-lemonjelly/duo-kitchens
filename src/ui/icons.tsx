@@ -89,3 +89,32 @@ export const BackIcon = () => (
     <path d="M15 5l-7 7 7 7" />
   </svg>
 );
+export const TimerIcon = ({ size = 18 }: { size?: number }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" {...line}>
+    <circle cx={12} cy={13} r={8} />
+    <path d="M12 9v4l2.5 2M10 2h4M12 2v3" />
+  </svg>
+);
+export const CloseIcon = () => (
+  <svg aria-hidden="true" width={22} height={22} viewBox="0 0 24 24" {...line} strokeWidth={2.5}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+export const NextIcon = () => (
+  <svg aria-hidden="true" width={22} height={22} viewBox="0 0 24 24" {...line} strokeWidth={2.5}>
+    <path d="M9 5l7 7-7 7" />
+  </svg>
+);
+export const CartIcon = () => (
+  <svg aria-hidden="true" width={22} height={22} viewBox="0 0 24 24" {...line}>
+    <path d="M3 4h2l2.4 11h10.2L20 7H6.2" />
+    <circle cx={9} cy={19.5} r={1.5} />
+    <circle cx={17} cy={19.5} r={1.5} />
+  </svg>
+);
+export const BookIcon = () => (
+  <svg aria-hidden="true" width={24} height={24} viewBox="0 0 24 24" {...line}>
+    <path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z" />
+    <path d="M12 6.5v13" />
+  </svg>
+);

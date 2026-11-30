@@ -12,7 +12,7 @@ export const TASKS = ['Chopping', 'Stirring', 'Plating', 'Taste test'] as const;
 
 export const LIMITS = {
   name: 24, cuisine: 30, recipe: 120, link: 600, scene: 120, customCount: 60,
-  cardItems: 40, ingredient: 200, step: 600, serves: 40, site: 80,
+  cardItems: 40, ingredient: 200, step: 600, serves: 40, site: 80, note: 200,
 } as const;
 
 export class RuleError extends Error {}
@@ -78,6 +78,7 @@ function normalizeRound(raw: unknown): Round | null {
   const cuisine = str(r.cuisine);
   if (!cuisine) return null;
   const life = r.lifeline as Record<string, unknown> | null | undefined;
+  const card = cleanCard(r.card);
   return {
     id: str(r.id) || 'round',
     picker: r.picker,
@@ -89,7 +90,8 @@ function normalizeRound(raw: unknown): Round | null {
     playlist: str(r.playlist),
     drinks: str(r.drinks),
     table: str(r.table),
-    card: cleanCard(r.card),
+    card,
+    shareList: r.shareList === true && !!card?.ingredients.length,
     status: r.status,
     sealedAt: str(r.sealedAt),
     openedAt: strOrNull(r.openedAt),
@@ -213,6 +215,7 @@ export function sealRound(g: GameState, me: Slot, draft: DraftPick, fields: Seal
   if (draft.wild && !wildAvailable(g, now)) throw new RuleError('The wild card is already used this month.');
   const recipe = cleanLine(fields.recipe, LIMITS.recipe);
   if (!recipe) throw new RuleError('Add the recipe name so they know what to make.');
+  const card = cleanCard(fields.card);
 
   const round: Round = {
     id,
@@ -225,7 +228,8 @@ export function sealRound(g: GameState, me: Slot, draft: DraftPick, fields: Seal
     playlist: cleanLine(fields.playlist, LIMITS.scene),
     drinks: cleanLine(fields.drinks, LIMITS.scene),
     table: cleanLine(fields.table, LIMITS.scene),
-    card: cleanCard(fields.card),
+    card,
+    shareList: fields.shareList === true && !!card?.ingredients.length,
     status: 'sealed',
     sealedAt: now.toISOString(),
     openedAt: null,
@@ -270,7 +274,44 @@ export function finishRound(g: GameState): { game: GameState; entry: NewEntry } 
       picker: r.picker,
       wild: r.wild,
       lifeline: r.lifeline?.task ?? null,
+      link: r.link,
+      card: r.card,
     },
+  };
+}
+
+/** The picker's review of a dinner: 1 to 5 paws and an optional note. */
+export function cleanReview(rating: number, note: string): { rating: number; note: string } {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new RuleError('Choose 1 to 5 paws.');
+  return { rating, note: cleanLine(note, LIMITS.note) };
+}
+
+/**
+ * When a shared shopping list opens for the cook: Friday at midnight in the week (Monday to Sunday)
+ * the envelope was sealed, or straight away if it was sealed on Friday or the weekend.
+ */
+export function shoppingOpens(sealedAt: string): Date {
+  const sealed = new Date(sealedAt);
+  if (Number.isNaN(sealed.getTime())) return new Date(0);
+  const day = sealed.getDay(); // Sunday is 0, Friday is 5
+  if (day === 0 || day >= 5) return sealed;
+  return new Date(sealed.getFullYear(), sealed.getMonth(), sealed.getDate() + (5 - day));
+}
+
+/** True when the cook can see this envelope's shopping list. */
+export function shoppingOpen(r: Round, now: Date): boolean {
+  return r.shareList && !!r.card?.ingredients.length && now >= shoppingOpens(r.sealedAt);
+}
+
+/** A passport entry read defensively (older stamps have no recipe or review). */
+export function normalizeEntry(raw: Entry): Entry {
+  const rating = Number(raw.rating);
+  return {
+    ...raw,
+    link: str(raw.link),
+    card: cleanCard(raw.card),
+    rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : null,
+    note: str(raw.note),
   };
 }
 
@@ -282,7 +323,7 @@ export function initials(s: string): string {
 }
 
 /** Monday-to-Sunday week number in local time, for counting weekends in a row. */
-function weekNo(d: Date): number {
+export function weekNo(d: Date): number {
   const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
   return Math.floor((day + 3) / 7); // 1 Jan 1970 was a Thursday
 }

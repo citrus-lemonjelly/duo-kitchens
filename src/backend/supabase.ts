@@ -2,7 +2,7 @@
 // passport rows, private photo storage, realtime updates, and web push.
 import { createClient, type RealtimeChannel, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_CATS } from '../game/cats';
-import { finishRound, normalizeGame } from '../game/rules';
+import { cleanCard, cleanReview, finishRound, normalizeGame } from '../game/rules';
 import type { Entry, GameState, Slot } from '../game/types';
 import { byNewest, emptySnapshot, type Duo, type DuoSnapshot, type ImportedRecipe, type PingKind, type PushState } from './types';
 
@@ -29,9 +29,13 @@ interface EntryRow {
   wild: boolean;
   lifeline: string | null;
   photo_path: string | null;
+  link: string | null;
+  card: unknown;
+  rating: number | null;
+  note: string | null;
 }
 
-const ENTRY_COLS = 'id, cuisine, recipe, chef, picker, cooked_at, wild, lifeline, photo_path';
+const ENTRY_COLS = 'id, cuisine, recipe, chef, picker, cooked_at, wild, lifeline, photo_path, link, card, rating, note';
 const slotOf = (s: string): Slot => (s === 'b' ? 'b' : 'a');
 const toEntry = (r: EntryRow): Entry => ({
   id: r.id,
@@ -43,7 +47,20 @@ const toEntry = (r: EntryRow): Entry => ({
   wild: r.wild,
   lifeline: r.lifeline,
   photoPath: r.photo_path,
+  link: r.link ?? '',
+  card: cleanCard(r.card),
+  rating: typeof r.rating === 'number' && r.rating >= 1 && r.rating <= 5 ? r.rating : null,
+  note: r.note ?? '',
 });
+
+/** This phone's time zone, so weekly reminders arrive on Thursday evening where you are. */
+const timeZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone?.slice(0, 64) || null;
+  } catch {
+    return null;
+  }
+};
 
 /** Turns server error codes into sentences for the screen. */
 function friendly(err: unknown): Error {
@@ -184,6 +201,7 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       if (mine !== loadToken) return;
       set({ phase: 'ready', error: null });
       listen(k);
+      void syncTimeZone();
     } catch (e) {
       if (mine === loadToken) set({ phase: 'error', error: friendly(e).message });
     }
@@ -218,6 +236,17 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
   async function currentSub(): Promise<PushSubscription | null> {
     const reg = await navigator.serviceWorker?.getRegistration();
     return (await reg?.pushManager?.getSubscription()) ?? null;
+  }
+
+  // Phones that turned on notifications before reminders existed have no time zone saved; keep it current.
+  async function syncTimeZone() {
+    try {
+      const sub = await currentSub();
+      const tz = timeZone();
+      if (sub && tz) await sb.from('push_subscriptions').update({ tz }).eq('endpoint', sub.endpoint);
+    } catch {
+      /* reminders just wait until next time */
+    }
   }
 
   async function pushState(): Promise<PushState> {
@@ -339,7 +368,7 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
             version = res.version;
             set({ game });
           }
-          upsertEntry({ ...entry, id: res.id, cookedAt: new Date().toISOString(), photoPath: null });
+          upsertEntry({ ...entry, id: res.id, cookedAt: new Date().toISOString(), photoPath: null, rating: null, note: '' });
           return res.id;
         }
         if (!/version_conflict/.test(error.message)) throw friendly(error);
@@ -364,6 +393,13 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       if (error) throw friendly(error);
       upsertEntry(toEntry(data as EntryRow));
       if (old) void sb.storage.from('photos').remove([old]);
+    },
+
+    async rateEntry(entryId, rating, note) {
+      const review = cleanReview(rating, note);
+      const { data, error } = await sb.from('passport_entries').update(review).eq('id', entryId).select(ENTRY_COLS).single();
+      if (error) throw friendly(error);
+      upsertEntry(toEntry(data as EntryRow));
     },
 
     async removeEntry(entryId) {
@@ -391,10 +427,10 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       return res.recipe;
     },
 
-    async ping(kind: PingKind) {
+    async ping(kind: PingKind, entryId?: string) {
       if (!vapidPublic) return 0;
       try {
-        const { data, error } = await sb.functions.invoke('ping', { body: { kind } });
+        const { data, error } = await sb.functions.invoke('ping', { body: { kind, entry: entryId } });
         if (error) return 0;
         return Number((data as { sent?: number } | null)?.sent) || 0;
       } catch {
@@ -419,9 +455,23 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       const json = sub.toJSON();
       const { error } = await sb
         .from('push_subscriptions')
-        .upsert({ endpoint: sub.endpoint, user_id: uid, kitchen_id: k, keys: json.keys ?? {} }, { onConflict: 'endpoint' });
+        .upsert({ endpoint: sub.endpoint, user_id: uid, kitchen_id: k, keys: json.keys ?? {}, tz: timeZone() }, { onConflict: 'endpoint' });
       if (error) throw friendly(error);
       return 'on';
+    },
+
+    async reminders() {
+      const sub = await currentSub().catch(() => null);
+      if (!sub) return null;
+      const { data } = await sb.from('push_subscriptions').select('reminders').eq('endpoint', sub.endpoint).maybeSingle();
+      return data ? data.reminders !== false : null;
+    },
+
+    async setReminders(on) {
+      const sub = await currentSub();
+      if (!sub) throw new Error('Turn on notifications first.');
+      const { error } = await sb.from('push_subscriptions').update({ reminders: on }).eq('endpoint', sub.endpoint);
+      if (error) throw friendly(error);
     },
   };
 

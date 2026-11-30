@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   RuleError, addCustomCuisine, afterStampRemoved, cancelRound, removeCustomCuisine, setNextPicker, allCuisines, callLifeline, emptyGame, finishRound, initials,
-  isOffMenu, monthKey, normalizeGame, openRound, renameCooks, rollPool, sealRound, setCats, wildAvailable, weekStreak, neverBeen,
+  isOffMenu, monthKey, normalizeEntry, normalizeGame, cleanReview, shoppingOpens, shoppingOpen, openRound, renameCooks, rollPool, sealRound, setCats, wildAvailable, weekStreak, neverBeen,
 } from './rules';
 import { catForRole, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
 import type { Entry, GameState, SealFields } from './types';
 
 const NOV = new Date(2026, 10, 28, 18, 0);
 const DEC = new Date(2026, 11, 5, 18, 0);
-const fields = (recipe = 'Pad see ew'): SealFields => ({ recipe, link: '', playlist: '', drinks: '', table: '', card: null });
+const fields = (recipe = 'Pad see ew'): SealFields => ({ recipe, link: '', playlist: '', drinks: '', table: '', card: null, shareList: false });
 const start = (): GameState => emptyGame({ a: 'Sam', b: 'Alex' }, 'a');
 
 describe('setup', () => {
@@ -81,7 +81,7 @@ describe('a full weekend', () => {
     expect(game.round).toBeNull();
     expect(game.lastCuisine).toBe('Thai');
     expect(game.nextPicker).toBe('b'); // the cook picks next
-    expect(entry).toEqual({ cuisine: 'Thai', recipe: 'Pad see ew', chef: 'b', picker: 'a', wild: false, lifeline: 'Chopping' });
+    expect(entry).toEqual({ cuisine: 'Thai', recipe: 'Pad see ew', chef: 'b', picker: 'a', wild: false, lifeline: 'Chopping', link: '', card: null });
   });
 
   it('only the picker can seal, once, with a recipe', () => {
@@ -165,6 +165,7 @@ describe('house cats', () => {
 describe('cleaning up', () => {
   const entry = (cuisine: string, cookedAt: string): Entry => ({
     id: cuisine, cuisine, recipe: '', chef: 'a', picker: 'b', cookedAt, wild: false, lifeline: null, photoPath: null,
+    link: '', card: null, rating: null, note: '',
   });
 
   it('removes your own cuisine but not built-in ones', () => {
@@ -219,5 +220,50 @@ describe('streaks and the passport', () => {
     expect(left).not.toContain('Mexican');
     expect(left).not.toContain('Thai');
     expect(left[0]).toBe('Japanese');
+  });
+});
+
+describe('cooking it again, reviews and the shopping list', () => {
+  const card = { ingredients: ['2 eggs', '1 cup rice'], steps: ['Fry.'], minutes: 20, serves: '2', site: 'example.com' };
+  const sealed = (shareList: boolean, when = NOV) =>
+    sealRound(start(), 'a', { cuisine: 'Thai', wild: false }, { ...fields('Fried rice'), link: 'https://example.com/r', card, shareList }, when, 'r1');
+
+  it('stamps keep the link and recipe card', () => {
+    const g = openRound(sealed(false), 'b', NOV);
+    const { entry } = finishRound(g);
+    expect(entry.link).toBe('https://example.com/r');
+    expect(entry.card?.ingredients).toEqual(['2 eggs', '1 cup rice']);
+  });
+
+  it('shares the shopping list only when there are ingredients', () => {
+    expect(sealed(true).round!.shareList).toBe(true);
+    expect(sealed(false).round!.shareList).toBe(false);
+    const noCard = sealRound(start(), 'a', { cuisine: 'Thai', wild: false }, { ...fields(), shareList: true }, NOV, 'r2');
+    expect(noCard.round!.shareList).toBe(false);
+    expect(normalizeGame(JSON.parse(JSON.stringify(sealed(true)))).round!.shareList).toBe(true);
+  });
+
+  it('opens the shopping list on Friday, or straight away at the weekend', () => {
+    const tue = new Date(2026, 11, 1, 9, 30); // Tuesday 1 Dec
+    expect(shoppingOpens(tue.toISOString()).getTime()).toBe(new Date(2026, 11, 4).getTime());
+    const sat = new Date(2026, 11, 5, 10, 0);
+    expect(shoppingOpens(sat.toISOString()).getTime()).toBe(sat.getTime());
+    const sun = new Date(2026, 11, 6, 10, 0);
+    expect(shoppingOpens(sun.toISOString()).getTime()).toBe(sun.getTime());
+    const r = sealed(true, tue).round!;
+    expect(shoppingOpen(r, new Date(2026, 11, 3, 23, 59))).toBe(false);
+    expect(shoppingOpen(r, new Date(2026, 11, 4, 0, 1))).toBe(true);
+    expect(shoppingOpen({ ...r, shareList: false }, new Date(2026, 11, 4, 12))).toBe(false);
+  });
+
+  it('checks reviews', () => {
+    expect(cleanReview(5, '  So   good ')).toEqual({ rating: 5, note: 'So good' });
+    expect(() => cleanReview(0, '')).toThrow(RuleError);
+    expect(() => cleanReview(3.5, '')).toThrow(RuleError);
+  });
+
+  it('reads old stamps without a recipe or review', () => {
+    const old = { id: 'x', cuisine: 'Thai', recipe: 'Curry', chef: 'a', picker: 'b', cookedAt: '2026-01-01', wild: false, lifeline: null, photoPath: null } as unknown as Entry;
+    expect(normalizeEntry(old)).toMatchObject({ link: '', card: null, rating: null, note: '' });
   });
 });

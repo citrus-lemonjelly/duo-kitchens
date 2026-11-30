@@ -1,17 +1,37 @@
 // "Import a recipe" on the Seal screen: from a recipe website's link, or from a pasted
-// Instagram/TikTok caption. The "?" explains how each one works.
+// Instagram/TikTok caption. The "?" explains how each one works. Dinners of this cuisine
+// from the passport are offered first, best rated first, to cook again.
 import { useState, type KeyboardEvent } from 'react';
 import { CAPTION_MAX, sortCaption } from '../game/caption';
 import { findersFor, linkIn } from '../game/finders';
 import { LIMITS, other } from '../game/rules';
 import { errText, useKit } from '../kit';
+import type { Entry } from '../game/types';
+import { Paw } from '../ui/icons';
 
 type Mode = 'link' | 'caption';
 
 const withScheme = (s: string) => (/^https?:\/\//i.test(s) ? s : `https://${s}`);
 
+/** Past dinners of this cuisine worth cooking again: one per recipe, best rated, then newest. */
+function madeBefore(entries: Entry[], cuisine: string): Entry[] {
+  const c = cuisine.trim().toLowerCase();
+  if (!c) return [];
+  const seen = new Set<string>();
+  return entries
+    .filter((e) => e.cuisine.trim().toLowerCase() === c && e.recipe.trim())
+    .sort((x, y) => (y.rating ?? 0) - (x.rating ?? 0) || (x.cookedAt < y.cookedAt ? 1 : -1))
+    .filter((e) => {
+      const k = e.recipe.trim().toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .slice(0, 3);
+}
+
 export function RecipeImport() {
-  const { duo, me, name, draft, seal, setSeal } = useKit();
+  const { duo, me, name, draft, seal, setSeal, snap } = useKit();
   const [mode, setMode] = useState<Mode>('link');
   const [url, setUrl] = useState('');
   const [caption, setCaption] = useState('');
@@ -22,6 +42,12 @@ export function RecipeImport() {
   const card = seal.card;
   const finders = findersFor(draft.cuisine ?? '');
   const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
+  const before = madeBefore(snap.entries, draft.cuisine ?? '');
+
+  function again(e: Entry) {
+    setErr('');
+    setSeal({ ...seal, recipe: e.recipe, link: e.link || seal.link, card: e.card, shareList: false });
+  }
 
   function fill(title: string, link: string, next: NonNullable<typeof card>) {
     setSeal({
@@ -139,6 +165,19 @@ export function RecipeImport() {
         </div>
       ) : (
         <>
+          {before.length > 0 && (
+            <div className="finders">
+              <span className="small" id="before-lab">You've made {draft.cuisine} before. Cook one again?</span>
+              <div className="finder-row" role="group" aria-labelledby="before-lab">
+                {before.map((e) => (
+                  <button key={e.id} type="button" className="finder again" onClick={() => again(e)}>
+                    {e.recipe}
+                    {e.rating ? <span className="rated" aria-label={`, ${e.rating} paws`}><Paw size={14} color="currentColor" />{e.rating}</span> : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="seg" role="group" aria-labelledby="import-lab">
             <button type="button" aria-pressed={mode === 'link'} onClick={() => switchTo('link')}>From a link</button>
             <button type="button" aria-pressed={mode === 'caption'} onClick={() => switchTo('caption')}>Paste a caption</button>

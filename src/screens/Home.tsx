@@ -2,11 +2,12 @@
 import { useState, type ReactNode } from 'react';
 import { LATEST } from '../changelog';
 import { DEFAULT_CATS } from '../game/cats';
-import { initials, weekStreak, wildAvailable } from '../game/rules';
+import { initials, shoppingOpen, shoppingOpens, weekStreak, wildAvailable } from '../game/rules';
 import { useKit } from '../kit';
+import { recapSeason, recapYear } from '../game/year';
 import { usePrefs } from '../prefs';
 import { Cat, NapCat, PeekCat, useCats } from '../ui/Cat';
-import { GearIcon, Paw } from '../ui/icons';
+import { CartIcon, GearIcon, Paw } from '../ui/icons';
 import { Notation } from '../ui/Notation';
 import { Postmark } from '../ui/Postmark';
 
@@ -85,12 +86,19 @@ function Hero() {
     );
   }
   if (r.status === 'sealed') {
+    const shopNow = shoppingOpen(r, new Date());
+    const opensDay = shoppingOpens(r.sealedAt).toLocaleDateString(undefined, { weekday: 'long' });
     return r.cook === me ? (
       <Envelope wax post="?" eyebrow="This weekend" title={`${name(r.picker)} sealed your envelope`} note={`${guard.name} has been guarding it. Your lifeline is ready.`}>
-        <div className="env-actions"><button className="btn" type="button" onClick={() => go('envelope')}>Break the seal</button></div>
+        <div className="env-actions">
+          <button className="btn" type="button" onClick={() => go('envelope')}>Break the seal</button>
+          {shopNow && <button className="btn ghost small" type="button" onClick={() => go('shop')}><CartIcon />Shopping list</button>}
+        </div>
+        {r.shareList && !shopNow && <p className="small">{name(r.picker)} is sharing the shopping list. It opens on {opensDay}.</p>}
       </Envelope>
     ) : (
       <Envelope wax post={initials(r.cuisine)} eyebrow="Sealed" title={`Waiting for ${name(r.cook)}`} note={`${r.cuisine} night is tucked inside.`}>
+        {r.shareList && <p className="small">{shopNow ? `${name(r.cook)} can see the shopping list now.` : `${name(r.cook)} gets the shopping list on ${opensDay}.`}</p>}
         <Nudge />
       </Envelope>
     );
@@ -156,9 +164,43 @@ function DiceNote() {
   );
 }
 
+/** After dinner, the picker is asked to review it; in December, the year's recap. Takes the dice cat's place. */
+function usePrompt() {
+  const { snap, me, name, go, setHighlight } = useKit();
+  const now = new Date();
+  const latest = snap.entries[0];
+  const fresh = latest && now.getTime() - new Date(latest.cookedAt).getTime() < 21 * 86_400_000;
+  if (latest && fresh && latest.picker === me && latest.rating == null) {
+    return (
+      <button type="button" className="ruled row" onClick={() => { setHighlight(latest.id); go('passport'); }}>
+        <span className="grow stack tight">
+          <span className="hand">How was it?</span>
+          <span className="t">Review {name(latest.chef)}'s {latest.recipe || latest.cuisine}</span>
+          <span className="small muted">Give it 1 to 5 paws and a note for the chef.</span>
+        </span>
+        <Paw size={40} color="var(--accent)" />
+      </button>
+    );
+  }
+  if (recapSeason(now) && snap.entries.some((e) => new Date(e.cookedAt).getFullYear() === recapYear(now))) {
+    return (
+      <button type="button" className="ruled row" onClick={() => go('year')}>
+        <span className="grow stack tight">
+          <span className="hand">Year in the kitchen</span>
+          <span className="t">Your {recapYear(now)}, on one page</span>
+          <span className="small muted">Every dinner, your firsts and the best-rated plate.</span>
+        </span>
+        <Cat role="chef" size={52} hat />
+      </button>
+    );
+  }
+  return null;
+}
+
 export function HomeScreen() {
   const { game: g, me, them, name, go, snap } = useKit();
   const prefs = usePrefs();
+  const prompt = usePrompt();
   const news = prefs.seenVersion !== LATEST;
   const now = new Date();
   const wildOk = wildAvailable(g, now);
@@ -202,7 +244,7 @@ export function HomeScreen() {
         <div className="stub"><span>Wild card</span><strong>{wildOk ? 'Unused' : 'Used'}</strong></div>
         <div className="stub"><span>Streak</span><strong>{streak ? `${streak} ${streak === 1 ? 'weekend' : 'weekends'}` : 'Starts now'}</strong></div>
       </div>
-      <DiceNote />
+      {prompt ?? <DiceNote />}
       <section className="strip" aria-label="Passport">
         <div className="row" style={{ gap: 8 }}>
           <h2>Passport</h2>

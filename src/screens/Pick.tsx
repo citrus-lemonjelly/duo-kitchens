@@ -155,7 +155,7 @@ export function SealScreen() {
     );
   }
 
-  const field = (id: Exclude<keyof SealFields, 'card'>, label: string, placeholder: string, area = false) => {
+  const field = (id: Exclude<keyof SealFields, 'card' | 'shareList'>, label: string, placeholder: string, area = false) => {
     const common = {
       className: 'field', id: `seal-${id}`, placeholder, value: seal[id],
       maxLength: id === 'link' ? LIMITS.link : LIMITS.recipe,
@@ -222,6 +222,15 @@ export function SealScreen() {
           <RecipeImport />
           {field('recipe', 'Recipe', 'What are they making?')}
           {field('link', 'Link or notes', 'Paste a link, or write the steps', true)}
+          {!!seal.card?.ingredients.length && (
+            <label className="switch-row">
+              <span className="grow stack tight">
+                <strong>Share the shopping list</strong>
+                <span className="small muted">From Friday, {name(other(me))} sees the {seal.card.ingredients.length} ingredients (not the recipe) so they can shop ahead.</span>
+              </span>
+              <input type="checkbox" role="switch" className="switch" checked={seal.shareList} onChange={(e) => setSeal({ ...seal, shareList: e.target.checked })} />
+            </label>
+          )}
           {recipeOk && (
             <div className="approve rise">
               <span className="hand">Chef {chef.name} approves</span>

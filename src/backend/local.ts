@@ -1,6 +1,6 @@
 // Practice mode: the whole game on this one device, in localStorage. Used when the app is
 // built without Supabase settings, so it can be tried (and developed) with no account.
-import { emptyGame, finishRound, normalizeGame } from '../game/rules';
+import { cleanReview, emptyGame, finishRound, normalizeEntry, normalizeGame } from '../game/rules';
 import type { Entry, GameState, Slot } from '../game/types';
 import { byNewest, emptySnapshot, type Duo, type DuoSnapshot, type PushState } from './types';
 
@@ -20,7 +20,7 @@ function load(): Saved {
       return {
         me: raw.me === 'b' ? 'b' : 'a',
         game: raw.game ? normalizeGame(raw.game) : null,
-        entries: Array.isArray(raw.entries) ? raw.entries : [],
+        entries: Array.isArray(raw.entries) ? raw.entries.map(normalizeEntry) : [],
         photos: raw.photos && typeof raw.photos === 'object' ? raw.photos : {},
       };
     }
@@ -104,7 +104,7 @@ export function createLocalDuo(): Duo {
       saved = {
         ...saved,
         game,
-        entries: [{ ...entry, id, cookedAt: new Date().toISOString(), photoPath: null }, ...saved.entries],
+        entries: [{ ...entry, id, cookedAt: new Date().toISOString(), photoPath: null, rating: null, note: '' }, ...saved.entries],
       };
       commit();
       return id;
@@ -118,6 +118,12 @@ export function createLocalDuo(): Duo {
       for (const e of saved.entries) if (e.photoPath && e.id !== entryId && saved.photos[e.photoPath]) photos[e.photoPath] = saved.photos[e.photoPath]!;
       photos[path] = data;
       saved = { ...saved, photos, entries: saved.entries.map((e) => (e.id === entryId ? { ...e, photoPath: path } : e)) };
+      commit();
+    },
+
+    async rateEntry(entryId, rating, note) {
+      const review = cleanReview(rating, note);
+      saved = { ...saved, entries: saved.entries.map((e) => (e.id === entryId ? { ...e, ...review } : e)) };
       commit();
     },
 
@@ -139,6 +145,8 @@ export function createLocalDuo(): Duo {
     ping: async () => 0,
     pushState: async (): Promise<PushState> => 'not-configured',
     enablePush: async (): Promise<PushState> => 'not-configured',
+    reminders: async () => null,
+    setReminders: async () => {},
 
     switchMe() {
       saved = { ...saved, me: saved.me === 'a' ? 'b' : 'a' };

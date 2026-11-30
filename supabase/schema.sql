@@ -46,6 +46,11 @@ create table if not exists public.passport_entries (
   created_at timestamptz not null default now()
 );
 create index if not exists passport_entries_kitchen_idx on public.passport_entries (kitchen_id, cooked_at desc);
+-- 0.5.0: the recipe is kept so a dinner can be cooked again, and the picker reviews it.
+alter table public.passport_entries add column if not exists link text not null default '' check (char_length(link) <= 600);
+alter table public.passport_entries add column if not exists card jsonb check (card is null or (jsonb_typeof(card) = 'object' and pg_column_size(card) < 64000));
+alter table public.passport_entries add column if not exists rating smallint check (rating is null or rating between 1 and 5);
+alter table public.passport_entries add column if not exists note text not null default '' check (char_length(note) <= 200);
 
 -- One row per phone/browser that turned on notifications.
 create table if not exists public.push_subscriptions (
@@ -55,6 +60,9 @@ create table if not exists public.push_subscriptions (
   keys jsonb not null,
   created_at timestamptz not null default now()
 );
+-- 0.5.0: weekly reminders go out on the phone's own clock, and can be turned off per phone.
+alter table public.push_subscriptions add column if not exists tz text check (tz is null or char_length(tz) <= 64);
+alter table public.push_subscriptions add column if not exists reminders boolean not null default true;
 
 -- ---------- Helpers ----------
 
@@ -271,7 +279,7 @@ begin
     raise exception 'version_conflict';
   end if;
 
-  insert into public.passport_entries (kitchen_id, cuisine, recipe, chef, picker, wild, lifeline)
+  insert into public.passport_entries (kitchen_id, cuisine, recipe, chef, picker, wild, lifeline, link, card)
   values (
     k,
     left(entry ->> 'cuisine', 40),
@@ -279,7 +287,9 @@ begin
     entry ->> 'chef',
     entry ->> 'picker',
     coalesce((entry ->> 'wild')::boolean, false),
-    nullif(left(coalesce(entry ->> 'lifeline', ''), 40), '')
+    nullif(left(coalesce(entry ->> 'lifeline', ''), 40), ''),
+    left(coalesce(entry ->> 'link', ''), 600),
+    case when jsonb_typeof(entry -> 'card') = 'object' and pg_column_size(entry -> 'card') < 64000 then entry -> 'card' end
   )
   returning id into eid;
 
