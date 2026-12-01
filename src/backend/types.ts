@@ -23,6 +23,8 @@ export interface DuoSnapshot {
   partnerJoined: boolean;
   email: string | null;
   error: string | null;
+  /** Grocery ticks kept on this phone while there's no signal, waiting to be sent. */
+  queued?: number;
 }
 
 export type ImportedRecipe = RecipeCard & { title: string };

@@ -1,6 +1,7 @@
 // App shell: picks the screen for where you are (signed out, setting up, playing), holds the
 // shared drafts, and owns the effects every screen can call: toasts, the stamp overlay and falling leaves.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import type { Duo } from './backend/types';
 import { other } from './game/rules';
 import type { DraftPick, GameState, SealFields, Slot } from './game/types';
@@ -27,7 +28,7 @@ import { ShopScreen } from './screens/Shop';
 import { YearScreen } from './screens/Year';
 import { TimerDock } from './ui/TimerDock';
 import { Cat, CatsContext } from './ui/Cat';
-import { BookIcon, CatteryIcon, HomeIcon, KitchenIcon, Leaf, PassportIcon, Paw } from './ui/icons';
+import { BookIcon, CatteryIcon, HomeIcon, Leaf, PassportIcon, Paw } from './ui/icons';
 import { CatteryScreen } from './screens/Cattery';
 import { progressOf, unlockedItems } from './game/cattery';
 import { UpdateBanner } from './ui/UpdateBanner';
@@ -70,6 +71,9 @@ function Problem({ message }: { message: string | null }) {
   );
 }
 
+/** The order pages slide in: the tabs left to right, the Recipes pages in their own order. */
+const PAGE_ORDER: View[] = ['home', 'passport', 'book', 'calendar', 'groceries', 'menus', 'cattery'];
+
 export function App({ duo }: { duo: Duo }) {
   const snap = useSyncExternalStore(duo.subscribe, duo.snapshot);
   const [view, setView] = useState<View>('home');
@@ -109,10 +113,22 @@ export function App({ duo }: { duo: Duo }) {
   const viewRef = useRef<View>('home');
   const prevRef = useRef<View>('home');
   const go = useCallback((v: View) => {
-    if (v !== viewRef.current) prevRef.current = viewRef.current;
+    const from = viewRef.current;
+    if (v !== from) prevRef.current = from;
     viewRef.current = v;
-    setView(v);
-    window.scrollTo(0, 0);
+    const apply = () => {
+      setView(v);
+      window.scrollTo(0, 0);
+    };
+    // Slide between pages in tab order (left to go on, right to go back), fade for everything else.
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    const root = document.documentElement;
+    const calm = root.dataset.motion === 'reduce' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (v === from || !doc.startViewTransition || calm) return apply();
+    const a = PAGE_ORDER.indexOf(from);
+    const b = PAGE_ORDER.indexOf(v);
+    root.dataset.nav = a >= 0 && b >= 0 ? (b > a ? 'on' : 'back') : 'fade';
+    doc.startViewTransition(() => flushSync(apply));
   }, []);
 
   const game = snap.game;
@@ -171,6 +187,7 @@ export function App({ duo }: { duo: Duo }) {
         <div className="overlay">
           <div className="big"><Paw size={64} /></div>
           <p>{overlay}</p>
+          <Cat role="chef" size={64} hat className="overlay-cat" />
         </div>
       )}
     </>
@@ -217,13 +234,12 @@ export function App({ duo }: { duo: Duo }) {
   const tabs: Array<{ id: View; label: string; icon: ReactNode; dot: boolean; also: View[] }> = [
     {
       id: 'home', label: 'Home', icon: <HomeIcon />,
-      dot: (!!r && r.cook === me && r.status === 'sealed') || (!r && game.nextPicker === me),
-      also: ['pick', 'seal', 'envelope', 'cook', 'shop', ...(prevRef.current === 'home' && view === 'settings' ? (['settings'] as View[]) : [])],
+      dot: (!!r && r.cook === me && r.status === 'sealed') || (!r && game.nextPicker === me) || !snap.partnerJoined || unseenNews,
+      also: ['pick', 'seal', 'envelope', 'cook', 'shop', 'kitchen', 'settings', 'cats'],
     },
     { id: 'passport', label: 'Passport', icon: <PassportIcon />, dot: false, also: ['year'] },
     { id: 'book', label: 'Recipes', icon: <BookIcon />, dot: false, also: ['calendar', 'groceries', 'menus'] },
     { id: 'cattery', label: 'Cattery', icon: <CatteryIcon />, dot: catteryNews, also: [] },
-    { id: 'kitchen', label: 'Kitchen', icon: <KitchenIcon />, dot: !snap.partnerJoined || unseenNews, also: [...(prevRef.current === 'home' && view === 'settings' ? [] : (['settings'] as View[])), 'cats'] },
   ];
 
   return withCats(
@@ -231,7 +247,7 @@ export function App({ duo }: { duo: Duo }) {
       <main className="wrap">
         <UpdateBanner />
         {duo.kind === 'practice' && (
-          <div className="banner">Practice mode: saved on this phone only. You're {name(me)}. Switch cooks from the Kitchen tab.</div>
+          <div className="banner">Practice mode: saved on this phone only. You're {name(me)}. Switch cooks behind the gear on Home.</div>
         )}
         {screens[view]}
       </main>

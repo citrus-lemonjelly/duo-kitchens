@@ -10,6 +10,7 @@ import { AddToGroceries } from '../ui/AddToGroceries';
 import { CalendarCat } from '../ui/Art';
 import { Cat } from '../ui/Cat';
 import { BackIcon, NextIcon } from '../ui/icons';
+import { PlanWeek } from '../ui/PlanWeek';
 import { RecipesNav } from '../ui/RecipesNav';
 import { StepByStep } from '../ui/StepByStep';
 import { usePhoto } from '../ui/usePhoto';
@@ -113,6 +114,7 @@ export function CalendarScreen() {
   const { snap, name, me } = useKit();
   const now = new Date();
   const [planning, setPlanning] = useState(false);
+  const [week, setWeek] = useState(false);
   const todayKey = dayKey(now);
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [picked, setPicked] = useState<string | null>(todayKey);
@@ -162,6 +164,8 @@ export function CalendarScreen() {
         <CalendarCat />
       </header>
       <RecipesNav on="calendar" />
+      <button type="button" className="btn ghost small plan-week-btn" onClick={() => setWeek(true)}>Plan the week ahead</button>
+      {week && <PlanWeek onClose={() => setWeek(false)} />}
 
       <section className="card cal" aria-label={monthName(ym.y, ym.m)}>
         <div className="row cal-head">

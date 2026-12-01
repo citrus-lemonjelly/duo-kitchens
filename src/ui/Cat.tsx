@@ -1,6 +1,6 @@
 // The kitchen cats. Every cat shares one face drawing; coat, eye and collar presets colour it in.
 // Screens ask for a job (head chef, dice roller, envelope guard) and get whichever cat holds it.
-import { createContext, useContext, useId } from 'react';
+import { createContext, useContext, useId, type CSSProperties } from 'react';
 import { usePrefs } from '../prefs';
 import { seasonOutfit, type Outfit } from '../game/stickers';
 import { catForRole, DEFAULT_CATS, type CharmId, type CoatId, type CollarId, type EyeId, type HatId, type Role } from '../game/cats';
@@ -263,6 +263,21 @@ function Hat({ id }: { id: HatId }) {
 
 const HEAD = 'M100 64 C142 64 170 90 170 128 C170 162 140 184 100 184 C60 184 30 162 30 128 C30 90 58 64 100 64 Z';
 
+/**
+ * Each cat keeps its own rhythm, so two cats side by side never blink or twitch in step.
+ * Worked out from the cat's id, so the same cat always moves the same way.
+ */
+function rhythm(cat: HouseCat): CSSProperties {
+  let h = 7;
+  for (const ch of cat.id || cat.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return {
+    '--blink': `${4.2 + (h % 23) / 10}s`,
+    '--ear': `${6.5 + (h % 31) / 10}s`,
+    '--tail': `${2.8 + (h % 13) / 10}s`,
+    '--dl': `-${(h % 47) / 10}s`,
+  } as CSSProperties;
+}
+
 function Eye({ x, outer, inner }: { x: number; outer: string; inner: string }) {
   return (
     <>
@@ -346,12 +361,14 @@ function Points({ c }: { c: Coat }) {
 const MARKS: Record<Pattern, (p: { c: Coat }) => React.ReactNode> = { patches: Patches, tabby: Tabby, solid: Solid, tuxedo: Tuxedo, points: Points };
 
 /** Draws one cat. */
-export function CatFace({ cat, size = 64, hat = false, sleepy = false, className, outfit }: {
+export function CatFace({ cat, size = 64, hat = false, sleepy = false, className, outfit, still = false }: {
   cat: HouseCat;
   size?: number;
   hat?: boolean;
   sleepy?: boolean;
   className?: string;
+  /** No blinking or ear twitches (pickers and tiny icons). */
+  still?: boolean;
   /** Leave it out for the season's outfit (if this phone has them on); null for none. */
   outfit?: Outfit;
 }) {
@@ -363,27 +380,32 @@ export function CatFace({ cat, size = 64, hat = false, sleepy = false, className
   const clip = `cat-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const Marks = MARKS[c.pattern];
   const dark = c.base === '#2B2523';
+  const alive = !still && size >= 32;
   return (
-    <svg className={`cat${className ? ` ${className}` : ''}`} style={{ overflow: 'visible' }} viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={cat.name + (hat ? ' in a chef hat' : cat.hat && cat.hat !== 'none' ? ` in a ${HATS[cat.hat].toLowerCase()}` : wear === 'santa' ? ' in a Santa hat' : '') + (wear === 'scarf' ? ' in a scarf' : '') + (sleepy ? ', napping' : '')}>
+    <svg className={`cat${alive ? (sleepy ? ' dozing' : ' alive') : ''}${className ? ` ${className}` : ''}`} style={{ overflow: 'visible', ...rhythm(cat) }} viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={cat.name + (hat ? ' in a chef hat' : cat.hat && cat.hat !== 'none' ? ` in a ${HATS[cat.hat].toLowerCase()}` : wear === 'santa' ? ' in a Santa hat' : '') + (wear === 'scarf' ? ' in a scarf' : '') + (sleepy ? ', napping' : '')}>
       <defs>
         <clipPath id={clip}>
           <path d={HEAD} />
         </clipPath>
       </defs>
-      <path d="M44 112 Q37 62 44 30 Q47 21 55 27 Q79 46 95 72 Z" fill={c.earL ?? c.base} stroke={OL} strokeWidth={5} strokeLinejoin="round" />
-      <path d="M156 112 Q163 62 156 30 Q153 21 145 27 Q121 46 105 72 Z" fill={c.earR ?? c.base} stroke={OL} strokeWidth={5} strokeLinejoin="round" />
-      <path d="M55 98 Q50 66 54 42 Q70 56 84 76 Z" fill={dark ? '#C98C98' : '#F4AEBB'} />
-      <path d="M145 98 Q150 66 146 42 Q130 56 116 76 Z" fill={dark ? '#C98C98' : '#F4AEBB'} />
+      <g className="cat-ear l">
+        <path d="M44 112 Q37 62 44 30 Q47 21 55 27 Q79 46 95 72 Z" fill={c.earL ?? c.base} stroke={OL} strokeWidth={5} strokeLinejoin="round" />
+        <path d="M55 98 Q50 66 54 42 Q70 56 84 76 Z" fill={dark ? '#C98C98' : '#F4AEBB'} />
+      </g>
+      <g className="cat-ear r">
+        <path d="M156 112 Q163 62 156 30 Q153 21 145 27 Q121 46 105 72 Z" fill={c.earR ?? c.base} stroke={OL} strokeWidth={5} strokeLinejoin="round" />
+        <path d="M145 98 Q150 66 146 42 Q130 56 116 76 Z" fill={dark ? '#C98C98' : '#F4AEBB'} />
+      </g>
       <path d={HEAD} fill={c.base} />
       <g clipPath={`url(#${clip})`}><Marks c={c} /></g>
       <path d={HEAD} fill="none" stroke={OL} strokeWidth={5} />
       {sleepy ? (
         <path d="M58 120 q14 12 28 0 M114 120 q14 12 28 0" stroke="#2A1E18" strokeWidth={5} strokeLinecap="round" fill="none" />
       ) : (
-        <>
+        <g className="cat-eyes">
           <Eye x={72} outer={eye.outer} inner={eye.inner} />
           <Eye x={128} outer={eye.outer} inner={eye.inner} />
-        </>
+        </g>
       )}
       <path d="M90 140 Q100 136 110 140 Q109 148 100 152 Q91 148 90 140 Z" fill={c.nose} stroke={c.noseLine} strokeWidth={2.5} strokeLinejoin="round" />
       <path d="M100 152 v4 M100 156 q-6 7 -13 3 M100 156 q6 7 13 3" stroke={dark && c.pattern === 'solid' ? '#9A8A86' : OL} strokeWidth={3} strokeLinecap="round" fill="none" />
@@ -498,7 +520,7 @@ function Paw({ x, y, fill }: { x: number; y: number; fill: string }) {
  * A whole cat: the face on a body. Sitting up with paws together and the tail curled round, or
  * loafed up asleep. Drawn in a 240 x 300 box, bottom of the paws at the bottom edge.
  */
-export function CatFigure({ cat, pose = 'sit', hat = false }: { cat: HouseCat; pose?: 'sit' | 'loaf'; hat?: boolean }) {
+export function CatFigure({ cat, pose = 'sit', hat = false, sleepy = false }: { cat: HouseCat; pose?: 'sit' | 'loaf'; hat?: boolean; sleepy?: boolean }) {
   const c = COATS[cat.coat] ?? COATS['orange-tabby'];
   const { chest, paw, tail } = bodyColours(c);
   const clip = `body-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -506,8 +528,9 @@ export function CatFigure({ cat, pose = 'sit', hat = false }: { cat: HouseCat; p
 
   if (pose === 'loaf') {
     return (
-      <g>
+      <g className="cat-fig" style={rhythm(cat)}>
         <defs><clipPath id={clip}><ellipse cx={120} cy={246} rx={96} ry={46} /></clipPath></defs>
+        <g className="cat-body slow">
         <ellipse cx={120} cy={246} rx={96} ry={46} fill={c.base} stroke={OL} strokeWidth={5} />
         <g clipPath={`url(#${clip})`}>
           {c.pattern === 'patches' && (
@@ -518,20 +541,26 @@ export function CatFigure({ cat, pose = 'sit', hat = false }: { cat: HouseCat; p
           )}
           {stripes && <path d="M170 210 q8 18 2 36 M190 216 q8 16 4 32 M150 206 q6 18 2 34" stroke={stripes} strokeWidth={6} strokeLinecap="round" fill="none" opacity={0.8} />}
         </g>
-        <path d="M206 262 Q214 298 150 296 Q80 294 44 280" stroke={OL} strokeWidth={24} strokeLinecap="round" fill="none" />
-        <path d="M206 262 Q214 298 150 296 Q80 294 44 280" stroke={tail} strokeWidth={15} strokeLinecap="round" fill="none" />
-        {stripes && <path d="M206 262 Q214 298 150 296 Q80 294 44 280" stroke={stripes} strokeWidth={15} strokeDasharray="7 14" fill="none" opacity={0.75} />}
-        <g transform="translate(10 66)"><CatFace cat={cat} size={200} sleepy hat={hat} /></g>
+        </g>
+        <g className="cat-tail loaf">
+          <path d="M206 262 Q214 298 150 296 Q80 294 44 280" stroke={OL} strokeWidth={24} strokeLinecap="round" fill="none" />
+          <path d="M206 262 Q214 298 150 296 Q80 294 44 280" stroke={tail} strokeWidth={15} strokeLinecap="round" fill="none" />
+          {stripes && <path d="M206 262 Q214 298 150 296 Q80 294 44 280" stroke={stripes} strokeWidth={15} strokeDasharray="7 14" fill="none" opacity={0.75} />}
+        </g>
+        <g transform="translate(10 66)"><g className="cat-head asleep"><CatFace cat={cat} size={200} sleepy hat={hat} /></g></g>
       </g>
     );
   }
 
   return (
-    <g>
+    <g className="cat-fig" style={rhythm(cat)}>
       <defs><clipPath id={clip}><path d="M78 294 C52 294 52 236 70 202 C86 172 154 172 170 202 C188 236 188 294 162 294 Z" /></clipPath></defs>
-      <path d="M160 288 C214 296 228 236 204 200" stroke={OL} strokeWidth={24} strokeLinecap="round" fill="none" />
-      <path d="M160 288 C214 296 228 236 204 200" stroke={tail} strokeWidth={15} strokeLinecap="round" fill="none" />
-      {stripes && <path d="M160 288 C214 296 228 236 204 200" stroke={stripes} strokeWidth={15} strokeDasharray="7 13" fill="none" opacity={0.75} />}
+      <g className={`cat-tail${sleepy ? ' asleep' : ''}`}>
+        <path d="M160 288 C214 296 228 236 204 200" stroke={OL} strokeWidth={24} strokeLinecap="round" fill="none" />
+        <path d="M160 288 C214 296 228 236 204 200" stroke={tail} strokeWidth={15} strokeLinecap="round" fill="none" />
+        {stripes && <path d="M160 288 C214 296 228 236 204 200" stroke={stripes} strokeWidth={15} strokeDasharray="7 13" fill="none" opacity={0.75} />}
+      </g>
+      <g className={`cat-body${sleepy ? ' slow' : ''}`}>
       <path d="M78 294 C52 294 52 236 70 202 C86 172 154 172 170 202 C188 236 188 294 162 294 Z" fill={c.base} stroke={OL} strokeWidth={5} />
       <g clipPath={`url(#${clip})`}>
         {c.pattern === 'patches' && (
@@ -544,9 +573,10 @@ export function CatFigure({ cat, pose = 'sit', hat = false }: { cat: HouseCat; p
         {chest && <ellipse cx={120} cy={240} rx={30} ry={42} fill={chest} />}
       </g>
       <path d="M82 290 Q78 254 98 242 M158 290 Q162 254 142 242" stroke={OL} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.45} />
+      </g>
       <Paw x={104} y={288} fill={paw} />
       <Paw x={136} y={288} fill={paw} />
-      <g transform="translate(20 4)"><CatFace cat={cat} size={200} hat={hat} /></g>
+      <g transform="translate(20 4)"><g className={`cat-head${sleepy ? ' asleep' : ''}`}><CatFace cat={cat} size={200} hat={hat} sleepy={sleepy} /></g></g>
     </g>
   );
 }

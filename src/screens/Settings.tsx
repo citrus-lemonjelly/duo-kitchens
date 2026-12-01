@@ -62,10 +62,10 @@ function Staples() {
 /** Back to Home or the Kitchen, whichever you came from. */
 export function BackTo() {
   const { go, prev } = useKit();
-  const to = prev === 'home' || prev === 'groceries' ? prev : 'kitchen';
+  const to = prev === 'home' || prev === 'groceries' || prev === 'cattery' ? prev : 'kitchen';
   return (
     <button type="button" className="linkish start row" style={{ gap: 4, textDecoration: 'none' }} onClick={() => go(to)}>
-      <BackIcon />{to === 'home' ? 'Home' : to === 'groceries' ? 'Groceries' : 'Kitchen'}
+      <BackIcon />{to === 'home' ? 'Home' : to === 'groceries' ? 'Groceries' : to === 'cattery' ? 'Cattery' : 'Kitchen'}
     </button>
   );
 }

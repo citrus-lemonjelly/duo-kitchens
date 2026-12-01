@@ -1,6 +1,7 @@
 // The cattery: the cats' own room. Toys and furniture unlock as you cook (stamps, cuisines and
 // passport stickers), so the room fills up as the passport does. Worked out from the passport
-// each time, like stickers; what's put out and the wallpaper are chosen on each phone.
+// each time, like stickers. The look of the room and who sits where are kept in the kitchen,
+// so both phones see the same room; what's new is tracked on each phone.
 import { earnedStickers } from './stickers';
 import type { Entry } from './types';
 
@@ -150,3 +151,38 @@ export const VIEWS = [
   { id: 'snow', name: 'Snow' },
 ] as const;
 export type ViewId = (typeof VIEWS)[number]['id'];
+
+/** The room as the kitchen keeps it, shared by both phones. */
+export interface SharedRoom {
+  wall: WallId;
+  floor: FloorId;
+  rug: SoftId;
+  cushion: SoftId;
+  view: ViewId;
+  /** A favourite spot for each cat, by cat id. */
+  seats: Record<string, string>;
+  /** Things put away. */
+  away: string[];
+}
+
+export const DEFAULT_ROOM: SharedRoom = { wall: 'rose', floor: 'wood', rug: 'pink', cushion: 'pink', view: 'season', seats: {}, away: [] };
+
+const oneOf = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
+
+/** Reads a stored room defensively. Nothing stored yet gives undefined, so older kitchens stay as they were. */
+export function cleanRoom(raw: unknown): SharedRoom | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const seats = r.seats && typeof r.seats === 'object' ? (r.seats as Record<string, unknown>) : {};
+  return {
+    wall: oneOf(r.wall, WALLS.map((w) => w.id), DEFAULT_ROOM.wall),
+    floor: oneOf(r.floor, FLOORS.map((f) => f.id), DEFAULT_ROOM.floor),
+    rug: oneOf(r.rug, SOFT_IDS, DEFAULT_ROOM.rug),
+    cushion: oneOf(r.cushion, SOFT_IDS, DEFAULT_ROOM.cushion),
+    view: oneOf(r.view, VIEWS.map((v) => v.id), DEFAULT_ROOM.view),
+    seats: Object.fromEntries(
+      Object.entries(seats).filter(([k, v]) => typeof v === 'string' && v.length <= 20 && k.length <= 40).slice(0, 6),
+    ) as Record<string, string>,
+    away: Array.isArray(r.away) ? r.away.filter((x): x is string => typeof x === 'string' && x.length <= 40).slice(0, 40) : [],
+  };
+}

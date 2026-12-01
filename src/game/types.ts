@@ -1,4 +1,5 @@
 import type { CharmId, CoatId, CollarId, EyeId, HatId } from './cats';
+import type { SharedRoom } from './cattery';
 import type { Course } from './courses';
 
 /** Each kitchen has two cooks, 'a' and 'b'. */
@@ -67,6 +68,8 @@ export interface GameState {
   round: Round | null;
   /** 1-3 cats, in job order: head chef, dice roller, envelope guard. */
   cats: HouseCat[];
+  /** The Cattery as both phones see it. Missing until someone first decorates. */
+  room?: SharedRoom;
 }
 
 /** A stamped dinner in the passport. */

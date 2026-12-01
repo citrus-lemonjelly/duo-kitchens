@@ -25,6 +25,8 @@ export interface Prefs {
   stickersSeen: string[];
   /** Stamps whose review the head chef has already reacted to on this phone. */
   reacted: string[];
+  /** When this phone last left Home, for "since you last looked". */
+  homeSeenAt: string | null;
   /** The cattery on this phone: the wallpaper, toys put away, and unlocks already seen. */
   room: {
     wall: WallId;
@@ -53,7 +55,7 @@ export const ACCENTS: Record<Accent, { label: string; light: Tone; dark: Tone }>
 };
 
 const KEY = 'duo-kitchens-prefs';
-const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null, awake: true, awakeTip: false, outfits: true, stickersSeen: [], reacted: [], room: { wall: 'rose', floor: 'wood', rug: 'pink', cushion: 'pink', view: 'season', seats: {}, away: [], seen: [] } };
+const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null, awake: true, awakeTip: false, outfits: true, stickersSeen: [], reacted: [], homeSeenAt: null, room: { wall: 'rose', floor: 'wood', rug: 'pink', cushion: 'pink', view: 'season', seats: {}, away: [], seen: [] } };
 const strings = (v: unknown, n: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, n) : []);
 const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
 
@@ -83,6 +85,7 @@ function load(): Prefs {
         away: strings(raw.room?.away, 40),
         seen: strings(raw.room?.seen, 40),
       },
+      homeSeenAt: typeof raw.homeSeenAt === 'string' ? raw.homeSeenAt : null,
       reacted: Array.isArray(raw.reacted) ? raw.reacted.filter((x): x is string => typeof x === 'string').slice(-200) : [],
     };
   } catch {

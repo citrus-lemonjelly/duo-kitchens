@@ -1,5 +1,6 @@
 // Home fits on one screen: this weekend's envelope, three ticket stubs, a note from the dice cat, and the passport strip.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { newsLine, partnerSince } from '../game/news';
 import { LATEST } from '../changelog';
 import { dayKey, onThisDay, plansAhead } from '../game/calendar';
 import { isEnvelopePlan, parseDay } from '../game/rules';
@@ -7,8 +8,8 @@ import { DEFAULT_CATS } from '../game/cats';
 import { initials, shoppingOpen, shoppingOpens, weekStreak, wildAvailable } from '../game/rules';
 import { useKit } from '../kit';
 import { recapSeason, recapYear } from '../game/year';
-import { setPrefs, usePrefs } from '../prefs';
-import type { Entry } from '../game/types';
+import { getPrefs, setPrefs, usePrefs } from '../prefs';
+import type { Entry, Plan } from '../game/types';
 import { Cat, NapCat, PeekCat, useCats } from '../ui/Cat';
 import { CartIcon, GearIcon, Paw } from '../ui/icons';
 import { Notation } from '../ui/Notation';
@@ -18,6 +19,8 @@ import { usePhoto } from '../ui/usePhoto';
 import { Paws, useCookAgain } from './Passport';
 import { cookLine } from './PlanDinner';
 import { StepByStep } from '../ui/StepByStep';
+import { PlanWeek } from '../ui/PlanWeek';
+import { openNights, weekNights } from '../game/week';
 
 function Nudge() {
   const { duo, game, name, say } = useKit();
@@ -214,15 +217,20 @@ function reactionLine(e: Entry, reviewer: string, chefCat: string): string {
   return `${reviewer} gave your ${dish} ${e.rating} ${e.rating === 1 ? 'paw' : 'paws'}. ${chefCat} is licking a paw thoughtfully. Next weekend's yours.`;
 }
 
+/** A fresh review of a dinner you cooked that the head chef hasn't reacted to yet. */
+function useReview(): Entry | null {
+  const { snap, me } = useKit();
+  const prefs = usePrefs();
+  const now = Date.now();
+  return snap.entries.find((x) => x.chef === me && x.rating != null && !prefs.reacted.includes(x.id) && now - new Date(x.cookedAt).getTime() < 21 * 86_400_000) ?? null;
+}
+
 /** The head chef reacts once to a fresh review of a dinner you cooked. */
-function Reaction() {
+function Reaction({ e }: { e: Entry }) {
   const { snap, me, name, go, setHighlight } = useKit();
   const { chef } = useCats();
   const prefs = usePrefs();
-  const now = Date.now();
-  const reviewed = snap.entries.filter((e) => e.chef === me && e.rating != null);
-  const e = reviewed.find((x) => !prefs.reacted.includes(x.id) && now - new Date(x.cookedAt).getTime() < 21 * 86_400_000);
-  if (!e) return null;
+  const reviewed = snap.entries.filter((x) => x.chef === me && x.rating != null);
   // Dismissing covers every review so far, so old ones never pile up.
   const done = () => setPrefs({ reacted: [...new Set([...prefs.reacted, ...reviewed.map((x) => x.id)])].slice(-200) });
   const happy = (e.rating ?? 0) >= 4;
@@ -245,15 +253,19 @@ function Reaction() {
   );
 }
 
+/** The next planned weeknight dinner in the coming week. */
+function useNextPlan(): Plan | null {
+  const { snap } = useKit();
+  return plansAhead(snap.plans, new Date(), 7).filter((x) => !isEnvelopePlan(x))[0] ?? null;
+}
+
+const planWhen = (p: Plan) => (p.day === dayKey(new Date()) ? 'Tonight' : parseDay(p.day)!.toLocaleDateString(undefined, { weekday: 'long' }));
+
 /** Tonight's planned dinner, or the next one this week. */
-function NextUp() {
-  const { snap, name, me, go } = useKit();
+function NextUp({ p }: { p: Plan }) {
+  const { name, me, go } = useKit();
   const [steps, setSteps] = useState(false);
-  const p = plansAhead(snap.plans, new Date(), 7).filter((x) => !isEnvelopePlan(x))[0];
-  if (!p) return null;
-  const d = parseDay(p.day)!;
-  const tonight = p.day === dayKey(new Date());
-  const when = tonight ? 'Tonight' : d.toLocaleDateString(undefined, { weekday: 'long' });
+  const when = planWhen(p);
   return (
     <section className="card next-up" aria-label={`${when}'s dinner`}>
       <div className="stack tight">
@@ -272,12 +284,10 @@ function NextUp() {
 }
 
 /** A dinner cooked on this date in an earlier year, with a way to cook it again or shop for it. */
-function OnThisDay() {
-  const { duo, snap, go } = useKit();
+function OnThisDay({ e }: { e: Entry }) {
+  const { duo, go } = useKit();
   const { can, again } = useCookAgain();
-  const e = onThisDay(snap.entries, new Date())[0];
-  const src = usePhoto(duo, e?.photoPath ?? null);
-  if (!e) return null;
+  const src = usePhoto(duo, e.photoPath);
   const years = new Date().getFullYear() - new Date(e.cookedAt).getFullYear();
   return (
     <section className="card otd" aria-label="On this day">
@@ -298,12 +308,35 @@ function OnThisDay() {
   );
 }
 
+/** What your partner did since you were last on Home. Shown once; leaving Home marks it seen. */
+function SinceYouLooked() {
+  const { snap, them, name, go } = useKit();
+  const [since] = useState(() => getPrefs().homeSeenAt);
+  useEffect(() => () => setPrefs({ homeSeenAt: new Date().toISOString() }), []);
+  const n = partnerSince(them, since, { groceries: snap.groceries, saved: snap.saved, menus: snap.menus, plans: snap.plans, entries: snap.entries });
+  if (!n) return null;
+  const to = n.groceries ? 'groceries' : n.recipes ? 'book' : n.plans ? 'calendar' : n.menus ? 'menus' : 'passport';
+  return (
+    <button type="button" className="since rise" onClick={() => go(to)}>
+      <span className="since-dot" aria-hidden="true" />
+      <span className="grow"><b>Since you last looked:</b> {newsLine(name(them), n)}</span>
+    </button>
+  );
+}
+
 export function HomeScreen() {
   const { game: g, me, them, name, go, snap } = useKit();
   const prefs = usePrefs();
   const prompt = usePrompt();
+  const review = useReview();
+  const plan = useNextPlan();
+  const otd = onThisDay(snap.entries, new Date())[0] ?? null;
+  const [week, setWeek] = useState(false);
+  const open = openNights(weekNights(new Date(), snap.plans)).length;
   const news = prefs.seenVersion !== LATEST;
   const now = new Date();
+  const tonight = plan?.day === dayKey(now);
+  const spot = review ? 'review' : prompt ? 'prompt' : plan && tonight ? 'plan' : otd ? 'otd' : plan ? 'plan' : 'dice';
   const wildOk = wildAvailable(g, now);
   const streak = weekStreak(snap.entries.map((e) => e.cookedAt), now);
   const recent = snap.entries.slice(0, 3);
@@ -329,7 +362,7 @@ export function HomeScreen() {
             <PeekCat role="guard" size={42} className="tag-cat" />
           </div>
         </div>
-        <button type="button" className="icon-btn" aria-label={news ? 'Settings, with new updates' : 'Settings'} onClick={() => go('settings')}>
+        <button type="button" className="icon-btn" aria-label={news ? 'Kitchen and settings, with new updates' : 'Kitchen and settings'} onClick={() => go('kitchen')}>
           <GearIcon />
           {news && <span className="dot" />}
         </button>
@@ -339,16 +372,25 @@ export function HomeScreen() {
           {name(them)} hasn't joined yet. Tap here for your kitchen code.
         </button>
       )}
+      <SinceYouLooked />
       <Hero />
-      <div className="stubs">
-        <div className="stub"><span>Off the menu</span><strong>{g.lastCuisine ?? 'None'}</strong></div>
-        <div className="stub"><span>Wild card</span><strong>{wildOk ? 'Unused' : 'Used'}</strong></div>
-        <div className="stub"><span>Streak</span><strong>{streak ? `${streak} ${streak === 1 ? 'weekend' : 'weekends'}` : 'Starts now'}</strong></div>
+      {/* One thing in the spotlight, the most pressing first; the rest wait in the line below. */}
+      {spot === 'review' ? <Reaction e={review!} /> : spot === 'prompt' ? prompt : spot === 'plan' ? <NextUp p={plan!} /> : spot === 'otd' ? <OnThisDay e={otd!} /> : <DiceNote />}
+      <div className="week-line" aria-label="This week">
+        {open > 0 && (
+          <button type="button" className="week-chip go" onClick={() => setWeek(true)}><b>Plan the week</b> {open} {open === 1 ? 'night' : 'nights'} open</button>
+        )}
+        {plan && spot !== 'plan' && (
+          <button type="button" className="week-chip" onClick={() => go('calendar')}><b>{planWhen(plan)}</b> {plan.recipe}</button>
+        )}
+        {otd && spot !== 'otd' && (
+          <button type="button" className="week-chip" onClick={() => go('calendar')}><b>On this day</b> {otd.recipe}</button>
+        )}
+        <span className="week-chip plain"><b>Off the menu</b> {g.lastCuisine ?? 'None'}</span>
+        <span className="week-chip plain"><b>Wild card</b> {wildOk ? 'ready' : 'used'}</span>
+        <span className="week-chip plain"><b>Streak</b> {streak ? `${streak} ${streak === 1 ? 'weekend' : 'weekends'}` : 'starts now'}</span>
       </div>
-      <Reaction />
-      {prompt ?? <DiceNote />}
-      <NextUp />
-      <OnThisDay />
+      {week && <PlanWeek onClose={() => setWeek(false)} />}
       <section className="strip" aria-label="Passport">
         <div className="row" style={{ gap: 8 }}>
           <h2>Passport</h2>

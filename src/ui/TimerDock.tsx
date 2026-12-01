@@ -4,6 +4,7 @@ import { clock } from '../game/timers';
 import { useKit } from '../kit';
 import { usePrefs } from '../prefs';
 import { addMinute, anyRunning, cancelTimer, ringDue, useTimers } from '../timers';
+import { PeekCat } from './Cat';
 import { TimerIcon } from './icons';
 import { useWakeLock } from './useWakeLock';
 
@@ -57,7 +58,10 @@ export function TimerDock() {
           const left = (t.endsAt - now) / 1000;
           const done = t.rang || left <= 0;
           return (
-            <div key={t.id} className={`timer${done ? ' done' : ''}`}>
+            <div key={t.id} className="timer-wrap">
+            {/* When it rings, a cat pops up over the edge to make sure you heard. */}
+            {done && <PeekCat role="chef" size={46} className="timer-peek" />}
+            <div className={`timer${done ? ' done' : ''}`}>
               <TimerIcon />
               <span className="grow stack tight">
                 <strong className="time" aria-live={done ? 'assertive' : 'off'}>{done ? "Time's up!" : clock(left)}</strong>
@@ -65,6 +69,7 @@ export function TimerDock() {
               </span>
               <button type="button" className="t-btn" onClick={() => addMinute(t.id)} aria-label={`Add a minute to ${t.label}`}>+1 min</button>
               <button type="button" className="t-btn" onClick={() => cancelTimer(t.id)} aria-label={`${done ? 'Dismiss' : 'Stop'} ${t.label}`}>{done ? 'OK' : 'Stop'}</button>
+            </div>
             </div>
           );
         })}

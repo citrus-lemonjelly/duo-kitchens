@@ -4,12 +4,13 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import {
   catSpots, FLOORS, nextUnlock, openSpots, progressOf, ROOM_ITEMS, roomItems, SOFT, SOFT_IDS, SPOT_LABEL, unlockedItems, VIEWS, WALLS,
-  type FloorId, type Progress, type RoomItemId, type SoftId, type Spot, type ViewId, type WallId,
+  type FloorId, type Progress, type RoomItemId, type SharedRoom, type SoftId, type Spot, type ViewId, type WallId,
 } from '../game/cattery';
 import { seasonOutfit } from '../game/stickers';
 import type { HouseCat } from '../game/types';
-import { useKit } from '../kit';
-import { getPrefs, setPrefs, usePrefs, type Prefs } from '../prefs';
+import { errText, useKit } from '../kit';
+import { setRoom } from '../game/rules';
+import { getPrefs, setPrefs, usePrefs } from '../prefs';
 import { CatFigure, useCats } from '../ui/Cat';
 
 const OL = '#4A2C22';
@@ -32,6 +33,17 @@ const SPOT_WHERE: Record<Spot, string> = {
   tower: 'on top of the tower', shelf: 'up on the wall shelf', window: 'in the window seat', cushion: 'curled up on the cushion',
   box: 'in the box', rug: 'on the rug', 'floor-a': 'by the door', 'floor-b': 'on the floor',
 };
+
+function sleepyLine(cat: HouseCat, k: number): string {
+  const n = cat.name;
+  const lines = [
+    `${n} opens one sleepy eye, then closes it again.`,
+    `${n} stretches, yawns and flops back down.`,
+    `${n} mrrps softly. It's very late, you know.`,
+    `${n} curls up tighter. Five more minutes.`,
+  ];
+  return lines[k % lines.length]!;
+}
 
 function lineFor(cat: HouseCat, spot: Spot, items: Set<RoomItemId>, k: number): string {
   const n = cat.name;
@@ -150,29 +162,60 @@ function View({ view }: { view: ViewId }) {
   );
 }
 
-function RoomCat({ cat, spot, hop, onTap }: { cat: HouseCat; spot: Spot; hop: boolean; onTap: () => void }) {
+/** What a cat does when you tap it. Each tap picks the next one, so they don't repeat. */
+export type Act = 'hop' | 'wiggle' | 'stretch' | 'love' | 'spin';
+const ACTS: Act[] = ['hop', 'love', 'wiggle', 'stretch', 'spin'];
+
+/** Morning to late afternoon, evening, or night (when the cats are asleep). */
+export type TimeOfDay = 'day' | 'evening' | 'night';
+export function timeOfDay(d: Date): TimeOfDay {
+  const h = d.getHours();
+  return h >= 21 || h < 6 ? 'night' : h >= 17 ? 'evening' : 'day';
+}
+
+function RoomCat({ cat, spot, act, sleepy, onTap }: { cat: HouseCat; spot: Spot; act: Act | null; sleepy: boolean; onTap: () => void }) {
   const { x, y } = SPOT_AT[spot];
   const loaf = spot === 'cushion';
+  const dozing = loaf || sleepy;
   return (
     <g
-      className={`room-cat${hop ? ' hop' : ''}`} role="button" tabIndex={0} aria-label={`Say hi to ${cat.name}`}
+      className={`room-cat${act ? ` ${act}` : ''}`} role="button" tabIndex={0} aria-label={`Say hi to ${cat.name}`}
       onClick={onTap} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } }}
     >
       <g transform={`translate(${x - 120 * SCALE} ${y - 300 * SCALE}) scale(${SCALE})`}>
-        <CatFigure cat={cat} pose={loaf ? 'loaf' : 'sit'} />
+        <CatFigure cat={cat} pose={loaf ? 'loaf' : 'sit'} sleepy={sleepy} />
+        {dozing && !act && (
+          <g className="room-zs" aria-hidden="true">
+            <text x={loaf ? 196 : 206} y={loaf ? 110 : 58} className="room-z">z</text>
+            <text x={loaf ? 196 : 206} y={loaf ? 110 : 58} className="room-z two">z</text>
+            <text x={loaf ? 196 : 206} y={loaf ? 110 : 58} className="room-z three">Z</text>
+          </g>
+        )}
+        {act === 'love' && (
+          <g aria-hidden="true">
+            {[0, 1, 2].map((k) => (
+              <path
+                key={k} className={`room-heart h${k}`} fill="#E7A9B8" stroke={OL} strokeWidth={4}
+                d={`M${74 + k * 46} ${loaf ? 110 : 30} c-20 -28 -60 -8 -40 20 l40 36 l40 -36 c20 -28 -20 -48 -40 -20 z`}
+              />
+            ))}
+          </g>
+        )}
       </g>
     </g>
   );
 }
 
-function Room({ items, prefs, cats, spots, onCat, hop }: {
+function Room({ items, prefs, cats, spots, onCat, act, tod }: {
   items: Set<RoomItemId>;
-  prefs: Prefs['room'] & { wall: WallId };
+  prefs: SharedRoom;
   cats: HouseCat[];
   spots: Spot[];
   onCat: (i: number, s: Spot) => void;
-  hop: number | null;
+  act: { i: number; kind: Act } | null;
+  tod: TimeOfDay;
 }) {
+  const glow = `glow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const pat = `wall-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const castle = items.has('castle');
   const tall = castle || items.has('tower');
@@ -317,7 +360,10 @@ function Room({ items, prefs, cats, spots, onCat, hop }: {
       )}
 
       {cats.map((c, i) => spots[i] && (
-        <RoomCat key={c.id ?? i} cat={c} spot={spots[i]!} hop={hop === i} onTap={() => onCat(i, spots[i]!)} />
+        <RoomCat
+          key={c.id ?? i} cat={c} spot={spots[i]!} act={act?.i === i ? act.kind : null}
+          sleepy={tod === 'night' && act?.i !== i} onTap={() => onCat(i, spots[i]!)}
+        />
       ))}
 
       {/* the box's front goes over whoever's in it */}
@@ -327,6 +373,20 @@ function Room({ items, prefs, cats, spots, onCat, hop }: {
           <path d="M194 236 l-10 12 M250 236 l10 12" stroke={OL} strokeWidth={3} strokeLinecap="round" />
           <path d="M210 254 h24" stroke="#B88E66" strokeWidth={3} strokeLinecap="round" />
           {inBox >= 0 && <path d="M214 262 l4 4 l4 -4" stroke="#B24C66" strokeWidth={2.5} fill="none" strokeLinecap="round" />}
+        </g>
+      )}
+      {/* the light changes with the time of day; at night the lamp and the fairy lights glow through */}
+      {tod !== 'day' && (
+        <g pointerEvents="none" aria-hidden="true">
+          <defs>
+            <radialGradient id={glow}>
+              <stop offset="0%" stopColor="#FFE7A8" stopOpacity={0.75} />
+              <stop offset="100%" stopColor="#FFE7A8" stopOpacity={0} />
+            </radialGradient>
+          </defs>
+          <rect width={360} height={280} fill={tod === 'night' ? '#2B2453' : '#E58F5A'} opacity={tod === 'night' ? 0.38 : 0.12} />
+          {items.has('lamp') && <circle className="room-lamp-glow" cx={140} cy={124} r={tod === 'night' ? 78 : 54} fill={`url(#${glow})`} />}
+          {items.has('lights') && tod === 'night' && <rect x={150} y={6} width={200} height={40} rx={20} fill={`url(#${glow})`} opacity={0.7} />}
         </g>
       )}
     </svg>
@@ -364,18 +424,23 @@ function Choice<T extends string>({ label, value, options, onChange, swatch }: {
 }
 
 export function CatteryScreen() {
-  const { snap, go } = useKit();
+  const { snap, go, game, duo, say: toast } = useKit();
   const { all } = useCats();
   const prefs = usePrefs();
   const p = useMemo(() => progressOf(snap.entries), [snap.entries]);
   const unlocked = unlockedItems(p);
-  const items = roomItems(p, prefs.room.away);
-  const wall = WALLS.find((w) => w.id === prefs.room.wall && w.unlocked(p))?.id ?? 'cream';
-  const spots = catSpots(items, all.length, all.map((c) => prefs.room.seats[c.id]));
+  const shared: SharedRoom = game.room ?? {
+    wall: prefs.room.wall, floor: prefs.room.floor, rug: prefs.room.rug, cushion: prefs.room.cushion,
+    view: prefs.room.view, seats: prefs.room.seats, away: prefs.room.away,
+  };
+  const items = roomItems(p, shared.away);
+  const wall = WALLS.find((w) => w.id === shared.wall && w.unlocked(p))?.id ?? 'cream';
+  const spots = catSpots(items, all.length, all.map((c) => shared.seats[c.id]));
   const open = openSpots(items);
   const next = nextUnlock(p);
-  const [say, setSay] = useState('Tap a cat to say hi.');
-  const [hop, setHop] = useState<number | null>(null);
+  const [tod] = useState(() => timeOfDay(new Date()));
+  const [say, setSay] = useState(tod === 'night' ? "Shh, everyone's asleep. Tap one to wake them." : 'Tap a cat to say hi.');
+  const [act, setAct] = useState<{ i: number; kind: Act } | null>(null);
   const [taps, setTaps] = useState(0);
   const [tab, setTab] = useState<'look' | 'things' | 'seats'>('look');
   // What's new on this phone, worked out once when the room opens.
@@ -388,15 +453,20 @@ export function CatteryScreen() {
     if (key.split(',').some((id) => !seen.includes(id))) setPrefs({ room: { ...prefs.room, seen: key.split(',') } });
   }, [key, prefs.room]);
   useEffect(() => {
-    if (hop == null) return;
-    const t = window.setTimeout(() => setHop(null), 700);
+    if (act == null) return;
+    // A woken cat stays up a little while at night before drifting back off.
+    const t = window.setTimeout(() => setAct(null), tod === 'night' ? 4000 : 1100);
     return () => window.clearTimeout(t);
-  }, [hop, taps]);
+  }, [act, taps, tod]);
 
-  const room = (patch: Partial<Prefs['room']>) => setPrefs({ room: { ...prefs.room, ...patch } });
-  const toggle = (id: RoomItemId) => room({ away: prefs.room.away.includes(id) ? prefs.room.away.filter((x) => x !== id) : [...prefs.room.away, id] });
+  // The look and the seats live in the kitchen, so both phones see the same room. A kitchen that
+  // hasn't decorated yet starts from what this phone had chosen before rooms were shared.
+  const room = (patch: Partial<SharedRoom>) => {
+    duo.update((g) => setRoom(g, { ...(g.room ?? shared), ...patch })).catch((e: unknown) => toast(errText(e), 'guard'));
+  };
+  const toggle = (id: RoomItemId) => room({ away: shared.away.includes(id) ? shared.away.filter((x) => x !== id) : [...shared.away, id] });
   const seat = (catId: string, s: string) => {
-    const seats = { ...prefs.room.seats };
+    const seats = { ...shared.seats };
     if (s === 'auto') delete seats[catId];
     else {
       // One cat to a spot: whoever had it goes back to choosing for themselves.
@@ -417,7 +487,11 @@ export function CatteryScreen() {
       </header>
 
       <section className="cattery-room">
-        <Room items={items} prefs={{ ...prefs.room, wall }} cats={all} spots={spots} hop={hop} onCat={(i, s) => { setHop(i); setTaps(taps + 1); setSay(lineFor(all[i]!, s, items, taps)); }} />
+        <Room items={items} prefs={{ ...shared, wall }} cats={all} spots={spots} act={act} tod={tod} onCat={(i, s) => {
+          setAct({ i, kind: ACTS[taps % ACTS.length]! });
+          setTaps(taps + 1);
+          setSay(tod === 'night' ? sleepyLine(all[i]!, taps) : lineFor(all[i]!, s, items, taps));
+        }} />
         <p className="cattery-say hand" role="status" aria-live="polite">{say}</p>
       </section>
 
@@ -461,10 +535,10 @@ export function CatteryScreen() {
                 })}
               </div>
             </div>
-            <Choice<FloorId> label="Floor" value={prefs.room.floor} options={FLOORS} onChange={(floor) => room({ floor })} />
-            <Choice<SoftId> label="Rug" value={prefs.room.rug} options={SOFT_IDS.map((id) => ({ id, name: SOFT[id].name }))} onChange={(rug) => room({ rug })} swatch={(id) => SOFT[id].main} />
-            <Choice<SoftId> label="Cushions and the cat tower" value={prefs.room.cushion} options={SOFT_IDS.map((id) => ({ id, name: SOFT[id].name }))} onChange={(cushion) => room({ cushion })} swatch={(id) => SOFT[id].deep} />
-            <Choice<ViewId> label="Out the window" value={prefs.room.view} options={VIEWS} onChange={(view) => room({ view })} />
+            <Choice<FloorId> label="Floor" value={shared.floor} options={FLOORS} onChange={(floor) => room({ floor })} />
+            <Choice<SoftId> label="Rug" value={shared.rug} options={SOFT_IDS.map((id) => ({ id, name: SOFT[id].name }))} onChange={(rug) => room({ rug })} swatch={(id) => SOFT[id].main} />
+            <Choice<SoftId> label="Cushions and the cat tower" value={shared.cushion} options={SOFT_IDS.map((id) => ({ id, name: SOFT[id].name }))} onChange={(cushion) => room({ cushion })} swatch={(id) => SOFT[id].deep} />
+            <Choice<ViewId> label="Out the window" value={shared.view} options={VIEWS} onChange={(view) => room({ view })} />
           </div>
         )}
 
@@ -472,7 +546,7 @@ export function CatteryScreen() {
           <ul className="plain-list room-items">
             {ROOM_ITEMS.map((it) => {
               const ok = unlocked.includes(it.id);
-              const out = ok && !prefs.room.away.includes(it.id);
+              const out = ok && !shared.away.includes(it.id);
               return (
                 <li key={it.id}>
                   {ok ? (
@@ -497,7 +571,7 @@ export function CatteryScreen() {
             {all.map((c, i) => (
               <label key={c.id} className="row room-seat">
                 <span className="grow"><b>{c.name}</b> <span className="small muted">is {SPOT_WHERE[spots[i]!]}</span></span>
-                <select className="field" value={prefs.room.seats[c.id] && open.includes(prefs.room.seats[c.id] as Spot) ? prefs.room.seats[c.id] : 'auto'} onChange={(e) => seat(c.id, e.target.value)}>
+                <select className="field" value={shared.seats[c.id] && open.includes(shared.seats[c.id] as Spot) ? shared.seats[c.id] : 'auto'} onChange={(e) => seat(c.id, e.target.value)}>
                   <option value="auto">Wherever they like</option>
                   {open.map((s) => <option key={s} value={s}>{SPOT_LABEL[s]}</option>)}
                 </select>

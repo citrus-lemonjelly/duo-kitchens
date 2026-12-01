@@ -8,7 +8,7 @@ import type { GameState, Slot } from '../game/types';
 import { errText, useKit } from '../kit';
 import { usePrefs } from '../prefs';
 import { Cat, CatRow } from '../ui/Cat';
-import { GearIcon } from '../ui/icons';
+import { BackIcon, GearIcon } from '../ui/icons';
 import { Notation } from '../ui/Notation';
 
 function Invite() {
@@ -188,6 +188,9 @@ export function KitchenScreen() {
 
   return (
     <>
+      <button type="button" className="linkish start row" style={{ gap: 4, textDecoration: 'none' }} onClick={() => go('home')}>
+        <BackIcon />Home
+      </button>
       <div className="page-head">
         <div className="grow stack tight">
           <h1>Our kitchen</h1>

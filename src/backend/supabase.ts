@@ -6,6 +6,7 @@ import { DEFAULT_CATS } from '../game/cats';
 import { cleanCourses } from '../game/courses';
 import { cleanCard, cleanGrocery, cleanGroceryPatch, cleanLine, cleanPlan, cleanRecipe, cleanReview, cleanSaved, cleanMenu, finishRound, normalizeGame, normalizeGrocery, normalizeMenu, normalizePlan } from '../game/rules';
 import { dayKey } from '../game/calendar';
+import { applyQueue, isNetworkError, localMarkId, parseQueue, queueOp, type QueuedOp } from '../game/offline';
 import type { Entry, GameState, GroceryRow, Menu, Plan, SavedRecipe, Slot } from '../game/types';
 import { byNewest, emptySnapshot, groceryOldest, menuOrder, planByDay, savedNewest, type Duo, type DuoSnapshot, type ImportedRecipe, type PingKind, type PushState } from './types';
 
@@ -223,6 +224,91 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
     set({ groceries: [...rest, r].sort(groceryOldest) });
   }
 
+  // ---- Grocery ticks without signal (see game/offline.ts)
+  const QUEUE_KEY = 'duo-grocery-queue';
+  let queue: QueuedOp[] = [];
+  let flushing = false;
+
+  function loadQueue(k: string) {
+    try { queue = parseQueue(JSON.parse(localStorage.getItem(QUEUE_KEY) ?? 'null'), k); } catch { queue = []; }
+    set({ queued: queue.length });
+  }
+  function saveQueue() {
+    try {
+      if (queue.length) localStorage.setItem(QUEUE_KEY, JSON.stringify({ kitchen: kitchenId, ops: queue }));
+      else localStorage.removeItem(QUEUE_KEY);
+    } catch { /* private mode: the queue lasts while the app is open */ }
+    set({ queued: queue.length });
+  }
+  /** Shows an op on this phone straight away. */
+  function applyLocal(ops: QueuedOp[]) {
+    if (!snap.me) return;
+    set({ groceries: applyQueue(snap.groceries, ops, snap.me, new Date().toISOString()).sort(groceryOldest) });
+  }
+  /** Sends one op to the kitchen. Throws the raw error so the caller can tell no-signal from no. */
+  async function sendOp(op: QueuedOp) {
+    const k = kitchenId;
+    const me = snap.me;
+    if (!k || !me) return;
+    if (op.t === 'update') {
+      const { data, error } = await sb.from('grocery_items').update(cleanGroceryPatch(op.patch)).eq('id', op.id).select(GROCERY_COLS).single();
+      if (error) throw error;
+      upsertGrocery(toGrocery(data as GroceryDbRow));
+    } else if (op.on) {
+      const c = cleanGrocery({ kind: op.kind, text: op.key });
+      const { data, error } = await sb.from('grocery_items').insert({ ...c, kitchen_id: k, added_by: me }).select(GROCERY_COLS).single();
+      // Both phones ticked the same line at once: it's ticked either way.
+      if (error && (error as { code?: string }).code !== '23505') throw error;
+      const local = localMarkId(op.kind, op.key);
+      if (snap.groceries.some((g) => g.id === local)) set({ groceries: snap.groceries.filter((g) => g.id !== local) });
+      if (data) upsertGrocery(toGrocery(data as GroceryDbRow));
+    } else {
+      const { error } = await sb.from('grocery_items').delete().eq('kitchen_id', k).eq('kind', op.kind).eq('text', op.key);
+      if (error) throw error;
+    }
+  }
+  /** Sends whatever waited for signal, oldest first. Stops at the first op that still can't get through. */
+  async function flush() {
+    if (flushing || !queue.length || !kitchenId) return;
+    flushing = true;
+    try {
+      while (queue.length) {
+        try {
+          await sendOp(queue[0]!);
+        } catch (e) {
+          if (isNetworkError(e, navigator.onLine)) break;
+          // The kitchen said no (the line was cleared meanwhile, say): let it go.
+        }
+        queue = queue.slice(1);
+        saveQueue();
+      }
+    } finally {
+      flushing = false;
+    }
+  }
+  /** A tick: shown at once, sent now if there's signal, kept for later if not. */
+  async function tickOp(op: QueuedOp) {
+    const before = snap.groceries;
+    applyLocal([op]);
+    if (queue.length || !navigator.onLine) {
+      queue = queueOp(queue, op);
+      saveQueue();
+      return;
+    }
+    try {
+      await sendOp(op);
+    } catch (e) {
+      if (isNetworkError(e, navigator.onLine)) {
+        queue = queueOp(queue, op);
+        saveQueue();
+        return;
+      }
+      set({ groceries: before });
+      throw friendly(e);
+    }
+  }
+  window.addEventListener('online', () => { void refresh(); });
+
   function upsertPlan(r: Plan | null) {
     if (!r) return;
     const rest = snap.plans.filter((x) => x.id !== r.id && x.day !== r.day);
@@ -250,6 +336,7 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
   async function refresh() {
     const k = kitchenId;
     if (!k) return;
+    await flush();
     try {
       const [st, en, mem, sv, gr, pl, tg, mn] = await Promise.all([
         fetchState(k),
@@ -271,7 +358,11 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       // Before the saved_recipes table exists this errors, and the book just shows no saved recipes.
       if (!sv.error) set({ saved: (sv.data as SavedRow[]).map(toSaved) });
       // The same for the grocery list before its table exists.
-      if (!gr.error) set({ groceries: (gr.data as GroceryDbRow[]).map(toGrocery).filter((r): r is GroceryRow => !!r) });
+      if (!gr.error) {
+        const rows = (gr.data as GroceryDbRow[]).map(toGrocery).filter((r): r is GroceryRow => !!r);
+        // Ticks still waiting for signal stay ticked on this phone.
+        set({ groceries: queue.length && snap.me ? applyQueue(rows, queue, snap.me, new Date().toISOString()).sort(groceryOldest) : rows });
+      }
       if (!pl.error) set({ plans: (pl.data as PlanRow[]).map(toPlan).filter((r): r is Plan => !!r).sort(planByDay) });
       if (!mn.error) set({ menus: (mn.data as MenuRow[]).map(toMenu).filter((r): r is Menu => !!r).sort(menuOrder) });
       if (!tg.error) set({ tags: Object.fromEntries((tg.data as Array<{ dish: string; courses: unknown }>).map((r) => [r.dish, cleanCourses(r.courses)])) });
@@ -369,6 +460,7 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       teardown();
       kitchenId = k;
       set({ me: slotOf(m.slot as string), inviteCode: (kit?.invite_code as string) ?? null, email: session?.user.email ?? null });
+      loadQueue(k);
       await refresh();
       if (mine !== loadToken) return;
       set({ phase: 'ready', error: null });
@@ -623,15 +715,8 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
     },
 
     async updateGrocery(id, patch) {
-      const p = cleanGroceryPatch(patch);
-      const before = snap.groceries.find((g) => g.id === id);
-      if (before) upsertGrocery({ ...before, ...p }); // ticks feel instant; the realtime echo confirms
-      const { data, error } = await sb.from('grocery_items').update(p).eq('id', id).select(GROCERY_COLS).single();
-      if (error) {
-        if (before) upsertGrocery(before);
-        throw friendly(error);
-      }
-      upsertGrocery(toGrocery(data as GroceryDbRow));
+      // Ticks feel instant, and wait on the phone when there's no signal.
+      await tickOp({ t: 'update', id, patch: cleanGroceryPatch(patch) });
     },
 
     async removeGrocery(id) {
@@ -645,21 +730,8 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       const me = snap.me;
       if (!k || !me) throw new Error('Join a kitchen to keep a grocery list.');
       const marks = snap.groceries.filter((g) => g.kind === kind && g.text === key);
-      if (on) {
-        if (marks.length) return;
-        const c = cleanGrocery({ kind, text: key });
-        const { data, error } = await sb.from('grocery_items').insert({ ...c, kitchen_id: k, added_by: me }).select(GROCERY_COLS).single();
-        // Both phones ticked the same line at once: it's ticked either way.
-        if (error && (error as { code?: string }).code !== '23505') throw friendly(error);
-        if (data) upsertGrocery(toGrocery(data as GroceryDbRow));
-      } else {
-        set({ groceries: snap.groceries.filter((g) => !(g.kind === kind && g.text === key)) });
-        const { error } = await sb.from('grocery_items').delete().eq('kitchen_id', k).eq('kind', kind).eq('text', key);
-        if (error) {
-          set({ groceries: [...snap.groceries, ...marks].sort(groceryOldest) });
-          throw friendly(error);
-        }
-      }
+      if (on && marks.length) return;
+      await tickOp({ t: 'mark', kind, key, on });
     },
 
     async clearGroceries() {

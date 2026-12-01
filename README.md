@@ -93,6 +93,10 @@ Notifications let the cook's phone buzz when the envelope is sealed, and the pic
 | The Cattery (the cats' room, unlocks, seats, floors and views) and cat hats, charms and bodies | `src/game/cattery.ts`, `src/screens/Cattery.tsx`, `src/ui/Cat.tsx`, `src/screens/Cats.tsx` |
 | Planning weeknight dinners (weekends stay envelopes; a Friday can be saved for one) | `src/screens/PlanDinner.tsx`, `cleanPlan` in `src/game/rules.ts` |
 | Shared grocery list (scaling, aisles, staples, sharing, shop mode) | `src/game/grocery.ts`, `src/screens/Groceries.tsx`, `src/ui/AddToGroceries.tsx`, `src/ui/ShopMode.tsx` |
+| Plan the week (weeknights, ideas, the groceries they need) | `src/game/week.ts`, `src/ui/PlanWeek.tsx` |
+| Since you last looked (partner news on Home) | `src/game/news.ts`, `src/screens/Home.tsx` |
+| Grocery ticks without signal (a queue on the phone) | `src/game/offline.ts`, `src/backend/supabase.ts` |
+| Lively cats, page transitions, celebrations | `src/ui/Cat.tsx`, `src/ui/PawConfetti.tsx`, `src/App.tsx`, `src/styles.css` |
 | Offline support + notification display | `public/sw.js` |
 
 Each kitchen's game is one JSON document. Every save checks a version number, so if both phones save at once, the second one re-applies its change on top of the first instead of overwriting it. Finishing dinner saves the new state and the passport stamp together in one database call. Photos are shrunk on the phone before upload and kept in a private bucket that only your two accounts can read.

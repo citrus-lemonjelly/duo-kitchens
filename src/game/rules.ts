@@ -1,6 +1,7 @@
 // The game's rules as pure functions: each takes the current state and returns the next one,
 // or throws a RuleError with a sentence that can be shown to the player as-is.
 import { cleanCat, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
+import { cleanRoom, type SharedRoom } from './cattery';
 import { isCourse } from './courses';
 import type { DraftPick, Entry, GameState, GroceryKind, GroceryPatch, GroceryRow, HouseCat, Menu, MenuItem, NewEntry, NewGrocery, NewMenu, NewPlan, NewSaved, Plan, RecipeCard, Round, SavedRecipe, SealFields, Slot } from './types';
 
@@ -146,7 +147,13 @@ export function normalizeGame(raw: unknown): GameState {
     wildMonth: strOrNull(g.wildMonth),
     round: normalizeRound(g.round),
     cats: normalizeCats(g.cats),
+    ...(cleanRoom(g.room) ? { room: cleanRoom(g.room) } : {}),
   };
+}
+
+/** Redecorates the shared Cattery. */
+export function setRoom(g: GameState, room: SharedRoom): GameState {
+  return { ...g, room: cleanRoom(room) };
 }
 
 /** The built-in cuisines plus your own, without duplicates. */

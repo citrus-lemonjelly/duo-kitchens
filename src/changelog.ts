@@ -7,6 +7,23 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.12.0',
+    date: 'December 2026',
+    notes: [
+      'Four tabs instead of five. The Kitchen and settings now sit behind the gear on Home.',
+      'Home shows one thing at a time: a fresh review, tonight’s dinner, a dinner from this day in another year, or the dice. Everything else for the week sits in one line of chips underneath.',
+      '"Since you last looked": Home tells you what your partner added, planned or stamped while you were away.',
+      'Plan the week: one sweep through the weeknights coming up, with ideas from the book, then the groceries those dinners and this week’s menus need. Start it from Home or the calendar.',
+      'The cats are livelier. They blink, twitch their ears, breathe and swish their tails, each on their own rhythm. In the Cattery, tapping a cat makes it hop, wiggle, stretch, spin or send hearts.',
+      'The Cattery follows the clock: a warm glow in the evening, and at night the room goes dark and everyone falls asleep. Tap one to wake them.',
+      'The Cattery is shared now, so you both see the same room. Your partner’s phone needs this update too, or it won’t keep the room.',
+      'Celebrations: the stamp lands with a thunk, paw prints burst when the last thing goes in the basket, and a cat pops up when a timer rings.',
+      'Grocery ticks work without signal. They’re kept on your phone and sent when you’re back online.',
+      'A calmer recipe book: search and Filters on top, "Save a recipe" and "What can we make?" side by side, and one row of chips. "What can we make?" now remembers what’s in the fridge.',
+      'Swipe left and right to turn between the recipe book, the calendar, groceries and menus, and pages slide as you move between them. Calm motion in Settings turns the movement off.',
+    ],
+  },
+  {
     version: '0.11.0',
     date: 'December 2026',
     notes: [

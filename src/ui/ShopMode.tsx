@@ -2,7 +2,9 @@
 // order, ticked things drop to "In the basket" at the bottom, and the screen stays on.
 import { useEffect, useRef, useState } from 'react';
 import { ALL_AISLES, cleanAisleOrder, type MasterAisle, type MasterLine } from '../game/grocery';
+import { useKit } from '../kit';
 import { Cat } from './Cat';
+import { PawConfetti } from './PawConfetti';
 import { CloseIcon } from './icons';
 import { useWakeLock } from './useWakeLock';
 
@@ -73,6 +75,21 @@ export function ShopMode({ aisles, order, onOrder, onTick, onClose }: {
   const basket = lines.filter((l) => l.done);
   const left = aisles.map((g) => ({ ...g, lines: g.lines.filter((l) => !l.done) })).filter((g) => g.lines.length);
   const pct = lines.length ? Math.round((basket.length / lines.length) * 100) : 0;
+  // The moment the last thing goes in the basket: paws everywhere.
+  const { reduced, snap } = useKit();
+  const queued = snap.queued ?? 0;
+  const all = left.length === 0 && lines.length > 0;
+  const was = useRef(all);
+  const [party, setParty] = useState(0);
+  useEffect(() => {
+    if (all && !was.current && !reduced) setParty((n) => n + 1);
+    was.current = all;
+  }, [all, reduced]);
+  useEffect(() => {
+    if (!party) return;
+    const t = window.setTimeout(() => setParty(0), 3200);
+    return () => window.clearTimeout(t);
+  }, [party]);
   const setOrder = (o: MasterAisle[]) => { saveAisleOrder(o); onOrder(o); };
 
   const row = (l: MasterLine) => (
@@ -99,16 +116,18 @@ export function ShopMode({ aisles, order, onOrder, onTick, onClose }: {
           <button type="button" className="linkish" aria-expanded={ordering} onClick={() => setOrdering(!ordering)}>{ordering ? 'Done' : 'Aisle order'}</button>
         </div>
         <span className="shop-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
+        {queued > 0 && <span className="small offline-note" role="status">No signal. {queued === 1 ? 'A tick is' : `${queued} ticks are`} saved on this phone and will send when you're back online.</span>}
       </div>
       {ordering && <AisleOrder order={order} onChange={setOrder} />}
       {left.length === 0 && lines.length > 0 && (
         <div className="card center shop-done rise">
-          <Cat role="chef" size={84} hat />
+          <Cat role="chef" size={84} hat className="shop-cheer" />
           <h2>Everything's in the basket</h2>
           <p className="muted">Off to the checkout. See you at the stove.</p>
           <button type="button" className="btn small" onClick={onClose}>Done shopping</button>
         </div>
       )}
+      {party > 0 && <PawConfetti key={party} />}
       {left.map((g) => (
         <section key={g.aisle} className="shop-aisle" aria-label={g.aisle}>
           <h3 className="eyebrow">{g.aisle}</h3>

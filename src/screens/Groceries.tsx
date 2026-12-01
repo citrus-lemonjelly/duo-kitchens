@@ -199,7 +199,7 @@ export function GroceriesScreen() {
       <section className="card g-list" aria-label="The list">
         <div className="row">
           <h2 className="grow">The list</h2>
-          {!empty && <span className="small muted" role="status">{done} of {total} in the basket</span>}
+          {!empty && <span className="small muted" role="status">{done} of {total} in the basket{(snap.queued ?? 0) > 0 && ' · some ticks are waiting for signal'}</span>}
         </div>
         {!empty && (
           <button type="button" className="btn shop-btn" onClick={() => setShopping(true)}><CartIcon />At the store? Shop mode</button>

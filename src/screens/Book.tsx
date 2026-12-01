@@ -16,7 +16,7 @@ import { Paw, PlusIcon } from '../ui/icons';
 import { RecipesNav } from '../ui/RecipesNav';
 import { Paws, RecipeView, useCookAgain } from './Passport';
 import { SaveRecipeForm } from './SaveRecipe';
-import { WhatCanWeMake } from '../ui/WhatCanWeMake';
+import { WhatCanWeMake, pantryCount } from '../ui/WhatCanWeMake';
 
 const KEY = 'duo-book-query';
 
@@ -182,6 +182,7 @@ export function BookScreen() {
   const [open, setOpen] = useState<string | null>(focus);
   const [adding, setAdding] = useState(!!shared);
   const [more, setMore] = useState(false);
+  const [making, setMaking] = useState(false);
   const book = useMemo(() => buildBook(snap.entries, snap.saved, snap.tags), [snap.entries, snap.saved, snap.tags]);
   const cuisines = useMemo(() => bookCuisines(book), [book]);
   // A remembered cuisine that's no longer in the book (its stamp was removed) shouldn't hide everything.
@@ -190,7 +191,7 @@ export function BookScreen() {
   const shown = useMemo(() => filterBook(book, query), [book, query]);
   const filtered = query.text.trim() !== '' || query.cuisine !== '' || query.paws !== 'all' || query.shelf !== 'all' || query.course !== '';
   // How many of the tucked-away filters are on, for the Filters button.
-  const extra = (query.cuisine ? 1 : 0) + (query.paws !== 'all' && q.shelf !== 'try' ? 1 : 0) + (q.sort !== 'newest' ? 1 : 0);
+  const extra = (query.cuisine ? 1 : 0) + (q.shelf === 'cooked' ? 1 : 0) + (query.paws !== 'all' && q.shelf !== 'try' ? 1 : 0) + (q.sort !== 'newest' ? 1 : 0);
   const cooked = book.filter((b) => b.times > 0).length;
   const toTry = book.length - cooked;
 
@@ -250,35 +251,11 @@ export function BookScreen() {
     );
   }
 
-  const SHELVES: Array<{ id: Shelf; label: string }> = [
-    { id: 'all', label: `All ${book.length}` },
-    { id: 'cooked', label: `Cooked ${cooked}` },
-    { id: 'try', label: `Want to try ${toTry}` },
-  ];
-
   return (
     <>
       {head}
       {nav}
-      {form}
-      {!adding && <WhatCanWeMake book={book} onOpen={jump} />}
-
-      <div className="seg shelf-seg" role="group" aria-label="Shelf">
-        {SHELVES.map((s) => <button key={s.id} type="button" aria-pressed={q.shelf === s.id} onClick={() => set({ shelf: s.id })}>{s.label}</button>)}
-      </div>
-
-      <div className="course-row" role="group" aria-label="Course">
-        <button type="button" className="course-pick" aria-pressed={!q.course} onClick={() => set({ course: '' })}>Everything</button>
-        {COURSES.map((c) => {
-          const n = book.filter((b) => b.courses.includes(c.id)).length;
-          return (
-            <button key={c.id} type="button" className="course-pick" aria-pressed={q.course === c.id} onClick={() => set({ course: q.course === c.id ? '' : c.id })}>
-              {c.plural}{n > 0 && <span className="n">{n}</span>}
-            </button>
-          );
-        })}
-      </div>
-
+      {/* One quiet header: search and filters, two small doors, then a single row of chips. */}
       <section className="book-filters" aria-label="Find a recipe">
         <div className="row" style={{ gap: 8 }}>
           <label className="vh" htmlFor="book-search">Search the recipe book</label>
@@ -293,6 +270,14 @@ export function BookScreen() {
         {more && (
         <div className="stack rise" id="book-more" style={{ gap: 10 }}>
         <div className="book-selects">
+          <label className="stack tight">
+            <span className="lab">Shelf</span>
+            <select className="field" value={q.shelf} onChange={(e) => set({ shelf: e.target.value as Shelf })}>
+              <option value="all">Everything ({book.length})</option>
+              <option value="cooked">Cooked ({cooked})</option>
+              <option value="try">Want to try ({toTry})</option>
+            </select>
+          </label>
           <label className="stack tight">
             <span className="lab">Cuisine</span>
             <select className="field" value={query.cuisine} onChange={(e) => set({ cuisine: e.target.value })}>
@@ -325,7 +310,36 @@ export function BookScreen() {
         )}
         </div>
         )}
+        <div className="book-doors">
+          <button type="button" className="btn ghost small" aria-expanded={adding} onClick={() => { setAdding(!adding); setMaking(false); }}>
+            <PlusIcon />Save a recipe
+          </button>
+          <button type="button" className="btn ghost small" aria-expanded={making} onClick={() => { setMaking(!making); setAdding(false); }}>
+            What can we make?{pantryCount() > 0 && <span className="nav-count">{pantryCount()}</span>}
+          </button>
+        </div>
       </section>
+
+      {adding && <SaveRecipeForm cuisines={cuisines.map((c) => c.label)} onDone={saved} initial={shared ?? undefined} />}
+      {making && <WhatCanWeMake book={book} onOpen={jump} onClose={() => setMaking(false)} />}
+
+      <div className="course-row" role="group" aria-label="Shelf and course">
+        <button type="button" className="course-pick" aria-pressed={q.shelf === 'all' && !q.course} onClick={() => set({ shelf: 'all', course: '' })}>
+          All<span className="n">{book.length}</span>
+        </button>
+        <button type="button" className="course-pick" aria-pressed={q.shelf === 'try'} onClick={() => set({ shelf: q.shelf === 'try' ? 'all' : 'try' })}>
+          Want to try<span className="n">{toTry}</span>
+        </button>
+        {COURSES.map((c) => {
+          const n = book.filter((b) => b.courses.includes(c.id)).length;
+          return (
+            <button key={c.id} type="button" className="course-pick" aria-pressed={q.course === c.id} onClick={() => set({ course: q.course === c.id ? '' : c.id })}>
+              {c.plural}{n > 0 && <span className="n">{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+
 
       <div className="row" style={{ gap: 8 }}>
         <span className="small muted grow" role="status" aria-live="polite">

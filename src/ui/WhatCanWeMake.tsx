@@ -9,18 +9,21 @@ import { CloseIcon, PlusIcon } from './icons';
 
 const KEY = 'duo-have';
 
+/** What's in the fridge, remembered on this phone until you take it off. */
 function loadHave(): string[] {
   try {
-    const v = JSON.parse(sessionStorage.getItem(KEY) ?? '[]') as unknown;
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown;
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 20) : [];
   } catch {
     return [];
   }
 }
 
-export function WhatCanWeMake({ book, onOpen }: { book: BookItem[]; onOpen: (key: string) => void }) {
+/** How many things the pantry remembers, for the button's count. */
+export const pantryCount = () => loadHave().length;
+
+export function WhatCanWeMake({ book, onOpen, onClose }: { book: BookItem[]; onOpen: (key: string) => void; onClose: () => void }) {
   const { snap } = useKit();
-  const [open, setOpen] = useState(() => loadHave().length > 0);
   const [have, setHaveRaw] = useState<string[]>(loadHave);
   const [text, setText] = useState('');
   const staples = useMemo(() => snap.groceries.filter((g) => g.kind === 'staple').map((g) => g.text), [snap.groceries]);
@@ -29,8 +32,8 @@ export function WhatCanWeMake({ book, onOpen }: { book: BookItem[]; onOpen: (key
 
   const setHave = (v: string[]) => {
     setHaveRaw(v);
-    // Kept while the app is open, so opening a dish and coming back doesn't lose them.
-    try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private mode */ }
+    // Remembered on this phone, so the fridge is still there next time.
+    try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private mode */ }
   };
 
   function add(e: FormEvent) {
@@ -42,23 +45,13 @@ export function WhatCanWeMake({ book, onOpen }: { book: BookItem[]; onOpen: (key
     setText('');
   }
 
-  if (!open) {
-    return (
-      <button type="button" className="ruled row make-open" onClick={() => setOpen(true)}>
-        <span className="grow stack tight">
-          <span className="hand">What can we make?</span>
-          <span className="small muted">Tell it what's in the fridge and the book finds dishes that use it up.</span>
-        </span>
-        <Cat role="dice" size={48} />
-      </button>
-    );
-  }
-
   return (
     <section className="ruled make rise" aria-labelledby="make-h">
       <div className="row" style={{ gap: 8 }}>
+        <Cat role="dice" size={40} />
         <span className="hand grow" id="make-h">What can we make?</span>
-        <button type="button" className="x-btn" aria-label="Close what can we make" onClick={() => { setOpen(false); setHave([]); }}><CloseIcon /></button>
+        {have.length > 0 && <button type="button" className="linkish small" onClick={() => setHave([])}>Empty the fridge</button>}
+        <button type="button" className="x-btn" aria-label="Close what can we make" onClick={onClose}><CloseIcon /></button>
       </div>
       <form className="g-add" onSubmit={add}>
         <label className="vh" htmlFor="make-have">Something you have</label>
