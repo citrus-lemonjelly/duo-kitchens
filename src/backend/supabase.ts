@@ -3,6 +3,7 @@
 import { createClient, type RealtimeChannel, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { CaptionOnly, sortCaption } from '../game/caption';
 import { DEFAULT_CATS } from '../game/cats';
+import { cleanCourses } from '../game/courses';
 import { cleanCard, cleanGrocery, cleanGroceryPatch, cleanLine, cleanPlan, cleanRecipe, cleanReview, cleanSaved, finishRound, normalizeGame, normalizeGrocery, normalizePlan } from '../game/rules';
 import { dayKey } from '../game/calendar';
 import type { Entry, GameState, GroceryRow, Plan, SavedRecipe, Slot } from '../game/types';
@@ -231,13 +232,14 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
     const k = kitchenId;
     if (!k) return;
     try {
-      const [st, en, mem, sv, gr, pl] = await Promise.all([
+      const [st, en, mem, sv, gr, pl, tg] = await Promise.all([
         fetchState(k),
         sb.from('passport_entries').select(ENTRY_COLS).eq('kitchen_id', k).order('cooked_at', { ascending: false }).limit(300),
         sb.from('kitchen_members').select('slot').eq('kitchen_id', k),
         sb.from('saved_recipes').select(SAVED_COLS).eq('kitchen_id', k).order('created_at', { ascending: false }).limit(500),
         sb.from('grocery_items').select(GROCERY_COLS).eq('kitchen_id', k).order('created_at', { ascending: true }).limit(600),
         sb.from('planned_dinners').select(PLAN_COLS).eq('kitchen_id', k).order('day', { ascending: false }).limit(400),
+        sb.from('recipe_tags').select('dish, courses').eq('kitchen_id', k).limit(2000),
       ]);
       if (k !== kitchenId) return;
       if (st.version >= version) {
@@ -251,6 +253,7 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       // The same for the grocery list before its table exists.
       if (!gr.error) set({ groceries: (gr.data as GroceryDbRow[]).map(toGrocery).filter((r): r is GroceryRow => !!r) });
       if (!pl.error) set({ plans: (pl.data as PlanRow[]).map(toPlan).filter((r): r is Plan => !!r).sort(planByDay) });
+      if (!tg.error) set({ tags: Object.fromEntries((tg.data as Array<{ dish: string; courses: unknown }>).map((r) => [r.dish, cleanCourses(r.courses)])) });
     } catch {
       /* keep showing what we have; the next refresh will catch up */
     }
@@ -296,6 +299,18 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
           if (id) set({ plans: snap.plans.filter((r) => r.id !== id) });
         } else {
           upsertPlan(toPlan(p.new as PlanRow));
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'recipe_tags', filter: `kitchen_id=eq.${k}` }, (p) => {
+        if (p.eventType === 'DELETE') {
+          const dish = (p.old as { dish?: string }).dish;
+          if (dish) {
+            const { [dish]: _gone, ...rest } = snap.tags;
+            set({ tags: rest });
+          }
+        } else {
+          const r = p.new as { dish?: string; courses?: unknown };
+          if (r.dish) set({ tags: { ...snap.tags, [r.dish]: cleanCourses(r.courses) } });
         }
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'kitchen_members', filter: `kitchen_id=eq.${k}` }, () => {
@@ -653,6 +668,25 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       const { error } = await sb.from('planned_dinners').delete().eq('id', id);
       if (error) throw friendly(error);
       set({ plans: snap.plans.filter((r) => r.id !== id) });
+    },
+
+    async tagDish(dish, courses) {
+      const k = kitchenId;
+      const me = snap.me;
+      if (!k || !me) throw new Error('Join a kitchen to tag recipes.');
+      const key = dish.trim().slice(0, 220);
+      if (key.length < 2) return;
+      const c = cleanCourses(courses);
+      const before = snap.tags[key];
+      set({ tags: { ...snap.tags, [key]: c } });
+      const { error } = await sb
+        .from('recipe_tags')
+        .upsert({ kitchen_id: k, dish: key, courses: c, updated_by: me, updated_at: new Date().toISOString() }, { onConflict: 'kitchen_id,dish' });
+      if (error) {
+        const { [key]: _mine, ...rest } = snap.tags;
+        set({ tags: before ? { ...rest, [key]: before } : rest });
+        throw friendly(error);
+      }
     },
 
     async removeEntry(entryId) {

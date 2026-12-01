@@ -111,12 +111,18 @@ export function isVideoLink(link: string): boolean {
   }
 }
 
-/** Instagram posts and reels: the reader can bring their caption in from just the link. */
+/** Instagram posts and reels, and TikTok videos: the reader can bring their caption in from just the link. */
 export function readsCaption(link: string): boolean {
   try {
     const u = new URL(link.trim());
-    if (!/^(?:www\.|m\.)?instagram\.com$/i.test(u.hostname)) return false;
     const parts = u.pathname.split('/').filter(Boolean);
+    if (/^(?:vm|vt)\.tiktok\.com$/i.test(u.hostname)) return /^[A-Za-z0-9_-]{5,20}$/.test(parts[0] ?? '');
+    if (/^(?:www\.|m\.)?tiktok\.com$/i.test(u.hostname)) {
+      if (parts[0] === 't') return /^[A-Za-z0-9_-]{5,20}$/.test(parts[1] ?? '');
+      const at = parts.indexOf('video');
+      return at >= 0 && /^\d{8,25}$/.test(parts[at + 1] ?? '');
+    }
+    if (!/^(?:www\.|m\.)?instagram\.com$/i.test(u.hostname)) return false;
     const at = parts.findIndex((p) => ['p', 'reel', 'reels', 'tv'].includes(p));
     return at >= 0 && /^[A-Za-z0-9_-]{5,40}$/.test(parts[at + 1] ?? '');
   } catch {

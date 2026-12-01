@@ -7,6 +7,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.9.0',
+    date: 'December 2026',
+    notes: [
+      'Courses in the recipe book: tag any dish as an appetizer, entrée, side, dessert or drink, and filter the book by course. Dinners you’ve stamped count as entrées until you say otherwise.',
+      'Tags live in the book only. A dish tagged without "Entrée" stays out of the envelope.',
+      'Save a recipe to try with its course too.',
+      'TikTok posts come in from the link alone, like Instagram: paste the link and the caption is read and sorted.',
+      'The grocery list is one master list: everything together by aisle, the things you add yourself included. The recipes it came from fold into one line at the top.',
+      'New drawings: the head chef in a grocery bag, a cat asleep on the cookbooks, and one holding up the calendar.',
+      'Tidier pages: the book’s filters tuck behind a Filters button, and stamps without a photo take up much less room in the passport.',
+    ],
+  },
+  {
     version: '0.8.2',
     date: 'December 2026',
     notes: [

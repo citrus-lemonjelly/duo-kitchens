@@ -1,6 +1,7 @@
 // The recipe book: every dish you've stamped, one page per dish however many times you've made it,
 // with the recipe it was cooked from and what the picker thought of it. Recipes saved to try some
 // day sit on the same shelves, marked "Want to try" until they're cooked.
+import { coursesOf, type Course, type CourseTags } from './courses';
 import type { Entry, RecipeCard, SavedRecipe, Slot } from './types';
 
 export interface BookNote {
@@ -28,6 +29,8 @@ export interface BookItem {
   entries: Entry[];
   /** The "Want to try" save for this dish, if there is one. */
   saved: SavedRecipe | null;
+  /** Its courses (appetizer, entrée...). A stamped dinner nobody has tagged counts as an entrée. */
+  courses: Course[];
 }
 
 export type PawFilter = 'all' | '3' | '4' | '5' | 'unrated';
@@ -40,21 +43,22 @@ export interface BookQuery {
   paws: PawFilter;
   sort: BookSort;
   shelf: Shelf;
+  course: Course | '';
 }
 
-export const ALL_RECIPES: BookQuery = { text: '', cuisine: '', paws: 'all', sort: 'newest', shelf: 'all' };
+export const ALL_RECIPES: BookQuery = { text: '', cuisine: '', paws: 'all', sort: 'newest', shelf: 'all', course: '' };
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 export const dishKey = (cuisine: string, recipe: string) => `${norm(cuisine)}|${norm(recipe)}`;
 
 /** Groups the passport into one page per dish (same name and cuisine), plus a page per saved recipe. */
-export function buildBook(entries: Entry[], saved: SavedRecipe[] = []): BookItem[] {
+export function buildBook(entries: Entry[], saved: SavedRecipe[] = [], tags: CourseTags = {}): BookItem[] {
   const byNewest = [...entries].sort((x, y) => (x.cookedAt < y.cookedAt ? 1 : x.cookedAt > y.cookedAt ? -1 : 0));
   const pages = new Map<string, BookItem>();
   const page = (key: string, recipe: string, cuisine: string, at: string): BookItem => {
     let p = pages.get(key);
     if (!p) {
-      p = { key, recipe: recipe.trim(), cuisine: cuisine.trim(), times: 0, last: at, rating: null, card: null, link: '', notes: [], chefs: [], entries: [], saved: null };
+      p = { key, recipe: recipe.trim(), cuisine: cuisine.trim(), times: 0, last: at, rating: null, card: null, link: '', notes: [], chefs: [], entries: [], saved: null, courses: [] };
       pages.set(key, p);
     }
     return p;
@@ -78,6 +82,7 @@ export function buildBook(entries: Entry[], saved: SavedRecipe[] = []): BookItem
   for (const p of pages.values()) {
     const rated = p.entries.filter((e) => e.rating);
     p.rating = rated.length ? Math.round((rated.reduce((n, e) => n + e.rating!, 0) / rated.length) * 10) / 10 : null;
+    p.courses = coursesOf(tags, p.key, p.times > 0);
   }
   return [...pages.values()];
 }
@@ -113,7 +118,7 @@ export function filterBook(items: BookItem[], q: BookQuery): BookItem[] {
     const hay = norm([it.recipe, it.cuisine, it.saved?.note ?? '', ...(it.card?.ingredients ?? [])].join(' '));
     return words.every((w) => hay.includes(w));
   };
-  const out = items.filter((it) => matchesShelf(it, q.shelf) && (!q.cuisine || norm(it.cuisine) === q.cuisine) && (q.shelf === 'try' || matchesPaws(it, q.paws)) && hit(it));
+  const out = items.filter((it) => matchesShelf(it, q.shelf) && (!q.course || it.courses.includes(q.course)) && (!q.cuisine || norm(it.cuisine) === q.cuisine) && (q.shelf === 'try' || matchesPaws(it, q.paws)) && hit(it));
   const newest = (x: BookItem, y: BookItem) => (x.last < y.last ? 1 : x.last > y.last ? -1 : 0);
   const sorts: Record<BookSort, (x: BookItem, y: BookItem) => number> = {
     newest,

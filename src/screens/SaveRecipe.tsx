@@ -3,6 +3,7 @@
 // then give it a name and a cuisine.
 import { useMemo, useState } from 'react';
 import { dishKey } from '../game/book';
+import { COURSES, type Course } from '../game/courses';
 import { CAPTION_MAX, CaptionOnly, isVideoLink, readsCaption, sortCaption } from '../game/caption';
 import { linkIn } from '../game/finders';
 import { allCuisines, LIMITS } from '../game/rules';
@@ -19,6 +20,7 @@ export function SaveRecipeForm({ cuisines, onDone }: { cuisines: string[]; onDon
   const [note, setNote] = useState('');
   const [link, setLink] = useState('');
   const [card, setCard] = useState<RecipeCard | null>(null);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [hint, setHint] = useState('');
@@ -101,6 +103,8 @@ export function SaveRecipeForm({ cuisines, onDone }: { cuisines: string[]; onDon
     setBusy(true);
     try {
       await duo.saveRecipe({ recipe, cuisine, link, card, note });
+      // The tag is a nice-to-have: a failed one doesn't undo the save.
+      if (courses.length) await duo.tagDish(dishKey(cuisine, recipe), courses).catch(() => undefined);
       say(`${recipe.trim()} is on the Want to try shelf.`, 'chef');
       onDone(dishKey(cuisine, recipe));
     } catch (e) {
@@ -137,6 +141,17 @@ export function SaveRecipeForm({ cuisines, onDone }: { cuisines: string[]; onDon
         value={cuisine} onChange={(e) => setCuisine(e.target.value)}
       />
       <datalist id="save-cuisines">{options.map((c) => <option key={c} value={c} />)}</datalist>
+      <div className="stack tight">
+        <span className="lab" id="save-course">Course <span className="small muted" style={{ fontWeight: 400 }}>(optional)</span></span>
+        <div className="course-tags" role="group" aria-labelledby="save-course">
+          {COURSES.map((c) => (
+            <button
+              key={c.id} type="button" className={`course-chip${courses.includes(c.id) ? ' on' : ''}`} aria-pressed={courses.includes(c.id)}
+              onClick={() => setCourses(courses.includes(c.id) ? courses.filter((x) => x !== c.id) : [...courses, c.id])}
+            >{c.label}</button>
+          ))}
+        </div>
+      </div>
       <label className="lab" htmlFor="save-note">Why it looks good (optional)</label>
       <input id="save-note" className="field" maxLength={LIMITS.note} autoComplete="off" placeholder="Saw it on a cooking show" value={note} onChange={(e) => setNote(e.target.value)} />
       {err && <p className="small err" role="alert">{err}</p>}

@@ -1,12 +1,13 @@
-// The shared grocery list. Recipes go on from the book, the calendar or "On this day"; the list
-// scales each to how many you're cooking for, adds up what matches, and sorts it by aisle. Both
-// phones see the same list and ticks as they happen, so you can split up in the shop.
+// The shared grocery list: one master list you shop from. Recipes go on from the book, the calendar
+// or "On this day"; the list scales each to how many you're cooking for, adds up what matches, and
+// sorts everything by aisle, your own items included. Both phones see the same list and ticks as
+// they happen, so you can split up in the shop.
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { plansAhead } from '../game/calendar';
-import { buildList, parseServes, shareText, type ListLine, type ListRecipe, type Marks, type ShareOptions } from '../game/grocery';
+import { buildList, masterList, parseServes, shareText, type ListRecipe, type Marks, type MasterLine, type ShareOptions } from '../game/grocery';
 import type { GroceryRow } from '../game/types';
 import { errText, useKit } from '../kit';
-import { Cat } from '../ui/Cat';
+import { BasketCat } from '../ui/Art';
 import { CloseIcon, PlusIcon } from '../ui/icons';
 import { COOKING_FOR } from '../ui/AddToGroceries';
 import { RecipesNav, Stepper } from '../ui/RecipesNav';
@@ -40,7 +41,7 @@ function CookingFor({ r }: { r: GroceryRow }) {
         <span className="stack tight grow">
           <span className="t">{r.text}</span>
           <span className="small muted">
-            {r.makes ? `The recipe makes ${r.makes}` : "The recipe doesn't say how many, so it's as written"}
+            {r.makes ? `Makes ${r.makes} as written` : 'As written'}
             {' · '}
             <button type="button" className="linkish inline" aria-expanded={changing} onClick={() => setChanging(!changing)}>{changing ? 'Done' : 'Change'}</button>
           </span>
@@ -58,17 +59,18 @@ function CookingFor({ r }: { r: GroceryRow }) {
   );
 }
 
-function Line({ l, onTick, side }: { l: ListLine; onTick: () => void; side?: { label: string; aria: string; run: () => void } }) {
+function Line({ l, showFrom, onTick, side }: { l: MasterLine; showFrom: boolean; onTick: () => void; side?: { label: string; aria: string; run: () => void } }) {
+  const from = showFrom && l.from.length > 0;
   return (
     <li className={`g-line${l.done ? ' done' : ''}`}>
       <button type="button" className="g-tick" role="checkbox" aria-checked={l.done} onClick={onTick}>
         <span className="box" aria-hidden="true" />
         <span className="stack tight grow">
           <span className="g-text">{l.text}</span>
-          {(l.from.length > 0 || l.was) && (
+          {(from || l.was) && (
             <span className="g-from">
-              {l.from.length > 0 && `for ${l.from.join(', ')}`}
-              {l.was && `${l.from.length ? ' · ' : ''}${l.from.length > 1 ? 'the recipes say' : 'the recipe says'} ${l.was}`}
+              {from && l.from.join(' + ')}
+              {l.was && `${from ? ' · ' : ''}recipe says ${l.was}`}
             </span>
           )}
         </span>
@@ -84,8 +86,11 @@ export function GroceriesScreen() {
   const [text, setText] = useState('');
   const [showStaples, setShowStaples] = useState(false);
   const [showHave, setShowHave] = useState(false);
+  const [showRecipes, setShowRecipes] = useState(false);
+  const [showOpts, setShowOpts] = useState(false);
   const [opts, setOpts] = useState<ShareOptions>(loadShare);
   const [confirm, setConfirm] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     try { localStorage.setItem(SHARE_KEY, JSON.stringify(opts)); } catch { /* private mode */ }
@@ -106,11 +111,11 @@ export function GroceriesScreen() {
     const rs: ListRecipe[] = rows.filter((g) => g.kind === 'recipe').map((g) => ({ id: g.id, title: g.text, ingredients: g.ingredients, makes: g.makes, servings: g.servings }));
     return buildList(rs, marks, rows.filter((g) => g.kind === 'staple').map((g) => g.text));
   }, [rows]);
+  const master = useMemo(() => masterList(list, extras.map((x) => ({ id: x.id, text: x.text, done: x.done }))), [list, extras]);
 
   // Planned dinners in the next week that have a recipe and aren't on the list yet.
   const onList = new Set(recipes.map((r) => r.text.toLowerCase()));
   const week = plansAhead(snap.plans, new Date(), 7).filter((p) => p.card?.ingredients.length && !onList.has(p.recipe.toLowerCase()));
-  const [adding, setAdding] = useState(false);
 
   async function addWeek() {
     setAdding(true);
@@ -129,6 +134,8 @@ export function GroceriesScreen() {
   const total = list.count + extras.length;
   const done = list.done + extras.filter((x) => x.done).length;
   const empty = !recipes.length && !extras.length;
+  // With one recipe, "for Tacos" under every line is just noise.
+  const showFrom = recipes.length > 1;
 
   async function addOwn(e: FormEvent) {
     e.preventDefault();
@@ -166,135 +173,139 @@ export function GroceriesScreen() {
 
   return (
     <>
-      <header className="page-head">
+      <header className="page-head art-head">
         <div className="grow stack tight">
           <span className="hand">One list, both phones</span>
           <h1>Groceries</h1>
         </div>
+        <BasketCat />
       </header>
       <RecipesNav on="groceries" />
 
       {week.length > 0 && (
-        <section className="card week-plans" aria-label="This week's plans">
-          <p className="small"><b>Planned this week:</b> {week.map((p) => p.recipe).join(', ')}</p>
+        <section className="week-plans" aria-label="This week's plans">
+          <p className="small grow"><b>Planned this week:</b> {week.map((p) => p.recipe).join(', ')}</p>
           <button type="button" className="btn ghost small" disabled={adding} onClick={() => void addWeek()}>
-            {week.length === 1 ? 'Add it to the list' : `Add all ${week.length} to the list`}
+            {week.length === 1 ? 'Add it' : `Add all ${week.length}`}
           </button>
         </section>
       )}
 
-      {empty ? (
-        <div className="card center">
-          <Cat role="chef" size={84} hat />
-          <h2>The list is empty</h2>
-          <p className="muted">Tap "Add to groceries" on a recipe in the book or a day on the calendar. Everything you need lands here, sorted by aisle.</p>
-          <button type="button" className="btn ghost small" onClick={() => go('book')}>Open the recipe book</button>
+      <section className="card g-list" aria-label="The list">
+        <div className="row">
+          <h2 className="grow">The list</h2>
+          {!empty && <span className="small muted" role="status">{done} of {total} in the basket</span>}
         </div>
-      ) : (
-        <>
-          {recipes.length > 0 && (
-            <section className="card" aria-label="Cooking for">
-              <h2>Cooking for</h2>
-              <ul className="plain-list cook-for-list">{recipes.map((r) => <CookingFor key={r.id} r={r} />)}</ul>
-              <p className="small muted">Cooking ahead? Turn it up: 6 covers three nights for two.</p>
-            </section>
-          )}
 
-          <section className="card g-list" aria-label="To buy">
-            <div className="row">
-              <h2 className="grow">To buy</h2>
-              <span className="small muted" role="status">{done} of {total} in the basket</span>
-            </div>
-            {list.aisles.map((g) => (
-              <div key={g.aisle} className="g-aisle">
-                <h3 className="eyebrow">{g.aisle}</h3>
-                <ul className="plain-list">
-                  {g.lines.map((l) => (
-                    <Line
-                      key={l.key} l={l} onTick={() => mark('got', l.key, !l.done)}
-                      side={l.done ? undefined : { label: 'Have it', aria: `Already have ${l.text}`, run: () => mark('have', l.key, true) }}
-                    />
-                  ))}
-                </ul>
-              </div>
-            ))}
-            {extras.length > 0 && (
-              <div className="g-aisle">
-                <h3 className="eyebrow">Also</h3>
-                <ul className="plain-list">
-                  {extras.map((x) => (
-                    <Line
-                      key={x.id} l={{ key: x.id, text: x.text, was: null, from: [], aisle: 'Pantry', done: x.done }}
-                      onTick={() => void act(duo.updateGrocery(x.id, { done: !x.done }))}
-                      side={{ label: 'Remove', aria: `Remove ${x.text}`, run: () => void act(duo.removeGrocery(x.id)) }}
-                    />
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {list.have.length > 0 && (
-              <div className="g-fold">
-                <button type="button" className="g-fold-head" aria-expanded={showHave} onClick={() => setShowHave(!showHave)}>
-                  <span className="grow">Already in the kitchen <span className="muted">({list.have.length})</span></span>
-                  <span className="small muted">{showHave ? 'Hide' : 'Show'}</span>
-                </button>
-                {showHave && (
-                  <ul className="plain-list">
-                    {list.have.map((l) => (
-                      <li key={l.key} className="row g-folded">
-                        <span className="grow">{l.text}</span>
-                        <button type="button" className="linkish" aria-label={`Put ${l.text} back on the list`} onClick={() => mark('have', l.key, false)}>Put it back</button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            {list.staples.length > 0 ? (
-              <div className="g-fold">
-                <button type="button" className="g-fold-head" aria-expanded={showStaples} onClick={() => setShowStaples(!showStaples)}>
-                  <span className="grow">Staples you always have: <span className="muted">{list.staples.map((s) => s.text).join(', ')}</span></span>
-                  <span className="small muted">{showStaples ? 'Hide' : 'Show'}</span>
-                </button>
-                {showStaples && (
-                  <ul className="plain-list">
-                    {list.staples.map((l) => (
-                      <li key={l.key} className="row g-folded">
-                        <span className="grow">{l.text}</span>
-                        <button type="button" className="linkish" aria-label={`Out of ${l.text}: add it to the list`} onClick={() => mark('need', l.key, true)}>Out of it</button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ) : !staples.length && recipes.length > 0 ? (
-              <button type="button" className="linkish start" onClick={() => go('settings')}>Always have salt and oil? Set your staples in Settings</button>
-            ) : null}
-          </section>
-        </>
-      )}
-
-      <form className="card g-add" onSubmit={(e) => void addOwn(e)}>
-        <label className="lab" htmlFor="g-own">Add your own</label>
-        <div className="row" style={{ gap: 8 }}>
+        <form className="g-add" onSubmit={(e) => void addOwn(e)}>
+          <label className="vh" htmlFor="g-own">Add to the list</label>
           <input
             id="g-own" className="field grow" maxLength={160} autoComplete="off" enterKeyHint="done"
-            placeholder="Cat food, paper towels..." value={text} onChange={(e) => setText(e.target.value)}
+            placeholder="Add anything: avocados, cat food..." value={text} onChange={(e) => setText(e.target.value)}
           />
-          <button type="submit" className="btn small" disabled={!text.trim()}><PlusIcon />Add</button>
-        </div>
-      </form>
+          <button type="submit" className="btn small" disabled={!text.trim()} aria-label="Add to the list"><PlusIcon /></button>
+        </form>
+
+        {recipes.length > 0 && (
+          <div className="g-fold g-recipes">
+            <button type="button" className="g-fold-head" aria-expanded={showRecipes} onClick={() => setShowRecipes(!showRecipes)}>
+              <span className="grow">
+                From {recipes.length === 1 ? 'one recipe' : `${recipes.length} recipes`}:{' '}
+                <span className="muted">{recipes.map((r) => `${r.text} (for ${r.servings})`).join(', ')}</span>
+              </span>
+              <span className="small muted">{showRecipes ? 'Done' : 'Change'}</span>
+            </button>
+            {showRecipes && (
+              <div className="stack rise" style={{ gap: 6 }}>
+                <ul className="plain-list cook-for-list">{recipes.map((r) => <CookingFor key={r.id} r={r} />)}</ul>
+                <p className="small muted">Cooking ahead? Turn it up: 6 covers three nights for two.</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {empty ? (
+          <div className="g-empty">
+            <p className="muted small">Add things above, or tap "Add to groceries" on a recipe in the book or a day on the calendar. It all lands here in one list, sorted by aisle.</p>
+            <button type="button" className="linkish start" onClick={() => go('book')}>Open the recipe book</button>
+          </div>
+        ) : (
+          master.map((g) => (
+            <div key={g.aisle} className="g-aisle">
+              <h3 className="eyebrow">{g.aisle}</h3>
+              <ul className="plain-list">
+                {g.lines.map((l) =>
+                  l.own ? (
+                    <Line
+                      key={l.key} l={l} showFrom={showFrom} onTick={() => void act(duo.updateGrocery(l.own!, { done: !l.done }))}
+                      side={{ label: 'Remove', aria: `Remove ${l.text}`, run: () => void act(duo.removeGrocery(l.own!)) }}
+                    />
+                  ) : (
+                    <Line
+                      key={l.key} l={l} showFrom={showFrom} onTick={() => mark('got', l.key, !l.done)}
+                      side={l.done ? undefined : { label: 'Have it', aria: `Already have ${l.text}`, run: () => mark('have', l.key, true) }}
+                    />
+                  ),
+                )}
+              </ul>
+            </div>
+          ))
+        )}
+
+        {list.have.length > 0 && (
+          <div className="g-fold">
+            <button type="button" className="g-fold-head" aria-expanded={showHave} onClick={() => setShowHave(!showHave)}>
+              <span className="grow">Already in the kitchen <span className="muted">({list.have.length})</span></span>
+              <span className="small muted">{showHave ? 'Hide' : 'Show'}</span>
+            </button>
+            {showHave && (
+              <ul className="plain-list">
+                {list.have.map((l) => (
+                  <li key={l.key} className="row g-folded">
+                    <span className="grow">{l.text}</span>
+                    <button type="button" className="linkish" aria-label={`Put ${l.text} back on the list`} onClick={() => mark('have', l.key, false)}>Put it back</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {list.staples.length > 0 ? (
+          <div className="g-fold">
+            <button type="button" className="g-fold-head" aria-expanded={showStaples} onClick={() => setShowStaples(!showStaples)}>
+              <span className="grow">Staples you always have: <span className="muted">{list.staples.map((s) => s.text).join(', ')}</span></span>
+              <span className="small muted">{showStaples ? 'Hide' : 'Show'}</span>
+            </button>
+            {showStaples && (
+              <ul className="plain-list">
+                {list.staples.map((l) => (
+                  <li key={l.key} className="row g-folded">
+                    <span className="grow">{l.text}</span>
+                    <button type="button" className="linkish" aria-label={`Out of ${l.text}: add it to the list`} onClick={() => mark('need', l.key, true)}>Out of it</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : !staples.length && recipes.length > 0 ? (
+          <button type="button" className="linkish start" onClick={() => go('settings')}>Always have salt and oil? Set your staples in Settings</button>
+        ) : null}
+      </section>
 
       {!empty && (
-        <section className="card" aria-label="Share the list">
-          <button type="button" className="btn" onClick={() => void share()}>Share the list</button>
-          <fieldset className="g-opts">
-            <legend className="small muted">When sharing</legend>
-            <label className="check"><input type="checkbox" checked={opts.ticked} onChange={(e) => setOpts({ ...opts, ticked: e.target.checked })} />Include ticked items</label>
-            <label className="check"><input type="checkbox" checked={opts.from} onChange={(e) => setOpts({ ...opts, from: e.target.checked })} />Say which recipe each is for</label>
-            <label className="check"><input type="checkbox" checked={opts.aisles} onChange={(e) => setOpts({ ...opts, aisles: e.target.checked })} />Group by aisle</label>
-          </fieldset>
+        <section className="g-share" aria-label="Share the list">
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn small grow" onClick={() => void share()}>Share the list</button>
+            <button type="button" className="btn ghost small" aria-expanded={showOpts} aria-controls="g-opts" onClick={() => setShowOpts(!showOpts)}>Options</button>
+          </div>
+          {showOpts && (
+            <fieldset className="g-opts rise" id="g-opts">
+              <legend className="vh">When sharing</legend>
+              <label className="check"><input type="checkbox" checked={opts.ticked} onChange={(e) => setOpts({ ...opts, ticked: e.target.checked })} />Include ticked items</label>
+              <label className="check"><input type="checkbox" checked={opts.from} onChange={(e) => setOpts({ ...opts, from: e.target.checked })} />Say which recipe each is for</label>
+              <label className="check"><input type="checkbox" checked={opts.aisles} onChange={(e) => setOpts({ ...opts, aisles: e.target.checked })} />Group by aisle</label>
+            </fieldset>
+          )}
           <button type="button" className="linkish start" onClick={() => void clear()}>{confirm ? 'Tap again to clear everything but your staples' : 'Start a new list'}</button>
         </section>
       )}

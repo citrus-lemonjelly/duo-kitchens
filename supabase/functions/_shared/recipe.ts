@@ -251,3 +251,27 @@ function captionFromHtml(html: string): string {
     .map((l) => l.replace(/[ \t\u00a0]+/g, ' ').trim())
     .join('\n');
 }
+
+// ---------- TikTok captions ----------
+// A TikTok video page carries its caption in the page's own data
+// (<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">). Short share links (vm.tiktok.com/...,
+// tiktok.com/t/...) redirect to the video page, and the redirects are checked like any other.
+
+export function isTikTok(u: URL): boolean {
+  return /(^|\.)tiktok\.com$/i.test(u.hostname);
+}
+
+/** The caption on a TikTok video page, or "" if there isn't one (a login page, a profile...). */
+export function parseTikTokCaption(html: string): string {
+  const m = /<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/i.exec(html);
+  if (!m) return '';
+  try {
+    const data = JSON.parse(m[1]!) as Record<string, unknown>;
+    const scope = data.__DEFAULT_SCOPE__ as Record<string, unknown> | undefined;
+    const detail = scope?.['webapp.video-detail'] as { itemInfo?: { itemStruct?: { desc?: unknown } } } | undefined;
+    const desc = detail?.itemInfo?.itemStruct?.desc;
+    return typeof desc === 'string' ? desc.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, CAPTION_LIMIT) : '';
+  } catch {
+    return '';
+  }
+}

@@ -1,6 +1,6 @@
 // The recipe reader the import function uses, run against the shapes recipe sites actually publish.
 import { describe, expect, it } from 'vitest';
-import { instagramEmbedUrl, isPrivateIp, isoMinutes, parseInstagramCaption, parseRecipeHtml, safeRecipeUrl } from '../supabase/functions/_shared/recipe';
+import { instagramEmbedUrl, isPrivateIp, isoMinutes, isTikTok, parseInstagramCaption, parseRecipeHtml, parseTikTokCaption, safeRecipeUrl } from '../supabase/functions/_shared/recipe';
 
 const page = (...blocks: string[]) =>
   `<!doctype html><html><head><title>Blog</title>${blocks.map((b) => `<script type="application/ld+json">${b}</script>`).join('')}</head><body><p>Long story about autumn.</p></body></html>`;
@@ -132,5 +132,20 @@ describe('Instagram captions', () => {
 
   it('gives nothing back when there is no caption', () => {
     expect(parseInstagramCaption('<html><body>Log in to see this</body></html>')).toBe('');
+  });
+});
+
+describe('TikTok captions', () => {
+  it('knows TikTok links, short ones included', () => {
+    expect(isTikTok(new URL('https://www.tiktok.com/@a/video/123456789012'))).toBe(true);
+    expect(isTikTok(new URL('https://vm.tiktok.com/ZMabc123/'))).toBe(true);
+    expect(isTikTok(new URL('https://nottiktok.com/x'))).toBe(false);
+  });
+
+  it('reads the caption from the video page', () => {
+    const data = { __DEFAULT_SCOPE__: { 'webapp.video-detail': { itemInfo: { itemStruct: { desc: 'Crispy rice salad\nIngredients:\n2 cups rice\n\n\n\nMethod:\n1. Fry it #easyrecipe' } } } } };
+    const html = `<html><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${JSON.stringify(data)}</script></html>`;
+    expect(parseTikTokCaption(html)).toBe('Crispy rice salad\nIngredients:\n2 cups rice\n\nMethod:\n1. Fry it #easyrecipe');
+    expect(parseTikTokCaption('<html>Log in</html>')).toBe('');
   });
 });

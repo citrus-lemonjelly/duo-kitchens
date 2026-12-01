@@ -1,3 +1,4 @@
+import type { Course, CourseTags } from '../game/courses';
 import type { Entry, GameState, GroceryPatch, GroceryRow, NewGrocery, NewPlan, NewSaved, Plan, RecipeCard, SavedRecipe, Slot } from '../game/types';
 
 export type Phase = 'loading' | 'signed-out' | 'recovery' | 'no-kitchen' | 'ready' | 'error';
@@ -14,6 +15,8 @@ export interface DuoSnapshot {
   groceries: GroceryRow[];
   /** Weeknight dinners planned on the calendar, by night. */
   plans: Plan[];
+  /** Course tags for the recipe book, by dish key. */
+  tags: CourseTags;
   inviteCode: string | null;
   /** False until the second person has joined with the invite code. */
   partnerJoined: boolean;
@@ -68,6 +71,8 @@ export interface Duo {
   /** Plans a weeknight dinner, replacing whatever was planned for that night. Resolves its id. */
   planDinner(plan: NewPlan): Promise<string>;
   removePlan(id: string): Promise<void>;
+  /** Tags a dish in the recipe book (appetizer, entrée...). An empty list means no courses. */
+  tagDish(dish: string, courses: Course[]): Promise<void>;
   /** Deletes a stamp and its photo for good. */
   removeEntry(entryId: string): Promise<void>;
   photoUrl(path: string): Promise<string | null>;
@@ -89,7 +94,7 @@ export interface Duo {
 }
 
 export function emptySnapshot(phase: Phase): DuoSnapshot {
-  return { phase, me: null, game: null, entries: [], saved: [], groceries: [], plans: [], inviteCode: null, partnerJoined: false, email: null, error: null };
+  return { phase, me: null, game: null, entries: [], saved: [], groceries: [], plans: [], tags: {}, inviteCode: null, partnerJoined: false, email: null, error: null };
 }
 
 export const byNewest = (x: Entry, y: Entry) => (x.cookedAt < y.cookedAt ? 1 : x.cookedAt > y.cookedAt ? -1 : 0);

@@ -92,7 +92,11 @@ describe('reading a caption from a link', () => {
     expect(readsCaption('https://www.instagram.com/reel/C9abcDEF12x/?igsh=xyz')).toBe(true);
     expect(readsCaption('https://instagram.com/p/C9abcDEF12x')).toBe(true);
     expect(readsCaption('https://www.instagram.com/somecook/')).toBe(false);
-    expect(readsCaption('https://www.tiktok.com/@a/video/123456789012')).toBe(false);
+    expect(readsCaption('https://www.tiktok.com/@a/video/123456789012')).toBe(true);
+    expect(readsCaption('https://vm.tiktok.com/ZMabc123/')).toBe(true);
+    expect(readsCaption('https://www.tiktok.com/t/ZTabc123/')).toBe(true);
+    expect(readsCaption('https://www.tiktok.com/@somecook')).toBe(false);
+    expect(readsCaption('https://www.youtube.com/watch?v=abcdefghijk')).toBe(false);
     expect(readsCaption('not a link')).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 // Reading, scaling and adding up recipe ingredients for the grocery list.
 import { describe, expect, it } from 'vitest';
-import { aisleOf, buildList, fmtQty, guessServes, ingredientKey, noMarks, parseIngredient, parseServes, shareText, type ListRecipe } from './grocery';
+import { aisleOf, buildList, masterList, ownAisle, fmtQty, guessServes, ingredientKey, noMarks, parseIngredient, parseServes, shareText, type ListRecipe } from './grocery';
 
 describe('reading an ingredient line', () => {
   it('reads amounts, units and names', () => {
@@ -95,5 +95,18 @@ describe('building the list', () => {
     const flat = shareText('Groceries', l, [], { ticked: true, from: false, aisles: false });
     expect(flat).not.toContain('PRODUCE');
     expect(flat).toContain('☑ 1 lime');
+  });
+});
+
+describe('the master list', () => {
+  it('puts your own items in their aisles with the recipes', () => {
+    expect(ownAisle('2 avocados')).toBe('Produce');
+    expect(ownAisle('Paper towels')).toBe('Everything else');
+    const l = buildList([{ id: 'r', title: 'Tacos', ingredients: ['1 lime', '1 lb chicken thighs'], makes: 2, servings: 2 }]);
+    const m = masterList(l, [{ id: 'x1', text: 'Avocados', done: false }, { id: 'x2', text: 'Paper towels', done: true }]);
+    const produce = m.find((g) => g.aisle === 'Produce')!;
+    expect(produce.lines.map((x) => x.text)).toEqual(['1 lime', 'Avocados']);
+    expect(produce.lines[1]!.own).toBe('x1');
+    expect(m[m.length - 1]).toMatchObject({ aisle: 'Everything else', lines: [{ text: 'Paper towels', done: true, own: 'x2' }] });
   });
 });

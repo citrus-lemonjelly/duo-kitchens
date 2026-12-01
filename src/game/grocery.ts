@@ -145,6 +145,17 @@ export function aisleOf(key: string): Aisle {
   return 'Pantry';
 }
 
+/** Things you add yourself that aren't food we know (paper towels, cat litter) go last. */
+export const OTHER_AISLE = 'Everything else';
+export type MasterAisle = Aisle | typeof OTHER_AISLE;
+
+/** Where something you added yourself goes: its aisle if it's food we know, else "Everything else". */
+export function ownAisle(text: string): MasterAisle {
+  const key = parseIngredient(text).key;
+  for (const [aisle, re] of AISLE_RULES) if (re.test(key)) return aisle;
+  return OTHER_AISLE;
+}
+
 /** One recipe on the list: its ingredients, how many it makes, and how many you're cooking for. */
 export interface ListRecipe {
   id: string;
@@ -173,6 +184,20 @@ export interface GroceryList {
   have: ListLine[];
   count: number;
   done: number;
+}
+
+/** A line of the master list. `own` is the row id of something you added yourself. */
+export type MasterLine = Omit<ListLine, 'aisle'> & { own?: string };
+
+/** The one list you shop from: the recipes' lines and your own items, together by aisle. */
+export function masterList(list: GroceryList, own: Array<{ id: string; text: string; done: boolean }>): Array<{ aisle: MasterAisle; lines: MasterLine[] }> {
+  const by = new Map<MasterAisle, MasterLine[]>();
+  for (const g of list.aisles) by.set(g.aisle, [...g.lines]);
+  for (const x of own) {
+    const a = ownAisle(x.text);
+    by.set(a, [...(by.get(a) ?? []), { key: x.id, text: x.text, was: null, from: [], done: x.done, own: x.id }]);
+  }
+  return ([...AISLES, OTHER_AISLE] as MasterAisle[]).filter((a) => by.get(a)?.length).map((a) => ({ aisle: a, lines: by.get(a)! }));
 }
 
 /** The marks on list lines, by line key: in the basket, already at home, and staples you've run out of. */
@@ -284,16 +309,12 @@ export interface ShareOptions {
 export function shareText(title: string, list: GroceryList, extras: Array<{ text: string; done: boolean }>, o: ShareOptions): string {
   const out: string[] = [title];
   const line = (text: string, done: boolean, from: string[]) => `${done ? '☑' : '☐'} ${text}${o.from && from.length ? ` (${from.join(', ')})` : ''}`;
-  for (const g of list.aisles) {
+  const own = extras.map((x, i) => ({ id: `own${i}`, text: x.text, done: x.done }));
+  for (const g of masterList(list, own)) {
     const ls = g.lines.filter((l) => o.ticked || !l.done);
     if (!ls.length) continue;
     if (o.aisles) out.push('', g.aisle.toUpperCase());
     for (const l of ls) out.push(line(l.text, l.done, l.from));
-  }
-  const ex = extras.filter((x) => o.ticked || !x.done);
-  if (ex.length) {
-    if (o.aisles) out.push('', 'ALSO');
-    for (const x of ex) out.push(line(x.text, x.done, []));
   }
   if (out.length === 1) out.push('', 'Everything is ticked off.');
   return out.join('\n');

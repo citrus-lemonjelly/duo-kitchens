@@ -2,7 +2,9 @@
 // Instagram/TikTok caption. The "?" explains how each one works. Dinners of this cuisine
 // from the passport are offered first, best rated first, to cook again.
 import { useState, type KeyboardEvent } from 'react';
+import { dishKey } from '../game/book';
 import { CAPTION_MAX, CaptionOnly, readsCaption, sortCaption } from '../game/caption';
+import { coursesOf, isDinner } from '../game/courses';
 import { findersFor, linkIn } from '../game/finders';
 import { LIMITS, other } from '../game/rules';
 import { errText, useKit } from '../kit';
@@ -48,6 +50,7 @@ export function RecipeImport() {
   const toTry = cuisineKey
     ? snap.saved
       .filter((r) => r.cuisine.trim().toLowerCase() === cuisineKey)
+      .filter((r) => isDinner(coursesOf(snap.tags, dishKey(r.cuisine, r.recipe), false)))
       .filter((r) => !snap.entries.some((e) => e.cuisine.trim().toLowerCase() === cuisineKey && e.recipe.trim().toLowerCase() === r.recipe.trim().toLowerCase()))
       .slice(0, 4)
     : [];
@@ -170,8 +173,8 @@ export function RecipeImport() {
         <div className="help-note rise" id="import-help">
           <p><strong>From a link</strong> is for recipe websites. Paste the page's link and tap Import. Most recipe sites publish their recipes in a standard format for search engines, and Duo Kitchens reads that: the name, time, servings, ingredients and steps. A few sites block it.</p>
           <p>Not sure what to make? The links under the box search a few recipe sites for {draft.cuisine ?? 'your cuisine'}. They open in a browser window. When you find a recipe you like, tap that window's share button (the square with an arrow), then Copy. Tap Done to come back, then tap Paste here and the recipe comes in.</p>
-          <p><strong>Instagram posts</strong> come in from the link alone: paste the post's link and Duo Kitchens reads its caption and sorts it into ingredients and steps. {name(other(me))} gets a button to watch the video too.</p>
-          <p><strong>Paste a caption</strong> is for TikTok and YouTube. Those apps don't let other apps read posts, so copy the caption from the post and paste it in, with the post's link if you have it.</p>
+          <p><strong>Instagram and TikTok posts</strong> come in from the link alone: paste the post's link and Duo Kitchens reads its caption and sorts it into ingredients and steps. {name(other(me))} gets a button to watch the video too.</p>
+          <p><strong>Paste a caption</strong> is for everything else, like YouTube, or a post that won't come in: copy the caption and paste it in, with the post's link if you have it.</p>
           <p>{name(other(me))} sees it all on cook night, once the envelope is open, with a checklist for the ingredients. If the recipe is only in the video, write it in the notes.</p>
         </div>
       )}
@@ -253,7 +256,7 @@ export function RecipeImport() {
                 value={postLink} maxLength={LIMITS.link} onChange={(e) => setPostLink(e.target.value)} onKeyDown={(e) => onKey(e, importCaption)}
               />
               <button className="btn small" type="button" disabled={busy} onClick={importCaption}>{busy ? 'Reading...' : 'Sort it'}</button>
-              {!caption.trim() && <span className="small muted">Instagram post? Just paste its link and tap Sort it. The caption comes in by itself.</span>}
+              {!caption.trim() && <span className="small muted">Instagram or TikTok? Just paste the post's link and tap Sort it. The caption comes in by itself.</span>}
             </div>
           )}
         </>

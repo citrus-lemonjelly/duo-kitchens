@@ -1,12 +1,15 @@
 // The recipe book: every dish you've cooked for each other, with its recipe, its paws and its
-// notes, plus recipes saved to try some day. Search it, filter by shelf, cuisine or paws, and cook
-// a favourite again or pick a saved one for the envelope.
+// notes, plus recipes saved to try some day. Search it, filter by shelf, course, cuisine or paws,
+// and cook a favourite again or pick a saved one for the envelope. Course tags (appetizer,
+// entrée, dessert...) live here only; a dish tagged without "Entrée" stays out of the envelope.
 import { useEffect, useMemo, useState } from 'react';
 import {
   ALL_RECIPES, bookCuisines, buildBook, filterBook, type BookItem, type BookQuery, type BookSort, type PawFilter, type Shelf,
 } from '../game/book';
+import { COURSES, courseLabel, isCourse, isDinner, type Course } from '../game/courses';
 import { errText, useKit } from '../kit';
 import { AddToGroceries } from '../ui/AddToGroceries';
+import { BookCat } from '../ui/Art';
 import { Cat } from '../ui/Cat';
 import { Paw, PlusIcon } from '../ui/icons';
 import { RecipesNav } from '../ui/RecipesNav';
@@ -25,6 +28,7 @@ function loadQuery(): BookQuery {
       paws: (['all', '3', '4', '5', 'unrated'] as const).includes(v.paws as PawFilter) ? (v.paws as PawFilter) : 'all',
       sort: (['best', 'newest', 'az', 'most'] as const).includes(v.sort as BookSort) ? (v.sort as BookSort) : 'newest',
       shelf: (['all', 'cooked', 'try'] as const).includes(v.shelf as Shelf) ? (v.shelf as Shelf) : 'all',
+      course: isCourse(v.course) ? v.course : '',
     };
   } catch {
     return ALL_RECIPES;
@@ -46,6 +50,25 @@ const PAW_FILTERS: Array<{ id: PawFilter; label: string; aria: string }> = [
   { id: '5', label: '5', aria: '5 paws' },
   { id: 'unrated', label: 'New', aria: 'Cooked, not reviewed yet' },
 ];
+
+/** The course toggles on an open page. Either of you can tag any dish. */
+function CourseTags({ it }: { it: BookItem }) {
+  const { duo, say } = useKit();
+  const flip = (c: Course) => {
+    const next = it.courses.includes(c) ? it.courses.filter((x) => x !== c) : [...it.courses, c];
+    duo.tagDish(it.key, next).catch((e) => say(errText(e), 'dice'));
+  };
+  return (
+    <div className="course-tags" role="group" aria-label={`Courses for ${it.recipe}`}>
+      <span className="small muted">Course</span>
+      {COURSES.map((c) => (
+        <button key={c.id} type="button" className={`course-chip${it.courses.includes(c.id) ? ' on' : ''}`} aria-pressed={it.courses.includes(c.id)} onClick={() => flip(c.id)}>
+          {c.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function Page({ it, open, toggle }: { it: BookItem; open: boolean; toggle: () => void }) {
   const { duo, name, setHighlight, go, say } = useKit();
@@ -87,7 +110,7 @@ function Page({ it, open, toggle }: { it: BookItem; open: boolean; toggle: () =>
     <article className={`book-page${open ? ' open' : ''}${it.times ? '' : ' to-try'}`}>
       <button type="button" className="book-head" aria-expanded={open} aria-controls={id} onClick={toggle}>
         <span className="grow stack tight">
-          <span className="eyebrow">{it.cuisine}</span>
+          <span className="eyebrow">{it.cuisine}{it.courses.length > 0 && !(it.courses.length === 1 && it.courses[0] === 'entree' && it.times > 0) ? ` · ${it.courses.map(courseLabel).join(', ')}` : ''}</span>
           <span className="t">{it.recipe}</span>
           <span className="small muted">
             {it.times
@@ -111,6 +134,7 @@ function Page({ it, open, toggle }: { it: BookItem; open: boolean; toggle: () =>
       </button>
       {open && (
         <div className="stack rise book-body" id={id}>
+          <CourseTags it={it} />
           {s?.note && <p className="hand book-why">"{s.note}" <span className="small muted">{name(s.addedBy)}</span></p>}
           {!has && it.times > 0 && <p className="small muted">This one was stamped before recipes were kept. Paste the recipe below and it stays in the book.</p>}
           {view && <RecipeView link={it.link} card={it.card} id={view.id} save={view.save} />}
@@ -131,7 +155,7 @@ function Page({ it, open, toggle }: { it: BookItem; open: boolean; toggle: () =>
             )}
             <span className="grow" />
             <AddToGroceries title={it.recipe} cuisine={it.cuisine} card={it.card} remember={view ? (c) => view.save(it.link, c) : undefined} />
-            {can && (
+            {can && isDinner(it.courses) && (
               <button type="button" className="btn ghost small" onClick={() => again({ cuisine: it.cuisine, recipe: it.recipe, link: it.link, card: it.card })}>
                 {it.times ? 'Cook it again' : 'Pick it for the envelope'}
               </button>
@@ -148,12 +172,15 @@ export function BookScreen() {
   const [q, setQ] = useState<BookQuery>(loadQuery);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const book = useMemo(() => buildBook(snap.entries, snap.saved), [snap.entries, snap.saved]);
+  const [more, setMore] = useState(false);
+  const book = useMemo(() => buildBook(snap.entries, snap.saved, snap.tags), [snap.entries, snap.saved, snap.tags]);
   const cuisines = useMemo(() => bookCuisines(book), [book]);
   // A remembered cuisine that's no longer in the book (its stamp was removed) shouldn't hide everything.
   const query = cuisines.some((c) => c.key === q.cuisine) ? q : { ...q, cuisine: '' };
   const shown = useMemo(() => filterBook(book, query), [book, query]);
-  const filtered = query.text.trim() !== '' || query.cuisine !== '' || query.paws !== 'all' || query.shelf !== 'all';
+  const filtered = query.text.trim() !== '' || query.cuisine !== '' || query.paws !== 'all' || query.shelf !== 'all' || query.course !== '';
+  // How many of the tucked-away filters are on, for the Filters button.
+  const extra = (query.cuisine ? 1 : 0) + (query.paws !== 'all' && q.shelf !== 'try' ? 1 : 0) + (q.sort !== 'newest' ? 1 : 0);
   const cooked = book.filter((b) => b.times > 0).length;
   const toTry = book.length - cooked;
 
@@ -171,16 +198,18 @@ export function BookScreen() {
   }
 
   const head = (
-    <header className="page-head" style={{ alignItems: 'flex-end' }}>
+    <header className="page-head art-head">
       <div className="grow stack tight">
         <span className="hand">{name(me)} &amp; {name(them)}'s</span>
         <h1>Recipe book</h1>
       </div>
-      {!adding && <button type="button" className="btn small" onClick={() => setAdding(true)}><PlusIcon />Save a recipe</button>}
+      <BookCat />
     </header>
   );
   const nav = <RecipesNav on="book" />;
-  const form = adding && <SaveRecipeForm cuisines={cuisines.map((c) => c.label)} onDone={saved} />;
+  const form = adding
+    ? <SaveRecipeForm cuisines={cuisines.map((c) => c.label)} onDone={saved} />
+    : <button type="button" className="btn ghost small save-btn" onClick={() => setAdding(true)}><PlusIcon />Save a recipe to try</button>;
 
   if (!book.length) {
     return (
@@ -215,12 +244,31 @@ export function BookScreen() {
         {SHELVES.map((s) => <button key={s.id} type="button" aria-pressed={q.shelf === s.id} onClick={() => set({ shelf: s.id })}>{s.label}</button>)}
       </div>
 
+      <div className="course-row" role="group" aria-label="Course">
+        <button type="button" className="course-pick" aria-pressed={!q.course} onClick={() => set({ course: '' })}>Everything</button>
+        {COURSES.map((c) => {
+          const n = book.filter((b) => b.courses.includes(c.id)).length;
+          return (
+            <button key={c.id} type="button" className="course-pick" aria-pressed={q.course === c.id} onClick={() => set({ course: q.course === c.id ? '' : c.id })}>
+              {c.plural}{n > 0 && <span className="n">{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+
       <section className="book-filters" aria-label="Find a recipe">
-        <label className="vh" htmlFor="book-search">Search the recipe book</label>
-        <input
-          id="book-search" className="field" type="search" enterKeyHint="search" autoComplete="off" maxLength={80}
-          placeholder="Search dishes or ingredients" value={q.text} onChange={(e) => set({ text: e.target.value })}
-        />
+        <div className="row" style={{ gap: 8 }}>
+          <label className="vh" htmlFor="book-search">Search the recipe book</label>
+          <input
+            id="book-search" className="field grow" type="search" enterKeyHint="search" autoComplete="off" maxLength={80}
+            placeholder="Search dishes or ingredients" value={q.text} onChange={(e) => set({ text: e.target.value })}
+          />
+          <button type="button" className="btn ghost small filter-btn" aria-expanded={more} aria-controls="book-more" onClick={() => setMore(!more)}>
+            Filters{extra > 0 && <span className="nav-count">{extra}</span>}
+          </button>
+        </div>
+        {more && (
+        <div className="stack rise" id="book-more" style={{ gap: 10 }}>
         <div className="book-selects">
           <label className="stack tight">
             <span className="lab">Cuisine</span>
@@ -251,6 +299,8 @@ export function BookScreen() {
               ))}
             </div>
           </div>
+        )}
+        </div>
         )}
       </section>
 

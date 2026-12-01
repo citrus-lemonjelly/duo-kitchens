@@ -2,6 +2,7 @@
 // built without Supabase settings, so it can be tried (and developed) with no account.
 import { cleanGrocery, cleanGroceryPatch, cleanPlan, cleanRecipe, cleanReview, cleanSaved, emptyGame, finishRound, normalizeEntry, normalizeGame, normalizeGrocery, normalizePlan, normalizeSaved } from '../game/rules';
 import { dayKey } from '../game/calendar';
+import { cleanCourses, type CourseTags } from '../game/courses';
 import type { Entry, GameState, GroceryRow, Plan, SavedRecipe, Slot } from '../game/types';
 import { byNewest, emptySnapshot, groceryOldest, planByDay, savedNewest, type Duo, type DuoSnapshot, type PushState } from './types';
 
@@ -15,6 +16,7 @@ interface Saved {
   recipes: SavedRecipe[];
   groceries: GroceryRow[];
   plans: Plan[];
+  tags: CourseTags;
 }
 
 function load(): Saved {
@@ -29,12 +31,13 @@ function load(): Saved {
         recipes: Array.isArray(raw.recipes) ? raw.recipes.map(normalizeSaved).filter((r): r is SavedRecipe => !!r) : [],
         groceries: Array.isArray(raw.groceries) ? raw.groceries.map(normalizeGrocery).filter((r): r is GroceryRow => !!r) : [],
         plans: Array.isArray(raw.plans) ? raw.plans.map(normalizePlan).filter((r): r is Plan => !!r) : [],
+        tags: raw.tags && typeof raw.tags === 'object' ? Object.fromEntries(Object.entries(raw.tags).map(([k, v]) => [k, cleanCourses(v)])) : {},
       };
     }
   } catch {
     /* fall through to a fresh kitchen */
   }
-  return { me: 'a', game: null, entries: [], photos: {}, recipes: [], groceries: [], plans: [] };
+  return { me: 'a', game: null, entries: [], photos: {}, recipes: [], groceries: [], plans: [], tags: {} };
 }
 
 const readAsDataUrl = (b: Blob) =>
@@ -59,6 +62,7 @@ export function createLocalDuo(): Duo {
       saved: [...saved.recipes].sort(savedNewest),
       groceries: [...saved.groceries].sort(groceryOldest),
       plans: [...saved.plans].sort(planByDay),
+      tags: { ...saved.tags },
       partnerJoined: true,
     };
   }
@@ -94,7 +98,7 @@ export function createLocalDuo(): Duo {
     signOut: async () => {},
 
     async createKitchen(myName, partnerName, firstPicker) {
-      saved = { me: 'a', game: emptyGame({ a: myName, b: partnerName }, firstPicker), entries: [], photos: {}, recipes: [], groceries: [], plans: [] };
+      saved = { me: 'a', game: emptyGame({ a: myName, b: partnerName }, firstPicker), entries: [], photos: {}, recipes: [], groceries: [], plans: [], tags: {} };
       commit();
     },
     joinKitchen: unsupported,
@@ -211,6 +215,13 @@ export function createLocalDuo(): Duo {
       commit();
     },
 
+    async tagDish(dish, courses) {
+      const key = dish.trim().slice(0, 220);
+      if (key.length < 2) return;
+      saved = { ...saved, tags: { ...saved.tags, [key]: cleanCourses(courses) } };
+      commit();
+    },
+
     async removeEntry(entryId) {
       const gone = saved.entries.find((e) => e.id === entryId);
       const photos = { ...saved.photos };
@@ -237,7 +248,7 @@ export function createLocalDuo(): Duo {
       commit();
     },
     reset() {
-      saved = { me: 'a', game: null, entries: [], photos: {}, recipes: [], groceries: [], plans: [] };
+      saved = { me: 'a', game: null, entries: [], photos: {}, recipes: [], groceries: [], plans: [], tags: {} };
       commit();
     },
   };

@@ -725,3 +725,71 @@ body:has(.timer-dock) .step-view { padding-bottom: calc(env(safe-area-inset-bott
   background-size: 100% 200%; background-position: top;
 }
 .cal-dinner.env-friday { padding: 12px; border: 1.5px dashed var(--seal); border-radius: 10px; }
+
+/* ---------- 0.9.0: header art · course tags · the master grocery list ---------- */
+.art-head { align-items: flex-end; }
+.art-head h1 { margin-bottom: 2px; }
+.art { position: relative; flex: none; width: 104px; height: 92px; margin: -6px -4px -6px 0; pointer-events: none; }
+.art svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.art-cat { position: absolute; display: block; line-height: 0; }
+.art-cat .cat { display: block; }
+.art .a-bag, .art .a-bag-in { fill: var(--kraft); stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
+.art .a-bag-in { fill: var(--kraft-flap); }
+.art .a-fold { fill: none; stroke: var(--kraft-line); stroke-width: 2; stroke-linejoin: round; }
+.art .a-heart { fill: var(--margin-line); }
+.art .a-bread { fill: #E2B06E; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
+.art .a-score { fill: none; stroke: #B47A3C; stroke-width: 2; stroke-linecap: round; }
+.art .a-leaf { fill: var(--caramel); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.art .a-paw { stroke: var(--ink); stroke-width: 2.2; }
+.art .a-body { stroke: var(--ink); stroke-width: 2.5; }
+.art .a-tail { fill: none; stroke-width: 7; stroke-linecap: round; }
+.art .a-book1 { fill: var(--margin-line); stroke: var(--ink); stroke-width: 2.5; }
+.art .a-book2 { fill: var(--caramel); stroke: var(--ink); stroke-width: 2.5; }
+.art .a-book3 { fill: var(--pm-plum); stroke: var(--ink); stroke-width: 2.5; }
+.art .a-pages { fill: none; stroke: var(--surface); stroke-width: 1.5; stroke-dasharray: 3 3; opacity: 0.8; }
+.art .a-ribbon { fill: var(--accent); stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.art-zz { position: absolute; left: 56px; top: 2px; font-family: var(--hand); font-size: 20px; color: var(--pm-rose); transform: rotate(-12deg); }
+.art .a-page { fill: var(--surface); stroke: var(--ink); stroke-width: 2.5; }
+.art .a-page-top { fill: var(--accent); stroke: var(--ink); stroke-width: 2.5; }
+.art .a-rings { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.art .a-grid { stroke: var(--line); stroke-width: 1.5; }
+.art .a-circle { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+@media (max-width: 340px) { .art { transform: scale(0.82); transform-origin: right bottom; margin-left: -18px; } }
+
+/* Course tags: a scrolling chip row on the book, toggles on each page */
+.course-row { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 4px; scrollbar-width: none; }
+.course-row::-webkit-scrollbar { display: none; }
+.course-pick {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border-radius: 999px;
+  border: 1.5px dashed var(--dash); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+}
+.course-pick[aria-pressed="true"] { background: var(--ink); border: 1.5px solid var(--ink); color: var(--surface); }
+.course-pick .n { font-size: 12px; font-weight: 700; opacity: 0.7; }
+.course-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.course-chip {
+  min-height: 32px; padding: 0 11px; border-radius: 999px; border: 1.5px dashed var(--line); background: transparent; color: var(--ink-2);
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.course-chip.on { background: var(--latte); border: 1.5px solid var(--dash); color: var(--ink); }
+.course-chip.on::before { content: "✓ "; color: var(--accent); }
+.filter-btn { flex: none; gap: 6px; }
+.save-btn { align-self: flex-start; }
+
+/* The master grocery list */
+.g-add { display: flex; gap: 8px; }
+.g-add .btn.small { padding: 0 14px; flex: none; }
+.g-add .btn svg { margin: 0; }
+.g-recipes { background: var(--bg); }
+.g-empty { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
+.week-plans { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px dashed var(--dash); border-radius: 12px; background: var(--surface); }
+.week-plans p { margin: 0; min-width: 0; }
+.week-plans .btn { flex: none; }
+.g-share { display: flex; flex-direction: column; gap: 8px; }
+
+/* Passport: a slim photo strip until there's a photo, and a quieter remove */
+.add-photo {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 8px 12px; border: 2px dashed var(--dash);
+  border-radius: 12px; background: var(--latte); color: var(--ink-2); font-weight: 800; font-size: 15px; cursor: pointer; text-align: center;
+}
+.add-photo:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.linkish.quiet { color: var(--ink-2); font-size: 14px; }

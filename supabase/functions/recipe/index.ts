@@ -2,15 +2,16 @@
 // Browsers can't read other sites' pages directly, so the app asks this function to fetch the page
 // and pull out the recipe the site publishes for search engines (schema.org Recipe JSON-LD).
 //
-// Instagram posts are different: they publish no recipe, so the function reads the caption from the
-// post's public embed page instead and returns { caption }. The phone sorts it like a pasted caption.
+// Instagram and TikTok posts are different: they publish no recipe, so the function reads the post's
+// caption instead (Instagram's public embed page, TikTok's video page) and returns { caption }.
+// The phone sorts it like a pasted caption.
 //
 // Only signed-in members of a kitchen can use it. It refuses links to private or local addresses,
 // checks every redirect the same way, stops after a few seconds, and reads at most 3 MB.
 //
 // Deploy:  supabase functions deploy recipe
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { instagramEmbedUrl, isPrivateIp, parseInstagramCaption, parseRecipeHtml, safeRecipeUrl } from '../_shared/recipe.ts';
+import { instagramEmbedUrl, isPrivateIp, isTikTok, parseInstagramCaption, parseRecipeHtml, parseTikTokCaption, safeRecipeUrl } from '../_shared/recipe.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -131,6 +132,10 @@ Deno.serve(async (req) => {
     if (ig) {
       const caption = parseInstagramCaption(page.html);
       return reply(caption ? { caption, site: 'instagram.com' } : { error: 'no_caption' });
+    }
+    if (isTikTok(start)) {
+      const caption = parseTikTokCaption(page.html);
+      return reply(caption ? { caption, site: 'tiktok.com' } : { error: 'no_caption' });
     }
 
     const recipe = parseRecipeHtml(page.html);

@@ -7,6 +7,7 @@ import { isEnvelopeNight, isEnvelopePlan, isFriday, parseDay } from '../game/rul
 import type { Entry, Plan } from '../game/types';
 import { useKit } from '../kit';
 import { AddToGroceries } from '../ui/AddToGroceries';
+import { CalendarCat } from '../ui/Art';
 import { Cat } from '../ui/Cat';
 import { BackIcon, NextIcon } from '../ui/icons';
 import { RecipesNav } from '../ui/RecipesNav';
@@ -153,11 +154,12 @@ export function CalendarScreen() {
 
   return (
     <>
-      <header className="page-head">
+      <header className="page-head art-head">
         <div className="grow stack tight">
           <span className="hand">Every dinner, day by day</span>
           <h1>Calendar</h1>
         </div>
+        <CalendarCat />
       </header>
       <RecipesNav on="calendar" />
 

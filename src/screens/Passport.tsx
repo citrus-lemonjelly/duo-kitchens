@@ -1,6 +1,6 @@
 // Every dinner you've cooked, stamped, with a photo of the plate, the picker's review, and the
 // recipe kept so it can be cooked again.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { afterStampRemoved, isOffMenu, LIMITS, neverBeen, other } from '../game/rules';
 import type { Entry, RecipeCard } from '../game/types';
 import { EMPTY_SEAL, errText, useKit } from '../kit';
@@ -156,23 +156,23 @@ export function RecipeView({ link, card, id, save }: {
   );
 }
 
-/** The saved recipe, and "Cook it again" when it's your turn to pick. */
-function SavedRecipe({ e }: { e: Entry }) {
+/** The saved recipe, "Cook it again" when it's your turn to pick, and whatever else goes in the row. */
+function SavedRecipe({ e, extra }: { e: Entry; extra?: ReactNode }) {
   const { duo } = useKit();
   const { can, again } = useCookAgain();
   const [open, setOpen] = useState(false);
   const link = e.link.trim();
   const has = !!e.card || !!link;
-  if (!has && !can) return null;
 
   return (
     <div className="saved">
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+      <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
         {has && (
           <button type="button" className="linkish" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? 'Hide the recipe' : 'See the recipe'}
           </button>
         )}
+        {extra}
         <span className="grow" />
         {can && <button type="button" className="btn ghost small" onClick={() => again(e)}>Cook it again</button>}
       </div>
@@ -228,16 +228,14 @@ function EntryCard({ e, fresh }: { e: Entry; fresh: boolean }) {
 
   return (
     <article className={`entry${fresh ? ' fresh' : ''}`} id={`entry-${e.id}`}>
-      <div className="photo">
-        {e.photoPath ? (
-          <>
-            {url && <img src={url} alt={`${e.cuisine}: ${e.recipe}`} />}
-            <label className="replace">{busy ? 'Saving...' : 'Replace photo'}{input}</label>
-          </>
-        ) : (
-          <label className="add"><CameraIcon />{busy ? 'Saving the photo...' : 'Add a photo of the plate'}{input}</label>
-        )}
-      </div>
+      {e.photoPath ? (
+        <div className="photo">
+          {url && <img src={url} alt={`${e.cuisine}: ${e.recipe}`} />}
+          <label className="replace">{busy ? 'Saving...' : 'Replace photo'}{input}</label>
+        </div>
+      ) : (
+        <label className="add-photo"><CameraIcon />{busy ? 'Saving the photo...' : 'Add a photo of the plate'}{input}</label>
+      )}
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div className="grow stack tight">
           <h2>{e.cuisine}</h2>
@@ -253,10 +251,14 @@ function EntryCard({ e, fresh }: { e: Entry; fresh: boolean }) {
         <span className={fresh ? 'stamp-in' : ''} aria-hidden="true"><Postmark cuisine={e.cuisine} date={e.cookedAt} size={68} /></span>
       </div>
       <Review e={e} />
-      <SavedRecipe e={e} />
-      <button type="button" className="linkish start" disabled={busy} onClick={() => void remove()}>
-        {confirm ? 'Tap again to remove it for good' : 'Remove from passport'}
-      </button>
+      <SavedRecipe
+        e={e}
+        extra={
+          <button type="button" className="linkish quiet" disabled={busy} onClick={() => void remove()}>
+            {confirm ? 'Tap again to remove it for good' : 'Remove'}
+          </button>
+        }
+      />
     </article>
   );
 }

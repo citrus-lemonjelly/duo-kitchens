@@ -493,3 +493,50 @@ drop policy if exists "duo photos remove" on storage.objects;
 create policy "duo photos remove" on storage.objects
   for delete to authenticated
   using (bucket_id = 'photos' and public.is_member(public.try_uuid((storage.foldername(name))[1])));
+
+-- 0.9.0: course tags for the recipe book (appetizer, entrée, side, dessert, drink), one row per
+-- dish. Kept apart from envelope nights: the tags live in the book only.
+create table if not exists public.recipe_tags (
+  kitchen_id uuid not null references public.kitchens (id) on delete cascade,
+  dish text not null check (char_length(dish) between 2 and 220),
+  courses text[] not null default '{}'
+    check (courses <@ array['appetizer', 'entree', 'side', 'dessert', 'drink']::text[] and cardinality(courses) <= 5),
+  updated_by text not null check (updated_by in ('a', 'b')),
+  updated_at timestamptz not null default now(),
+  primary key (kitchen_id, dish)
+);
+
+alter table public.recipe_tags enable row level security;
+
+drop policy if exists "members read tags" on public.recipe_tags;
+create policy "members read tags" on public.recipe_tags
+  for select to authenticated using (public.is_member(kitchen_id));
+
+drop policy if exists "members add tags" on public.recipe_tags;
+create policy "members add tags" on public.recipe_tags
+  for insert to authenticated with check (
+    public.is_member(kitchen_id)
+    and updated_by = (select m.slot from public.kitchen_members m where m.kitchen_id = recipe_tags.kitchen_id and m.user_id = auth.uid())
+  );
+
+drop policy if exists "members edit tags" on public.recipe_tags;
+create policy "members edit tags" on public.recipe_tags
+  for update to authenticated
+  using (public.is_member(kitchen_id))
+  with check (
+    public.is_member(kitchen_id)
+    and updated_by = (select m.slot from public.kitchen_members m where m.kitchen_id = recipe_tags.kitchen_id and m.user_id = auth.uid())
+  );
+
+drop policy if exists "members remove tags" on public.recipe_tags;
+create policy "members remove tags" on public.recipe_tags
+  for delete to authenticated using (public.is_member(kitchen_id));
+
+revoke all on public.recipe_tags from anon;
+
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'recipe_tags') then
+    alter publication supabase_realtime add table public.recipe_tags;
+  end if;
+end $$;
