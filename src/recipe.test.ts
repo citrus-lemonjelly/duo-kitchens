@@ -1,6 +1,6 @@
 // The recipe reader the import function uses, run against the shapes recipe sites actually publish.
 import { describe, expect, it } from 'vitest';
-import { isPrivateIp, isoMinutes, parseRecipeHtml, safeRecipeUrl } from '../supabase/functions/_shared/recipe';
+import { instagramEmbedUrl, isPrivateIp, isoMinutes, parseInstagramCaption, parseRecipeHtml, safeRecipeUrl } from '../supabase/functions/_shared/recipe';
 
 const page = (...blocks: string[]) =>
   `<!doctype html><html><head><title>Blog</title>${blocks.map((b) => `<script type="application/ld+json">${b}</script>`).join('')}</head><body><p>Long story about autumn.</p></body></html>`;
@@ -101,5 +101,36 @@ describe('which links are fetched', () => {
       expect(isPrivateIp(ip), ip).toBe(true);
     }
     for (const ip of ['93.184.216.34', '151.101.1.69', '2606:4700::6810:84e5']) expect(isPrivateIp(ip), ip).toBe(false);
+  });
+});
+
+describe('Instagram captions', () => {
+  it('turns a post or reel link into its embed page', () => {
+    const at = (s: string) => instagramEmbedUrl(new URL(s))?.href ?? null;
+    expect(at('https://www.instagram.com/reel/C9abcDEF12x/?igsh=xyz')).toBe('https://www.instagram.com/reel/C9abcDEF12x/embed/captioned/');
+    expect(at('https://instagram.com/p/C9abcDEF12x')).toBe('https://www.instagram.com/p/C9abcDEF12x/embed/captioned/');
+    expect(at('https://www.instagram.com/reels/C9abcDEF12x/')).toBe('https://www.instagram.com/reel/C9abcDEF12x/embed/captioned/');
+    expect(at('https://www.instagram.com/somecook/reel/C9abcDEF12x/')).toBe('https://www.instagram.com/reel/C9abcDEF12x/embed/captioned/');
+    expect(at('https://www.instagram.com/somecook/')).toBeNull();
+    expect(at('https://www.tiktok.com/@a/video/123456789012')).toBeNull();
+    expect(at('https://evil.com/instagram.com/reel/C9abcDEF12x/')).toBeNull();
+  });
+
+  it('reads the exact caption from a video post', () => {
+    const ctx = JSON.stringify({
+      context: { type: 'GraphVideo' },
+      gql_data: { shortcode_media: { edge_media_to_caption: { edges: [{ node: { text: 'Garlic noodles 🍜\n\nIngredients:\n8 oz noodles\n4 cloves "garlic"\n\nMethod:\n1. Boil\n2. Toss' } }] } } },
+    });
+    const html = `<script>{"isProfileEmbed":false,"contextJSON":${JSON.stringify(ctx)}}</script><div class="Caption">ignored</div>`;
+    expect(parseInstagramCaption(html)).toBe('Garlic noodles 🍜\n\nIngredients:\n8 oz noodles\n4 cloves "garlic"\n\nMethod:\n1. Boil\n2. Toss');
+  });
+
+  it('reads the caption from a photo post, without the username', () => {
+    const html = '<div class="Caption"><a class="CaptionUsername" href="/cook/">somecook</a><br /><br />Lemon pasta &amp; peas<br /><br />Ingredients:<br />200g pasta<br />1 lemon<br /><br /><a href="/explore/tags/pasta/">#pasta</a> &#064;friend<div class="CaptionComments"><a>View all 3 comments</a></div></div>';
+    expect(parseInstagramCaption(`<script>{"contextJSON":null}</script>${html}`)).toBe('Lemon pasta & peas\n\nIngredients:\n200g pasta\n1 lemon\n\n#pasta @friend');
+  });
+
+  it('gives nothing back when there is no caption', () => {
+    expect(parseInstagramCaption('<html><body>Log in to see this</body></html>')).toBe('');
   });
 });

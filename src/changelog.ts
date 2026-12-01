@@ -7,6 +7,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.8.2',
+    date: 'December 2026',
+    notes: [
+      'Instagram posts come in from the link alone: paste the post’s link and its caption is read and sorted into ingredients and steps. No more copying captions.',
+      'Stamps and saved recipes from an Instagram post get a "Bring the caption in" button.',
+      'Cook night fits the screen on iPhones. The recipe book’s sort boxes could zoom the page in, leaving the lightbulb and the video panel off the right edge.',
+    ],
+  },
+  {
     version: '0.8.1',
     date: 'December 2026',
     notes: [

@@ -2,7 +2,7 @@
 // app and save it to the stamp, so the recipe book has it next time. Recipe sites go through the
 // importer; for video posts, paste the caption and it's sorted into ingredients and steps.
 import { useState } from 'react';
-import { isVideoLink, sortCaption, CAPTION_MAX } from '../game/caption';
+import { CaptionOnly, isVideoLink, readsCaption, sortCaption, CAPTION_MAX } from '../game/caption';
 import { linkIn } from '../game/finders';
 import type { RecipeCard } from '../game/types';
 import { errText, useKit } from '../kit';
@@ -33,7 +33,12 @@ export function BringIn({ id: owner, link, save: store }: { id: string; link: st
       const { title: _title, ...card } = await duo.importRecipe(withScheme(url));
       await save(url, card);
     } catch (e) {
-      setErr(`${errText(e)} You can paste the recipe text instead.`);
+      if (e instanceof CaptionOnly) {
+        setText(e.caption.slice(0, CAPTION_MAX));
+        setErr(errText(e));
+      } else {
+        setErr(`${errText(e)} You can paste the recipe text instead.`);
+      }
       setPaste(true);
     }
     setBusy(false);
@@ -73,6 +78,17 @@ export function BringIn({ id: owner, link, save: store }: { id: string; link: st
         <span className="small muted">Only the link was saved for this one.</span>
         <button type="button" className="btn small" disabled={busy} onClick={() => void fromSite(link)}>{busy ? 'Reading the recipe...' : 'Bring the recipe in'}</button>
         <button type="button" className="linkish start" onClick={() => setPaste(true)}>Or paste the recipe text</button>
+        {err && <p className="small err" role="alert">{err}</p>}
+      </div>
+    );
+  }
+
+  if (!paste && readsCaption(link)) {
+    return (
+      <div className="bring-in">
+        <span className="small muted">Want the ingredients and steps here too? The post's caption can come right in.</span>
+        <button type="button" className="btn small" disabled={busy} onClick={() => void fromSite(link)}>{busy ? 'Reading the caption...' : 'Bring the caption in'}</button>
+        <button type="button" className="linkish start" onClick={() => setPaste(true)}>Or paste it yourself</button>
         {err && <p className="small err" role="alert">{err}</p>}
       </div>
     );

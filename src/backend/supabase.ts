@@ -1,6 +1,7 @@
 // The shared kitchen: Supabase auth, one game document per kitchen (version-checked),
 // passport rows, private photo storage, realtime updates, and web push.
 import { createClient, type RealtimeChannel, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import { CaptionOnly, sortCaption } from '../game/caption';
 import { DEFAULT_CATS } from '../game/cats';
 import { cleanCard, cleanGrocery, cleanGroceryPatch, cleanLine, cleanPlan, cleanRecipe, cleanReview, cleanSaved, finishRound, normalizeGame, normalizeGrocery, normalizePlan } from '../game/rules';
 import { dayKey } from '../game/calendar';
@@ -15,6 +16,7 @@ const IMPORT_ERRORS: Record<string, string> = {
   fetch_failed: "Couldn't open that page. The site may be down or blocking imports. Type the name and keep the link in the notes instead.",
   not_a_page: "That link isn't a web page. Paste the link to the recipe page itself.",
   no_recipe: "That page doesn't share its recipe in a way we can read. Type the name yourself and keep the link in the notes.",
+  no_caption: "Couldn't read that post's caption. It may be private. Copy the caption from the post and paste it in.",
   not_signed_in: 'Sign in again to import recipes.',
   no_kitchen: 'Join a kitchen to import recipes.',
   failed: "Importing didn't work just now. Check your connection and try again.",
@@ -673,7 +675,13 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
     async importRecipe(url: string) {
       const { data, error } = await sb.functions.invoke('recipe', { body: { url } });
       if (error) throw new Error(IMPORT_ERRORS.failed);
-      const res = data as { recipe?: ImportedRecipe; error?: string } | null;
+      const res = data as { recipe?: ImportedRecipe; caption?: string; error?: string } | null;
+      // Instagram posts come back as their caption, sorted here like a pasted one.
+      if (typeof res?.caption === 'string' && res.caption.trim()) {
+        const sorted = sortCaption(res.caption, url);
+        if (!sorted) throw new CaptionOnly(res.caption);
+        return { title: sorted.title, ...sorted.card };
+      }
       if (!res?.recipe) throw new Error(IMPORT_ERRORS[res?.error ?? 'failed'] ?? IMPORT_ERRORS.failed);
       return res.recipe;
     },

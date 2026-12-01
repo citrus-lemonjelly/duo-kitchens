@@ -550,7 +550,7 @@ body:has(.timer-dock) .step-view { padding-bottom: calc(env(safe-area-inset-bott
 /* Recipe book */
 .book-filters { display: flex; flex-direction: column; gap: 10px; }
 .book-selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.book-selects .field { min-height: 44px; padding: 8px 10px; font-size: 15px; }
+.book-selects .field { min-height: 44px; padding: 8px 10px; font-size: 16px; }
 .paw-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 0 4px; }
 .book-page { background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; box-shadow: 0 2px 0 var(--line); overflow: hidden; }
 .book-page.open { border-color: var(--dash); }
@@ -571,6 +571,8 @@ body:has(.timer-dock) .step-view { padding-bottom: calc(env(safe-area-inset-bott
 }
 .bulb.on { background: var(--accent); border: 1.5px solid var(--accent); color: var(--accent-ink); }
 .cook-head { position: relative; }
+.cook-head > .grow { min-width: 0; }
+.cook-head h1 { overflow-wrap: anywhere; }
 .bulb-tip {
   position: absolute; z-index: 20; top: 96px; right: 0; width: min(290px, 100%); padding: 12px 14px; border: 1.5px dashed var(--margin-line);
   border-radius: 14px; background: var(--surface); box-shadow: 0 8px 22px var(--shadow); display: flex; flex-direction: column; gap: 8px; rotate: -1.5deg;
@@ -590,7 +592,7 @@ body:has(.timer-dock) .step-view { padding-bottom: calc(env(safe-area-inset-bott
 .video-top { display: flex; align-items: center; gap: 10px; }
 .video-top strong { font-family: var(--display); font-size: 19px; }
 .video-frame { position: relative; width: 100%; border-radius: 12px; overflow: hidden; background: var(--latte); margin-inline: auto; }
-.video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity 0.3s; }
+.video-frame iframe { position: absolute; inset: 0; width: 1px; min-width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity 0.3s; }
 .video-frame.loaded iframe { opacity: 1; }
 .video-frame.wide { aspect-ratio: 16 / 9; }
 .video-frame.tall { height: min(68dvh, 640px); max-width: calc(min(68dvh, 640px) * 9 / 16); }

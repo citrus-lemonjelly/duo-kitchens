@@ -1,6 +1,6 @@
 // Sorting pasted captions into ingredients and steps.
 import { describe, expect, it } from 'vitest';
-import { isVideoLink, sortCaption } from './caption';
+import { isVideoLink, readsCaption, sortCaption } from './caption';
 
 describe('sorting a pasted caption', () => {
   it('reads headings, bullets, numbers, emoji and hashtags', () => {
@@ -84,5 +84,15 @@ describe('finding the link in pasted text', () => {
     expect(linkIn('tasty.co/recipe/pad-thai')).toBe('https://tasty.co/recipe/pad-thai');
     expect(linkIn('just some words')).toBeNull();
     expect(linkIn('')).toBeNull();
+  });
+});
+
+describe('reading a caption from a link', () => {
+  it('knows which links the reader can bring a caption in from', () => {
+    expect(readsCaption('https://www.instagram.com/reel/C9abcDEF12x/?igsh=xyz')).toBe(true);
+    expect(readsCaption('https://instagram.com/p/C9abcDEF12x')).toBe(true);
+    expect(readsCaption('https://www.instagram.com/somecook/')).toBe(false);
+    expect(readsCaption('https://www.tiktok.com/@a/video/123456789012')).toBe(false);
+    expect(readsCaption('not a link')).toBe(false);
   });
 });

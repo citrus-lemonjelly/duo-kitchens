@@ -190,3 +190,64 @@ export function safeRecipeUrl(input: string): URL | null {
   u.hash = '';
   return u;
 }
+
+// ---------- Instagram captions ----------
+// Instagram posts don't publish a recipe, and the post page itself asks you to log in. Its public
+// embed page (the same one the app's "Watch the video" player shows) carries the caption, so the
+// reader fetches that and hands the caption back for the phone to sort into ingredients and steps.
+
+export const CAPTION_LIMIT = 5000;
+
+/** instagram.com/p/CODE, /reel/CODE, /reels/CODE or /tv/CODE (sometimes after a username) → its embed page. */
+export function instagramEmbedUrl(u: URL): URL | null {
+  if (!/^(?:www\.|m\.)?instagram\.com$/i.test(u.hostname)) return null;
+  const parts = u.pathname.split('/').filter(Boolean);
+  const at = parts.findIndex((p) => ['p', 'reel', 'reels', 'tv'].includes(p));
+  const code = at >= 0 ? parts[at + 1] ?? '' : '';
+  if (!/^[A-Za-z0-9_-]{5,40}$/.test(code)) return null;
+  const kind = parts[at] === 'p' ? 'p' : parts[at] === 'tv' ? 'tv' : 'reel';
+  return new URL(`https://www.instagram.com/${kind}/${code}/embed/captioned/`);
+}
+
+/** The caption on an Instagram embed page, line breaks kept, or "" if there isn't one. */
+export function parseInstagramCaption(html: string): string {
+  const text = captionFromContext(html) || captionFromHtml(html);
+  return text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, CAPTION_LIMIT);
+}
+
+/** Videos carry the post's data as a JSON string ("contextJSON") with the exact caption text. */
+function captionFromContext(html: string): string {
+  const key = '"contextJSON":"';
+  const at = html.indexOf(key);
+  if (at < 0) return '';
+  const open = at + key.length - 1;
+  let end = -1;
+  for (let i = open + 1; i < html.length; i++) {
+    if (html[i] === '\\') i++;
+    else if (html[i] === '"') {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) return '';
+  try {
+    const ctx = JSON.parse(JSON.parse(html.slice(open, end + 1)) as string) as Record<string, unknown>;
+    const media = (ctx?.gql_data as Record<string, unknown> | undefined)?.shortcode_media as Record<string, unknown> | undefined;
+    const edges = (media?.edge_media_to_caption as { edges?: Array<{ node?: { text?: unknown } }> } | undefined)?.edges;
+    const t = edges?.[0]?.node?.text;
+    return typeof t === 'string' ? t : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Photo posts only have the caption as HTML: <div class="Caption"><a>username</a><br />...</div>. */
+function captionFromHtml(html: string): string {
+  const m = /<div class="Caption">([\s\S]*?)(?:<div class="CaptionComments">|<\/div>)/i.exec(html);
+  if (!m) return '';
+  const body = m[1]!.replace(/^\s*<a [^>]*class="CaptionUsername"[^>]*>[\s\S]*?<\/a>/i, '');
+  return decodeEntities(body.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, ''))
+    .split('\n')
+    .map((l) => l.replace(/[ \t\u00a0]+/g, ' ').trim())
+    .join('\n');
+}

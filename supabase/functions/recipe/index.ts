@@ -2,12 +2,15 @@
 // Browsers can't read other sites' pages directly, so the app asks this function to fetch the page
 // and pull out the recipe the site publishes for search engines (schema.org Recipe JSON-LD).
 //
+// Instagram posts are different: they publish no recipe, so the function reads the caption from the
+// post's public embed page instead and returns { caption }. The phone sorts it like a pasted caption.
+//
 // Only signed-in members of a kitchen can use it. It refuses links to private or local addresses,
 // checks every redirect the same way, stops after a few seconds, and reads at most 3 MB.
 //
 // Deploy:  supabase functions deploy recipe
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { isPrivateIp, parseRecipeHtml, safeRecipeUrl } from '../_shared/recipe.ts';
+import { instagramEmbedUrl, isPrivateIp, parseInstagramCaption, parseRecipeHtml, safeRecipeUrl } from '../_shared/recipe.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -113,15 +116,21 @@ Deno.serve(async (req) => {
     const start = typeof raw === 'string' ? safeRecipeUrl(raw) : null;
     if (!start) return reply({ error: 'bad_link' });
 
+    const ig = instagramEmbedUrl(start);
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
     let page: { html: string; url: URL };
     try {
-      page = await fetchPage(start, ctl.signal);
+      page = await fetchPage(ig ?? start, ctl.signal);
     } catch (e) {
       return reply({ error: e instanceof Refused ? e.message : 'fetch_failed' });
     } finally {
       clearTimeout(timer);
+    }
+
+    if (ig) {
+      const caption = parseInstagramCaption(page.html);
+      return reply(caption ? { caption, site: 'instagram.com' } : { error: 'no_caption' });
     }
 
     const recipe = parseRecipeHtml(page.html);

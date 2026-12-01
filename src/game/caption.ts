@@ -110,3 +110,25 @@ export function isVideoLink(link: string): boolean {
     return false;
   }
 }
+
+/** Instagram posts and reels: the reader can bring their caption in from just the link. */
+export function readsCaption(link: string): boolean {
+  try {
+    const u = new URL(link.trim());
+    if (!/^(?:www\.|m\.)?instagram\.com$/i.test(u.hostname)) return false;
+    const parts = u.pathname.split('/').filter(Boolean);
+    const at = parts.findIndex((p) => ['p', 'reel', 'reels', 'tv'].includes(p));
+    return at >= 0 && /^[A-Za-z0-9_-]{5,40}$/.test(parts[at + 1] ?? '');
+  } catch {
+    return false;
+  }
+}
+
+/** The reader brought a post's caption in, but there were no ingredients or steps in it to sort. */
+export class CaptionOnly extends Error {
+  readonly caption: string;
+  constructor(caption: string) {
+    super("Here's the post's caption, but it doesn't list ingredients or steps. Add what's missing, or write the recipe in the notes.");
+    this.caption = caption;
+  }
+}

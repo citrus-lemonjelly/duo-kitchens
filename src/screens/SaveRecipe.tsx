@@ -3,7 +3,7 @@
 // then give it a name and a cuisine.
 import { useMemo, useState } from 'react';
 import { dishKey } from '../game/book';
-import { CAPTION_MAX, isVideoLink, sortCaption } from '../game/caption';
+import { CAPTION_MAX, CaptionOnly, isVideoLink, readsCaption, sortCaption } from '../game/caption';
 import { linkIn } from '../game/finders';
 import { allCuisines, LIMITS } from '../game/rules';
 import type { RecipeCard } from '../game/types';
@@ -35,6 +35,27 @@ export function SaveRecipeForm({ cuisines, onDone }: { cuisines: string[]; onDon
     setHint('');
     const found = linkIn(t);
     const justLink = !!found && t.replace(found, '').trim().length < 8;
+    if (justLink && readsCaption(withScheme(found!))) {
+      // Instagram: the reader brings the caption in and it's sorted here.
+      setBusy(true);
+      setLink(found!);
+      try {
+        const { title, ...c } = await duo.importRecipe(withScheme(found!));
+        setCard(c);
+        if (!recipe.trim() && title) setRecipe(title.slice(0, LIMITS.recipe));
+        setText('');
+      } catch (e) {
+        if (e instanceof CaptionOnly) {
+          setText(e.caption.slice(0, CAPTION_MAX));
+          setHint(errText(e));
+        } else {
+          setText('');
+          setHint("Got the video, but couldn't read its caption. Paste the caption too if you'd like the ingredients and steps here.");
+        }
+      }
+      setBusy(false);
+      return;
+    }
     if (justLink && isVideoLink(found!)) {
       setLink(found!);
       setText('');
