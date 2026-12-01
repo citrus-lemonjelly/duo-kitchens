@@ -1,4 +1,5 @@
 import type { CoatId, CollarId, EyeId } from './cats';
+import type { Course } from './courses';
 
 /** Each kitchen has two cooks, 'a' and 'b'. */
 export type Slot = 'a' | 'b';
@@ -159,3 +160,26 @@ export interface Plan {
 }
 
 export type NewPlan = Pick<Plan, 'day' | 'cuisine' | 'recipe' | 'link' | 'card' | 'cook' | 'note'>;
+
+/** One dish on a dinner party menu, from the recipe book. */
+export interface MenuItem {
+  recipe: string;
+  cuisine: string;
+  course: Course;
+}
+
+/** A dinner party menu: a few dishes from the book, course by course, for a night with guests or a date. */
+export interface Menu {
+  id: string;
+  name: string;
+  /** The night it's for ("2026-12-24"), or null when it's an idea for some day. */
+  day: string | null;
+  /** How many people it's for: what the grocery list scales to. */
+  serves: number;
+  items: MenuItem[];
+  note: string;
+  addedBy: Slot;
+  addedAt: string;
+}
+
+export type NewMenu = Pick<Menu, 'name' | 'day' | 'serves' | 'items' | 'note'>;

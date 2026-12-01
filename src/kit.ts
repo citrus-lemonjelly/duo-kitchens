@@ -4,7 +4,7 @@ import type { Duo, DuoSnapshot } from './backend/types';
 import type { DraftPick, GameState, SealFields, Slot } from './game/types';
 import type { Role } from './game/cats';
 
-export type View = 'home' | 'pick' | 'seal' | 'envelope' | 'cook' | 'passport' | 'kitchen' | 'settings' | 'cats' | 'shop' | 'year' | 'book' | 'calendar' | 'groceries';
+export type View = 'home' | 'pick' | 'seal' | 'envelope' | 'cook' | 'passport' | 'kitchen' | 'settings' | 'cats' | 'shop' | 'year' | 'book' | 'calendar' | 'groceries' | 'menus' | 'cattery';
 
 export interface Kit {
   duo: Duo;

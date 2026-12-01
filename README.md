@@ -86,8 +86,13 @@ Notifications let the cook's phone buzz when the envelope is sealed, and the pic
 | Videos in the app, bringing a recipe into a stamp, step by step | `src/game/video.ts`, `src/ui/RecipeLink.tsx`, `src/ui/BringIn.tsx`, `src/ui/StepByStep.tsx` |
 | Dinner calendar, month tally, On this day | `src/game/calendar.ts`, `src/screens/Calendar.tsx` |
 | Course tags in the recipe book (kept out of the envelope) | `src/game/courses.ts`, `src/screens/Book.tsx` |
+| Dinner party menus ("Shop for it" scaled to the guests) | `src/screens/Menus.tsx`, `cleanMenu` in `src/game/rules.ts` |
+| What can we make? | `src/game/makeable.ts`, `src/ui/WhatCanWeMake.tsx` |
+| Save from the share sheet (`?save=` link from an iPhone Shortcut) | `src/handoff.ts`, `src/screens/Settings.tsx` |
+| Passport stickers, seasonal cat outfits, the chef's review reaction | `src/game/stickers.ts`, `src/ui/Stickers.tsx`, `src/ui/Cat.tsx`, `src/screens/Home.tsx` |
+| The Cattery (the cats' room and its unlocks) | `src/game/cattery.ts`, `src/screens/Cattery.tsx` |
 | Planning weeknight dinners (weekends stay envelopes; a Friday can be saved for one) | `src/screens/PlanDinner.tsx`, `cleanPlan` in `src/game/rules.ts` |
-| Shared grocery list (scaling, aisles, staples, sharing) | `src/game/grocery.ts`, `src/screens/Groceries.tsx`, `src/ui/AddToGroceries.tsx` |
+| Shared grocery list (scaling, aisles, staples, sharing, shop mode) | `src/game/grocery.ts`, `src/screens/Groceries.tsx`, `src/ui/AddToGroceries.tsx`, `src/ui/ShopMode.tsx` |
 | Offline support + notification display | `public/sw.js` |
 
 Each kitchen's game is one JSON document. Every save checks a version number, so if both phones save at once, the second one re-applies its change on top of the first instead of overwriting it. Finishing dinner saves the new state and the passport stamp together in one database call. Photos are shrunk on the phone before upload and kept in a private bucket that only your two accounts can read.

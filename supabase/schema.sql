@@ -540,3 +540,51 @@ begin
     alter publication supabase_realtime add table public.recipe_tags;
   end if;
 end $$;
+
+-- 0.10.0: dinner party menus. A few dishes from the recipe book, course by course, for a night
+-- with guests or a date night, and how many people it's for (what the grocery list scales to).
+create table if not exists public.menus (
+  id uuid primary key default gen_random_uuid(),
+  kitchen_id uuid not null references public.kitchens (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  day date,
+  serves int not null default 4 check (serves between 1 and 50),
+  items jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) between 1 and 20 and pg_column_size(items) < 16000),
+  note text not null default '' check (char_length(note) <= 200),
+  added_by text not null check (added_by in ('a', 'b')),
+  created_at timestamptz not null default now()
+);
+create index if not exists menus_kitchen_idx on public.menus (kitchen_id, created_at desc);
+
+alter table public.menus enable row level security;
+
+drop policy if exists "members read menus" on public.menus;
+create policy "members read menus" on public.menus
+  for select to authenticated using (public.is_member(kitchen_id));
+
+drop policy if exists "members add menus" on public.menus;
+create policy "members add menus" on public.menus
+  for insert to authenticated with check (
+    public.is_member(kitchen_id)
+    and added_by = (select m.slot from public.kitchen_members m where m.kitchen_id = menus.kitchen_id and m.user_id = auth.uid())
+  );
+
+drop policy if exists "members edit menus" on public.menus;
+create policy "members edit menus" on public.menus
+  for update to authenticated
+  using (public.is_member(kitchen_id))
+  with check (public.is_member(kitchen_id));
+
+drop policy if exists "members remove menus" on public.menus;
+create policy "members remove menus" on public.menus
+  for delete to authenticated using (public.is_member(kitchen_id));
+
+revoke all on public.menus from anon;
+
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'menus') then
+    alter publication supabase_realtime add table public.menus;
+  end if;
+end $$;

@@ -7,6 +7,20 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.10.0',
+    date: 'December 2026',
+    notes: [
+      'The Cattery: a new tab where your cats hang out in their own room. Tap a cat to say hi. Toys and furniture unlock as you cook (a cat tower, a window seat, a fishbowl, all the way up to a cat castle), and you pick the wallpaper.',
+      'Menus for dinner parties and date nights: pick an appetizer, entrée, side, dessert and drink from the book, then "Shop for it" puts the lot on the grocery list, scaled to how many are coming.',
+      'Shop mode: the grocery list full screen at the store, with big tick boxes. Ticked things drop to the bottom, the screen stays on, and you can put the aisles in your store’s order.',
+      '"What can we make?" in the recipe book: type what’s in the fridge and it finds dishes that use it up, with what else you’d need.',
+      'Cook night scales the recipe: set how many you’re cooking for and the amounts change, step by step included.',
+      'Save straight from Instagram or TikTok with an iPhone Shortcut in the share sheet. Settings shows how to set it up.',
+      'Passport stickers to earn, and the head chef cat reacts when your dinner gets a review.',
+      'The cats dress for the season: a scarf in the fall and a Santa hat in December. Turn it off in Settings.',
+    ],
+  },
+  {
     version: '0.9.0',
     date: 'December 2026',
     notes: [

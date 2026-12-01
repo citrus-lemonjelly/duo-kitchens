@@ -73,3 +73,29 @@ export function CalendarCat() {
     </span>
   );
 }
+
+/** The head chef beside a little chalkboard menu, a cake on the stand. */
+export function MenuCat() {
+  const { cat, base } = useCat('chef');
+  return (
+    <span className="art menu-cat" aria-hidden="true">
+      <svg className="art-back" viewBox="0 0 120 100" width="104" height="86">
+        <path className="a-leg" d="M66 92 l8 -60 M110 92 l-8 -60" />
+        <rect className="a-board-frame" x="60" y="10" width="54" height="60" rx="5" />
+        <rect className="a-board" x="65" y="15" width="44" height="50" rx="2" />
+        <text className="a-chalk-title" x="87" y="30" textAnchor="middle">menu</text>
+        <path className="a-chalk" d="M71 40 q8 -3 16 0 t16 0 M71 49 q6 -3 12 0 t12 0 M71 58 q9 -3 18 0" />
+        <path className="a-chalk-heart" d="M102 55 c-3 -3 -6 0 -4 3 l4 4 l4 -4 c2 -3 -1 -6 -4 -3 z" />
+      </svg>
+      <span className="art-cat" style={{ left: 2, top: 30 }}><CatFace cat={cat} size={52} hat /></span>
+      <svg className="art-front" viewBox="0 0 120 100" width="104" height="86">
+        <ellipse cx="50" cy="88" rx="7" ry="5" style={{ fill: base }} className="a-paw" />
+        <path className="a-stand" d="M28 92 h30 M43 92 v-8 M30 84 h26" />
+        <path className="a-cake" d="M32 84 v-12 h22 v12 z" />
+        <path className="a-icing" d="M32 72 h22 v4 q-3 3 -5 0 q-3 3 -6 0 q-3 3 -6 0 q-3 3 -5 0 z" />
+        <path className="a-candle" d="M43 72 v-7" />
+        <path className="a-flame" d="M43 64 q-3 -4 0 -8 q3 4 0 8 z" />
+      </svg>
+    </span>
+  );
+}

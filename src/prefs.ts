@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { normalizeCats } from './game/cats';
 import type { HouseCat } from './game/types';
+import { WALLS, type WallId } from './game/cattery';
 
 export type Theme = 'system' | 'light' | 'dark';
 export type Accent = 'rose' | 'plum' | 'terracotta' | 'lavender' | 'sky';
@@ -18,6 +19,14 @@ export interface Prefs {
   awake: boolean;
   /** The cook-night tip pointing at the lightbulb has been seen on this phone. */
   awakeTip: boolean;
+  /** The cats dress for the season: a scarf in the fall, a Santa hat in December. */
+  outfits: boolean;
+  /** Passport stickers this phone has already shown as new. */
+  stickersSeen: string[];
+  /** Stamps whose review the head chef has already reacted to on this phone. */
+  reacted: string[];
+  /** The cattery on this phone: the wallpaper, toys put away, and unlocks already seen. */
+  room: { wall: WallId; away: string[]; seen: string[] };
 }
 
 interface Tone {
@@ -34,7 +43,8 @@ export const ACCENTS: Record<Accent, { label: string; light: Tone; dark: Tone }>
 };
 
 const KEY = 'duo-kitchens-prefs';
-const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null, awake: true, awakeTip: false };
+const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null, awake: true, awakeTip: false, outfits: true, stickersSeen: [], reacted: [], room: { wall: 'rose', away: [], seen: [] } };
+const strings = (v: unknown, n: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, n) : []);
 const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
 
 function load(): Prefs {
@@ -49,6 +59,14 @@ function load(): Prefs {
       lastCats: Array.isArray(raw.lastCats) ? normalizeCats(raw.lastCats) : null,
       awake: raw.awake !== false,
       awakeTip: raw.awakeTip === true,
+      outfits: raw.outfits !== false,
+      stickersSeen: Array.isArray(raw.stickersSeen) ? raw.stickersSeen.filter((x): x is string => typeof x === 'string').slice(0, 100) : [],
+      room: {
+        wall: pick(raw.room?.wall, WALLS.map((w) => w.id), 'rose'),
+        away: strings(raw.room?.away, 40),
+        seen: strings(raw.room?.seen, 40),
+      },
+      reacted: Array.isArray(raw.reacted) ? raw.reacted.filter((x): x is string => typeof x === 'string').slice(-200) : [],
     };
   } catch {
     return DEFAULTS;

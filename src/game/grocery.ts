@@ -37,6 +37,7 @@ const COUNT_UNITS = new Set(['clove', 'can', 'jar', 'package', 'bunch', 'head', 
 const PLURAL: Record<string, string> = {
   cup: 'cups', clove: 'cloves', can: 'cans', jar: 'jars', package: 'packages', bunch: 'bunches', pint: 'pints', quart: 'quarts',
   slice: 'slices', stick: 'sticks', sprig: 'sprigs', head: 'heads', piece: 'pieces', fillet: 'fillets', handful: 'handfuls',
+  pinch: 'pinches', dash: 'dashes',
 };
 const PREP = /\b(?:fresh(?:ly)?|large|small|medium|big|chopped|diced|minced|sliced|grated|shredded|crushed|finely|roughly|thinly|peeled|boneless|skinless|ripe|cooked|uncooked|raw|whole|halved|quartered|cubed|packed|heaping|level|about|approx(?:imately)?|optional|extra|plus more|to taste|for serving|for garnish)\b/g;
 
@@ -77,10 +78,12 @@ export function ingredientKey(name: string): string {
 }
 
 /** Reads "1 1/2 lb chicken thighs, diced" into an amount, a unit and the ingredient. */
+const QTY_RE = new RegExp(`^(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?\\s*${FRAC}?|${FRAC})(?:\\s*(?:-|–|to)\\s*(?:\\d+(?:\\.\\d+)?(?:/\\d+)?|${FRAC}))?\\s*`);
+
 export function parseIngredient(line: string): Parsed {
   let s = line.replace(/\s+/g, ' ').trim();
   let qty: number | null = null;
-  const q = s.match(new RegExp(`^(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?\\s*${FRAC}?|${FRAC})(?:\\s*(?:-|–|to)\\s*(?:\\d+(?:\\.\\d+)?(?:/\\d+)?|${FRAC}))?\\s*`));
+  const q = s.match(QTY_RE);
   if (q) {
     qty = num(q[1]!);
     s = s.slice(q[0].length);
@@ -189,15 +192,29 @@ export interface GroceryList {
 /** A line of the master list. `own` is the row id of something you added yourself. */
 export type MasterLine = Omit<ListLine, 'aisle'> & { own?: string };
 
+/** Every aisle in the order the list shows them, unless your store's order says otherwise. */
+export const ALL_AISLES: MasterAisle[] = [...AISLES, OTHER_AISLE];
+
+/** Your store's aisle order: known aisles only, each once, with any missing ones added at the end. */
+export function cleanAisleOrder(v: unknown): MasterAisle[] {
+  const arr = Array.isArray(v) ? v.filter((x): x is MasterAisle => ALL_AISLES.includes(x as MasterAisle)) : [];
+  const seen = [...new Set(arr)];
+  return [...seen, ...ALL_AISLES.filter((a) => !seen.includes(a))];
+}
+
 /** The one list you shop from: the recipes' lines and your own items, together by aisle. */
-export function masterList(list: GroceryList, own: Array<{ id: string; text: string; done: boolean }>): Array<{ aisle: MasterAisle; lines: MasterLine[] }> {
+export function masterList(
+  list: GroceryList,
+  own: Array<{ id: string; text: string; done: boolean }>,
+  order: MasterAisle[] = ALL_AISLES,
+): Array<{ aisle: MasterAisle; lines: MasterLine[] }> {
   const by = new Map<MasterAisle, MasterLine[]>();
   for (const g of list.aisles) by.set(g.aisle, [...g.lines]);
   for (const x of own) {
     const a = ownAisle(x.text);
     by.set(a, [...(by.get(a) ?? []), { key: x.id, text: x.text, was: null, from: [], done: x.done, own: x.id }]);
   }
-  return ([...AISLES, OTHER_AISLE] as MasterAisle[]).filter((a) => by.get(a)?.length).map((a) => ({ aisle: a, lines: by.get(a)! }));
+  return cleanAisleOrder(order).filter((a) => by.get(a)?.length).map((a) => ({ aisle: a, lines: by.get(a)! }));
 }
 
 /** The marks on list lines, by line key: in the basket, already at home, and staples you've run out of. */
@@ -238,6 +255,52 @@ function pluralize(name: string): string {
 
 const roundFor = (qty: number, unit: string | null) =>
   !unit || COUNT_UNITS.has(unit) ? Math.max(1, Math.ceil(qty - 1e-6)) : Math.max(0.25, Math.round(qty * 4) / 4);
+
+/**
+ * One ingredient line, scaled for cook night: "1 1/2 lb chicken thighs, diced" × 2 → "3 lb chicken thighs, diced".
+ * Lines without an amount ("salt to taste") stay as they are.
+ */
+export function scaleIngredient(line: string, factor: number): string {
+  if (!Number.isFinite(factor) || factor <= 0 || Math.abs(factor - 1) < 1e-9) return line;
+  const s = line.replace(/\s+/g, ' ').trim();
+  const q = s.match(QTY_RE);
+  let qty: number | null = null;
+  let rest = s;
+  if (q) {
+    qty = num(q[1]!);
+    rest = s.slice(q[0].length);
+  } else {
+    const a = s.match(/^(?:a|an|one)\s+/i);
+    if (!a) return line;
+    qty = 1;
+    rest = s.slice(a[0].length);
+  }
+  if (qty == null || !Number.isFinite(qty)) return line;
+  const size = rest.match(/^\([^)]*\)\s*/)?.[0] ?? ''; // "1 (14 oz) can" keeps its size note
+  rest = rest.slice(size.length);
+  let unit: string | null = null;
+  const u = rest.match(/^([A-Za-z]+)\.?(?:\s+|$)/);
+  if (u && UNITS[u[1]!.toLowerCase()] && u[1] !== 'c') {
+    unit = UNITS[u[1]!.toLowerCase()]!;
+    rest = rest.slice(u[0].length);
+  }
+  const raw = qty * factor;
+  // Cooking, not shopping: whole things to the nearest half, grams and millilitres to whole numbers
+  // (fives once they're bigger), and cups and spoons to the nearest kitchen fraction.
+  const metric = unit === 'g' || unit === 'ml';
+  const scaled = !unit || COUNT_UNITS.has(unit)
+    ? Math.max(0.5, Math.round(raw * 2) / 2)
+    : metric ? Math.max(1, raw > 20 ? Math.round(raw / 5) * 5 : Math.round(raw)) : Math.max(0.25, raw);
+  // Fix the name's number when it changes ("1 avocado" → "2 avocados", "2 eggs" → "1 egg") when there's no unit.
+  if (!unit) {
+    const [head, ...tail] = rest.split(',');
+    const name = head!.trim();
+    const fixed = scaled > 1 && qty <= 1 ? pluralize(name) : scaled <= 1 && qty > 1 ? name.replace(/([A-Za-z]+)$/, (w) => singular(w)) : name;
+    rest = [fixed, ...tail].join(',');
+  }
+  const unitText = !unit ? '' : scaled > 1 && PLURAL[unit] ? PLURAL[unit]! : unit;
+  return [fmtQty(scaled), size.trim(), unitText, rest].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+}
 
 /** Offered in Settings as a start; nothing is a staple until someone adds it. */
 export const SUGGESTED_STAPLES = ['salt', 'black pepper', 'olive oil', 'vegetable oil', 'butter', 'sugar', 'flour', 'soy sauce', 'garlic'];

@@ -1,10 +1,11 @@
-// The Recipes tab has three pages: the book, the dinner calendar and the shared grocery list.
+// The Recipes tab has four pages: the book, the dinner calendar, the shared grocery list and menus.
 import { useKit, type View } from '../kit';
 
 const PAGES: Array<{ id: View; label: string }> = [
   { id: 'book', label: 'Recipes' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'groceries', label: 'Groceries' },
+  { id: 'menus', label: 'Menus' },
 ];
 
 export function RecipesNav({ on }: { on: View }) {

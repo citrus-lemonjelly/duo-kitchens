@@ -2,15 +2,16 @@
 // or "On this day"; the list scales each to how many you're cooking for, adds up what matches, and
 // sorts everything by aisle, your own items included. Both phones see the same list and ticks as
 // they happen, so you can split up in the shop.
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { plansAhead } from '../game/calendar';
 import { buildList, masterList, parseServes, shareText, type ListRecipe, type Marks, type MasterLine, type ShareOptions } from '../game/grocery';
 import type { GroceryRow } from '../game/types';
 import { errText, useKit } from '../kit';
 import { BasketCat } from '../ui/Art';
-import { CloseIcon, PlusIcon } from '../ui/icons';
+import { CartIcon, CloseIcon, PlusIcon } from '../ui/icons';
 import { COOKING_FOR } from '../ui/AddToGroceries';
 import { RecipesNav, Stepper } from '../ui/RecipesNav';
+import { loadAisleOrder, ShopMode } from '../ui/ShopMode';
 
 const SHARE_KEY = 'duo-share-options';
 const SHARE_DEFAULT: ShareOptions = { ticked: false, from: true, aisles: true };
@@ -91,6 +92,9 @@ export function GroceriesScreen() {
   const [opts, setOpts] = useState<ShareOptions>(loadShare);
   const [confirm, setConfirm] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [shopping, setShopping] = useState(false);
+  const [order, setOrder] = useState(loadAisleOrder);
+  const closeShop = useCallback(() => setShopping(false), []);
 
   useEffect(() => {
     try { localStorage.setItem(SHARE_KEY, JSON.stringify(opts)); } catch { /* private mode */ }
@@ -111,7 +115,7 @@ export function GroceriesScreen() {
     const rs: ListRecipe[] = rows.filter((g) => g.kind === 'recipe').map((g) => ({ id: g.id, title: g.text, ingredients: g.ingredients, makes: g.makes, servings: g.servings }));
     return buildList(rs, marks, rows.filter((g) => g.kind === 'staple').map((g) => g.text));
   }, [rows]);
-  const master = useMemo(() => masterList(list, extras.map((x) => ({ id: x.id, text: x.text, done: x.done }))), [list, extras]);
+  const master = useMemo(() => masterList(list, extras.map((x) => ({ id: x.id, text: x.text, done: x.done })), order), [list, extras, order]);
 
   // Planned dinners in the next week that have a recipe and aren't on the list yet.
   const onList = new Set(recipes.map((r) => r.text.toLowerCase()));
@@ -170,6 +174,7 @@ export function GroceriesScreen() {
   }
 
   const mark = (kind: 'got' | 'have' | 'need', key: string, on: boolean) => void act(duo.markGrocery(kind, key, on));
+  const tick = (l: MasterLine) => (l.own ? void act(duo.updateGrocery(l.own, { done: !l.done })) : mark('got', l.key, !l.done));
 
   return (
     <>
@@ -196,6 +201,9 @@ export function GroceriesScreen() {
           <h2 className="grow">The list</h2>
           {!empty && <span className="small muted" role="status">{done} of {total} in the basket</span>}
         </div>
+        {!empty && (
+          <button type="button" className="btn shop-btn" onClick={() => setShopping(true)}><CartIcon />At the store? Shop mode</button>
+        )}
 
         <form className="g-add" onSubmit={(e) => void addOwn(e)}>
           <label className="vh" htmlFor="g-own">Add to the list</label>
@@ -237,12 +245,12 @@ export function GroceriesScreen() {
                 {g.lines.map((l) =>
                   l.own ? (
                     <Line
-                      key={l.key} l={l} showFrom={showFrom} onTick={() => void act(duo.updateGrocery(l.own!, { done: !l.done }))}
+                      key={l.key} l={l} showFrom={showFrom} onTick={() => tick(l)}
                       side={{ label: 'Remove', aria: `Remove ${l.text}`, run: () => void act(duo.removeGrocery(l.own!)) }}
                     />
                   ) : (
                     <Line
-                      key={l.key} l={l} showFrom={showFrom} onTick={() => mark('got', l.key, !l.done)}
+                      key={l.key} l={l} showFrom={showFrom} onTick={() => tick(l)}
                       side={l.done ? undefined : { label: 'Have it', aria: `Already have ${l.text}`, run: () => mark('have', l.key, true) }}
                     />
                   ),
@@ -292,6 +300,7 @@ export function GroceriesScreen() {
         ) : null}
       </section>
 
+      {shopping && <ShopMode aisles={master} order={order} onOrder={setOrder} onTick={tick} onClose={closeShop} />}
       {!empty && (
         <section className="g-share" aria-label="Share the list">
           <div className="row" style={{ gap: 8 }}>

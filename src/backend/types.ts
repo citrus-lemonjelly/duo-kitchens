@@ -1,5 +1,5 @@
 import type { Course, CourseTags } from '../game/courses';
-import type { Entry, GameState, GroceryPatch, GroceryRow, NewGrocery, NewPlan, NewSaved, Plan, RecipeCard, SavedRecipe, Slot } from '../game/types';
+import type { Entry, GameState, GroceryPatch, GroceryRow, Menu, NewGrocery, NewMenu, NewPlan, NewSaved, Plan, RecipeCard, SavedRecipe, Slot } from '../game/types';
 
 export type Phase = 'loading' | 'signed-out' | 'recovery' | 'no-kitchen' | 'ready' | 'error';
 
@@ -17,6 +17,7 @@ export interface DuoSnapshot {
   plans: Plan[];
   /** Course tags for the recipe book, by dish key. */
   tags: CourseTags;
+  menus: Menu[];
   inviteCode: string | null;
   /** False until the second person has joined with the invite code. */
   partnerJoined: boolean;
@@ -73,6 +74,9 @@ export interface Duo {
   removePlan(id: string): Promise<void>;
   /** Tags a dish in the recipe book (appetizer, entrée...). An empty list means no courses. */
   tagDish(dish: string, courses: Course[]): Promise<void>;
+  /** Saves a dinner party menu (a new one, or changes to `id`). Resolves its id. */
+  saveMenu(menu: NewMenu, id?: string): Promise<string>;
+  removeMenu(id: string): Promise<void>;
   /** Deletes a stamp and its photo for good. */
   removeEntry(entryId: string): Promise<void>;
   photoUrl(path: string): Promise<string | null>;
@@ -94,10 +98,14 @@ export interface Duo {
 }
 
 export function emptySnapshot(phase: Phase): DuoSnapshot {
-  return { phase, me: null, game: null, entries: [], saved: [], groceries: [], plans: [], tags: {}, inviteCode: null, partnerJoined: false, email: null, error: null };
+  return { phase, me: null, game: null, entries: [], saved: [], groceries: [], plans: [], tags: {}, menus: [], inviteCode: null, partnerJoined: false, email: null, error: null };
 }
 
 export const byNewest = (x: Entry, y: Entry) => (x.cookedAt < y.cookedAt ? 1 : x.cookedAt > y.cookedAt ? -1 : 0);
 export const savedNewest = (x: SavedRecipe, y: SavedRecipe) => (x.savedAt < y.savedAt ? 1 : x.savedAt > y.savedAt ? -1 : 0);
 export const groceryOldest = (x: GroceryRow, y: GroceryRow) => (x.addedAt < y.addedAt ? -1 : x.addedAt > y.addedAt ? 1 : 0);
 export const planByDay = (x: Plan, y: Plan) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0);
+
+/** Menus for a night come first, soonest first; ideas for some day after, newest first. */
+export const menuOrder = (x: Menu, y: Menu) =>
+  x.day && y.day ? (x.day < y.day ? -1 : x.day > y.day ? 1 : 0) : x.day ? -1 : y.day ? 1 : x.addedAt < y.addedAt ? 1 : -1;

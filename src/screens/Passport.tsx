@@ -1,5 +1,6 @@
 // Every dinner you've cooked, stamped, with a photo of the plate, the picker's review, and the
 // recipe kept so it can be cooked again.
+import { StickerSheet } from '../ui/Stickers';
 import { useEffect, useState, type ReactNode } from 'react';
 import { afterStampRemoved, isOffMenu, LIMITS, neverBeen, other } from '../game/rules';
 import type { Entry, RecipeCard } from '../game/types';
@@ -326,6 +327,7 @@ export function PassportScreen() {
           <Cat role="guard" size={60} />
         </section>
       )}
+      <StickerSheet entries={es} />
       {es.length === 0 ? (
         <div className="card center">
           <Cat role="chef" size={84} hat />

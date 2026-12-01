@@ -36,6 +36,12 @@ export const KitchenIcon = () => (
     <path d="M4 17h16M12 7V5M10 5h4" />
   </svg>
 );
+export const CatteryIcon = () => (
+  <svg aria-hidden="true" width={24} height={24} viewBox="0 0 24 24" {...line}>
+    <path d="M5 19c-1-3-1-7 0-10L4 4l4.5 3a8 8 0 0 1 7 0L20 4l-1 5c1 3 1 7 0 10z" />
+    <path d="M9.5 13h.01M14.5 13h.01M11 16q1 1 2 0" />
+  </svg>
+);
 export const CameraIcon = () => (
   <svg aria-hidden="true" width={34} height={34} viewBox="0 0 24 24" {...line} strokeWidth={1.8}>
     <path d="M4 8h3l2-3h6l2 3h3v11H4z" />

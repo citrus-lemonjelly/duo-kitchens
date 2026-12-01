@@ -7,6 +7,7 @@ import {
   ALL_RECIPES, bookCuisines, buildBook, filterBook, type BookItem, type BookQuery, type BookSort, type PawFilter, type Shelf,
 } from '../game/book';
 import { COURSES, courseLabel, isCourse, isDinner, type Course } from '../game/courses';
+import { clearFocusDish, peekFocusDish, peekSharedLink, takeSharedLink } from '../handoff';
 import { errText, useKit } from '../kit';
 import { AddToGroceries } from '../ui/AddToGroceries';
 import { BookCat } from '../ui/Art';
@@ -15,6 +16,7 @@ import { Paw, PlusIcon } from '../ui/icons';
 import { RecipesNav } from '../ui/RecipesNav';
 import { Paws, RecipeView, useCookAgain } from './Passport';
 import { SaveRecipeForm } from './SaveRecipe';
+import { WhatCanWeMake } from '../ui/WhatCanWeMake';
 
 const KEY = 'duo-book-query';
 
@@ -107,7 +109,7 @@ function Page({ it, open, toggle }: { it: BookItem; open: boolean; toggle: () =>
   }
 
   return (
-    <article className={`book-page${open ? ' open' : ''}${it.times ? '' : ' to-try'}`}>
+    <article className={`book-page${open ? ' open' : ''}${it.times ? '' : ' to-try'}`} id={`page-${it.key}`}>
       <button type="button" className="book-head" aria-expanded={open} aria-controls={id} onClick={toggle}>
         <span className="grow stack tight">
           <span className="eyebrow">{it.cuisine}{it.courses.length > 0 && !(it.courses.length === 1 && it.courses[0] === 'entree' && it.times > 0) ? ` · ${it.courses.map(courseLabel).join(', ')}` : ''}</span>
@@ -170,13 +172,21 @@ function Page({ it, open, toggle }: { it: BookItem; open: boolean; toggle: () =>
 export function BookScreen() {
   const { snap, name, me, them } = useKit();
   const [q, setQ] = useState<BookQuery>(loadQuery);
-  const [open, setOpen] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  // A dish handed over from a menu or "What can we make?", and a link shared in from another app.
+  const [focus] = useState(peekFocusDish);
+  const [shared] = useState(peekSharedLink);
+  useEffect(() => {
+    clearFocusDish();
+    takeSharedLink();
+  }, []);
+  const [open, setOpen] = useState<string | null>(focus);
+  const [adding, setAdding] = useState(!!shared);
   const [more, setMore] = useState(false);
   const book = useMemo(() => buildBook(snap.entries, snap.saved, snap.tags), [snap.entries, snap.saved, snap.tags]);
   const cuisines = useMemo(() => bookCuisines(book), [book]);
   // A remembered cuisine that's no longer in the book (its stamp was removed) shouldn't hide everything.
-  const query = cuisines.some((c) => c.key === q.cuisine) ? q : { ...q, cuisine: '' };
+  const base = focus ? { ...ALL_RECIPES, sort: q.sort } : q;
+  const query = cuisines.some((c) => c.key === base.cuisine) ? base : { ...base, cuisine: '' };
   const shown = useMemo(() => filterBook(book, query), [book, query]);
   const filtered = query.text.trim() !== '' || query.cuisine !== '' || query.paws !== 'all' || query.shelf !== 'all' || query.course !== '';
   // How many of the tucked-away filters are on, for the Filters button.
@@ -187,8 +197,20 @@ export function BookScreen() {
   useEffect(() => {
     try { localStorage.setItem(KEY, JSON.stringify(q)); } catch { /* private mode */ }
   }, [q]);
+  useEffect(() => {
+    if (!focus) return;
+    setQ((x) => ({ ...ALL_RECIPES, sort: x.sort }));
+    window.setTimeout(() => document.getElementById(`page-${focus}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  }, [focus]);
 
   const set = (patch: Partial<BookQuery>) => setQ((x) => ({ ...x, ...patch }));
+
+  /** Opens one dish's page, clearing filters so it shows. */
+  function jump(key: string) {
+    setQ((x) => ({ ...ALL_RECIPES, sort: x.sort }));
+    setOpen(key);
+    window.setTimeout(() => document.getElementById(`page-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  }
 
   function saved(key: string | null) {
     setAdding(false);
@@ -208,7 +230,7 @@ export function BookScreen() {
   );
   const nav = <RecipesNav on="book" />;
   const form = adding
-    ? <SaveRecipeForm cuisines={cuisines.map((c) => c.label)} onDone={saved} />
+    ? <SaveRecipeForm cuisines={cuisines.map((c) => c.label)} onDone={saved} initial={shared ?? undefined} />
     : <button type="button" className="btn ghost small save-btn" onClick={() => setAdding(true)}><PlusIcon />Save a recipe to try</button>;
 
   if (!book.length) {
@@ -239,6 +261,7 @@ export function BookScreen() {
       {head}
       {nav}
       {form}
+      {!adding && <WhatCanWeMake book={book} onOpen={jump} />}
 
       <div className="seg shelf-seg" role="group" aria-label="Shelf">
         {SHELVES.map((s) => <button key={s.id} type="button" aria-pressed={q.shelf === s.id} onClick={() => set({ shelf: s.id })}>{s.label}</button>)}

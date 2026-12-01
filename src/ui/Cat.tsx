@@ -1,6 +1,8 @@
 // The kitchen cats. Every cat shares one face drawing; coat, eye and collar presets colour it in.
 // Screens ask for a job (head chef, dice roller, envelope guard) and get whichever cat holds it.
 import { createContext, useContext, useId } from 'react';
+import { usePrefs } from '../prefs';
+import { seasonOutfit, type Outfit } from '../game/stickers';
 import { catForRole, DEFAULT_CATS, type CoatId, type CollarId, type EyeId, type Role } from '../game/cats';
 import type { HouseCat } from '../game/types';
 
@@ -165,7 +167,17 @@ function Points({ c }: { c: Coat }) {
 const MARKS: Record<Pattern, (p: { c: Coat }) => React.ReactNode> = { patches: Patches, tabby: Tabby, solid: Solid, tuxedo: Tuxedo, points: Points };
 
 /** Draws one cat. */
-export function CatFace({ cat, size = 64, hat = false, sleepy = false, className }: { cat: HouseCat; size?: number; hat?: boolean; sleepy?: boolean; className?: string }) {
+export function CatFace({ cat, size = 64, hat = false, sleepy = false, className, outfit }: {
+  cat: HouseCat;
+  size?: number;
+  hat?: boolean;
+  sleepy?: boolean;
+  className?: string;
+  /** Leave it out for the season's outfit (if this phone has them on); null for none. */
+  outfit?: Outfit;
+}) {
+  const prefs = usePrefs();
+  const wear = outfit !== undefined ? outfit : prefs.outfits ? seasonOutfit(new Date()) : null;
   const c = COATS[cat.coat] ?? COATS['orange-tabby'];
   const eye = EYES[cat.eyes] ?? EYES.gold;
   const collar = COLLARS[cat.collar]?.color ?? null;
@@ -173,7 +185,7 @@ export function CatFace({ cat, size = 64, hat = false, sleepy = false, className
   const Marks = MARKS[c.pattern];
   const dark = c.base === '#2B2523';
   return (
-    <svg className={`cat${className ? ` ${className}` : ''}`} viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={cat.name + (hat ? ' in a chef hat' : '') + (sleepy ? ', napping' : '')}>
+    <svg className={`cat${className ? ` ${className}` : ''}`} style={{ overflow: 'visible' }} viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={cat.name + (hat ? ' in a chef hat' : wear === 'santa' ? ' in a Santa hat' : '') + (wear === 'scarf' ? ' in a scarf' : '') + (sleepy ? ', napping' : '')}>
       <defs>
         <clipPath id={clip}>
           <path d={HEAD} />
@@ -197,7 +209,16 @@ export function CatFace({ cat, size = 64, hat = false, sleepy = false, className
       <path d="M90 140 Q100 136 110 140 Q109 148 100 152 Q91 148 90 140 Z" fill={c.nose} stroke={c.noseLine} strokeWidth={2.5} strokeLinejoin="round" />
       <path d="M100 152 v4 M100 156 q-6 7 -13 3 M100 156 q6 7 13 3" stroke={dark && c.pattern === 'solid' ? '#9A8A86' : OL} strokeWidth={3} strokeLinecap="round" fill="none" />
       <path d="M62 152 h-36 M62 160 l-34 8 M138 152 h36 M138 160 l34 8" stroke={dark ? '#D8CCC8' : '#8A6A60'} strokeWidth={2.5} strokeLinecap="round" opacity={0.75} fill="none" />
-      {collar && (
+      {wear === 'scarf' && (
+        <g className="outfit-scarf">
+          <path d="M50 166 Q100 200 150 166" stroke="#4A2C22" strokeWidth={22} strokeLinecap="round" fill="none" />
+          <path d="M50 166 Q100 200 150 166" stroke="#E7A9B8" strokeWidth={17} strokeLinecap="round" fill="none" />
+          <path d="M62 176 l4 -9 M78 184 l3 -10 M96 188 l1 -10 M114 186 l-1 -10 M131 180 l-3 -10" stroke="#B24C66" strokeWidth={3.5} strokeLinecap="round" />
+          <path d="M126 180 l14 30 l14 -6 l-10 -28 z" fill="#E7A9B8" stroke="#4A2C22" strokeWidth={4} strokeLinejoin="round" />
+          <path d="M138 206 l2 6 M145 203 l2 6 M151 200 l2 6" stroke="#B24C66" strokeWidth={3} strokeLinecap="round" />
+        </g>
+      )}
+      {collar && wear !== 'scarf' && (
         <>
           <path d="M60 172 Q100 194 140 172" stroke={collar} strokeWidth={10} strokeLinecap="round" fill="none" />
           <circle cx={78} cy={181} r={2} fill="#FFFFFF" />
@@ -205,6 +226,13 @@ export function CatFace({ cat, size = 64, hat = false, sleepy = false, className
           <circle cx={100} cy={190} r={7} fill="#E2B84C" stroke={OL} strokeWidth={2} />
           <path d="M96 192 h8" stroke={OL} strokeWidth={1.5} />
         </>
+      )}
+      {wear === 'santa' && !hat && (
+        <g className="outfit-santa">
+          <path d="M58 62 Q66 18 112 10 Q150 6 170 34 Q150 26 136 30 Q146 44 142 62 Z" fill="#C8475E" stroke={OL} strokeWidth={5} strokeLinejoin="round" />
+          <rect x={48} y={54} width={104} height={20} rx={10} fill="#FFFBF7" stroke={OL} strokeWidth={5} />
+          <circle cx={170} cy={36} r={12} fill="#FFFBF7" stroke={OL} strokeWidth={5} />
+        </g>
       )}
       {hat && (
         <>

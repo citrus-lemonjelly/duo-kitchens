@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import type { Duo } from './backend/types';
 import { other } from './game/rules';
 import type { DraftPick, GameState, SealFields, Slot } from './game/types';
+import { peekSharedLink } from './handoff';
 import { EMPTY_SEAL, KitContext, type Kit, type View } from './kit';
 import { AuthScreen, RecoveryScreen } from './screens/Auth';
 import { CookScreen } from './screens/Cook';
@@ -20,12 +21,15 @@ import { CatsScreen } from './screens/Cats';
 import { SettingsScreen } from './screens/Settings';
 import { BookScreen } from './screens/Book';
 import { CalendarScreen } from './screens/Calendar';
+import { MenusScreen } from './screens/Menus';
 import { GroceriesScreen } from './screens/Groceries';
 import { ShopScreen } from './screens/Shop';
 import { YearScreen } from './screens/Year';
 import { TimerDock } from './ui/TimerDock';
 import { Cat, CatsContext } from './ui/Cat';
-import { BookIcon, HomeIcon, KitchenIcon, Leaf, PassportIcon, Paw } from './ui/icons';
+import { BookIcon, CatteryIcon, HomeIcon, KitchenIcon, Leaf, PassportIcon, Paw } from './ui/icons';
+import { CatteryScreen } from './screens/Cattery';
+import { progressOf, unlockedItems } from './game/cattery';
 import { UpdateBanner } from './ui/UpdateBanner';
 
 /** Tells you what your partner just did, the moment it syncs. */
@@ -134,6 +138,8 @@ export function App({ duo }: { duo: Duo }) {
     if (game && JSON.stringify(game.cats) !== JSON.stringify(prefs.lastCats)) setPrefs({ lastCats: game.cats });
   }, [game, prefs.lastCats]);
   const unseenNews = prefs.seenVersion !== LATEST;
+  // Something new to put out in the cattery.
+  const catteryNews = unlockedItems(progressOf(snap.entries)).some((id) => !prefs.room.seen.includes(id));
 
   // The app badge on the home screen icon, where supported: something is waiting for you.
   const waiting = !!game && !!me && ((!game.round && game.nextPicker === me) || (game.round?.status === 'sealed' && game.round.cook === me));
@@ -170,6 +176,12 @@ export function App({ duo }: { duo: Duo }) {
     </>
   );
 
+  // A recipe shared in with the "Save to Duo Kitchens" Shortcut: open the book, ready to save it.
+  const ready = snap.phase === 'ready' && !!game && !!me;
+  useEffect(() => {
+    if (ready && peekSharedLink()) go('book');
+  }, [ready, go]);
+
   const withCats = (node: ReactNode) => <CatsContext.Provider value={cats}>{node}</CatsContext.Provider>;
   if (snap.phase === 'loading') return withCats(<Loading />);
   if (snap.phase === 'error') return withCats(<Problem message={snap.error} />);
@@ -197,6 +209,8 @@ export function App({ duo }: { duo: Duo }) {
     book: <BookScreen />,
     calendar: <CalendarScreen />,
     groceries: <GroceriesScreen />,
+    menus: <MenusScreen />,
+    cattery: <CatteryScreen />,
   };
 
   const r = game.round;
@@ -207,7 +221,8 @@ export function App({ duo }: { duo: Duo }) {
       also: ['pick', 'seal', 'envelope', 'cook', 'shop', ...(prevRef.current === 'home' && view === 'settings' ? (['settings'] as View[]) : [])],
     },
     { id: 'passport', label: 'Passport', icon: <PassportIcon />, dot: false, also: ['year'] },
-    { id: 'book', label: 'Recipes', icon: <BookIcon />, dot: false, also: ['calendar', 'groceries'] },
+    { id: 'book', label: 'Recipes', icon: <BookIcon />, dot: false, also: ['calendar', 'groceries', 'menus'] },
+    { id: 'cattery', label: 'Cattery', icon: <CatteryIcon />, dot: catteryNews, also: [] },
     { id: 'kitchen', label: 'Kitchen', icon: <KitchenIcon />, dot: !snap.partnerJoined || unseenNews, also: [...(prevRef.current === 'home' && view === 'settings' ? [] : (['settings'] as View[])), 'cats'] },
   ];
 

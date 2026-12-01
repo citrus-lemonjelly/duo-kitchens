@@ -1,7 +1,7 @@
 // "Save a recipe": put a recipe on the book's "Want to try" shelf without cooking it first.
 // Paste a recipe page link (read by the importer) or a video caption (sorted on the phone),
 // then give it a name and a cuisine.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { dishKey } from '../game/book';
 import { COURSES, type Course } from '../game/courses';
 import { CAPTION_MAX, CaptionOnly, isVideoLink, readsCaption, sortCaption } from '../game/caption';
@@ -12,7 +12,7 @@ import { errText, useKit } from '../kit';
 
 const withScheme = (s: string) => (/^https?:\/\//i.test(s) ? s : `https://${s}`);
 
-export function SaveRecipeForm({ cuisines, onDone }: { cuisines: string[]; onDone: (key: string | null) => void }) {
+export function SaveRecipeForm({ cuisines, onDone, initial }: { cuisines: string[]; onDone: (key: string | null) => void; initial?: string }) {
   const { duo, game, say } = useKit();
   const [text, setText] = useState('');
   const [recipe, setRecipe] = useState('');
@@ -86,6 +86,16 @@ export function SaveRecipeForm({ cuisines, onDone }: { cuisines: string[]; onDon
     if (!recipe.trim() && sorted.title) setRecipe(sorted.title.slice(0, LIMITS.recipe));
     setText('');
   }
+
+  // Shared in from another app: read it straight away.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!initial || started.current) return;
+    started.current = true;
+    setText(initial.slice(0, CAPTION_MAX));
+    void read(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
 
   async function paste() {
     setErr('');

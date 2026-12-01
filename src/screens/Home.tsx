@@ -7,7 +7,8 @@ import { DEFAULT_CATS } from '../game/cats';
 import { initials, shoppingOpen, shoppingOpens, weekStreak, wildAvailable } from '../game/rules';
 import { useKit } from '../kit';
 import { recapSeason, recapYear } from '../game/year';
-import { usePrefs } from '../prefs';
+import { setPrefs, usePrefs } from '../prefs';
+import type { Entry } from '../game/types';
 import { Cat, NapCat, PeekCat, useCats } from '../ui/Cat';
 import { CartIcon, GearIcon, Paw } from '../ui/icons';
 import { Notation } from '../ui/Notation';
@@ -204,6 +205,46 @@ function usePrompt() {
   return null;
 }
 
+/** What the head chef says about a review of your cooking. */
+function reactionLine(e: Entry, reviewer: string, chefCat: string): string {
+  const dish = e.recipe || `${e.cuisine} dinner`;
+  if (e.rating === 5) return `Five paws from ${reviewer} for your ${dish}! ${chefCat} is doing a little victory loaf.`;
+  if (e.rating === 4) return `Four paws for your ${dish}. ${chefCat} is purring approvingly.`;
+  if (e.rating === 3) return `Three paws for your ${dish}. ${chefCat} says every great chef has a solid night.`;
+  return `${reviewer} gave your ${dish} ${e.rating} ${e.rating === 1 ? 'paw' : 'paws'}. ${chefCat} is licking a paw thoughtfully. Next weekend's yours.`;
+}
+
+/** The head chef reacts once to a fresh review of a dinner you cooked. */
+function Reaction() {
+  const { snap, me, name, go, setHighlight } = useKit();
+  const { chef } = useCats();
+  const prefs = usePrefs();
+  const now = Date.now();
+  const reviewed = snap.entries.filter((e) => e.chef === me && e.rating != null);
+  const e = reviewed.find((x) => !prefs.reacted.includes(x.id) && now - new Date(x.cookedAt).getTime() < 21 * 86_400_000);
+  if (!e) return null;
+  // Dismissing covers every review so far, so old ones never pile up.
+  const done = () => setPrefs({ reacted: [...new Set([...prefs.reacted, ...reviewed.map((x) => x.id)])].slice(-200) });
+  const happy = (e.rating ?? 0) >= 4;
+  return (
+    <section className={`ruled reaction${happy ? ' happy' : ''}`} aria-label="A new review">
+      <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+        <span className="reaction-cat"><Cat role="chef" size={64} hat /></span>
+        <div className="grow stack tight">
+          <span className="hand">{name(e.picker)} reviewed your dinner</span>
+          <Paws n={e.rating ?? 0} size={18} />
+          <span className="small">{reactionLine(e, name(e.picker), chef.name)}</span>
+          {e.note.trim() && <span className="reaction-note">"{e.note.trim()}"</span>}
+        </div>
+      </div>
+      <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+        <button type="button" className="linkish" onClick={() => { done(); setHighlight(e.id); go('passport'); }}>See the stamp</button>
+        <button type="button" className="btn small" onClick={done}>{happy ? 'Purr' : 'Thanks'}</button>
+      </div>
+    </section>
+  );
+}
+
 /** Tonight's planned dinner, or the next one this week. */
 function NextUp() {
   const { snap, name, me, go } = useKit();
@@ -304,6 +345,7 @@ export function HomeScreen() {
         <div className="stub"><span>Wild card</span><strong>{wildOk ? 'Unused' : 'Used'}</strong></div>
         <div className="stub"><span>Streak</span><strong>{streak ? `${streak} ${streak === 1 ? 'weekend' : 'weekends'}` : 'Starts now'}</strong></div>
       </div>
+      <Reaction />
       {prompt ?? <DiceNote />}
       <NextUp />
       <OnThisDay />

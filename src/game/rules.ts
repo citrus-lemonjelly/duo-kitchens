@@ -1,7 +1,8 @@
 // The game's rules as pure functions: each takes the current state and returns the next one,
 // or throws a RuleError with a sentence that can be shown to the player as-is.
 import { cleanCat, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
-import type { DraftPick, Entry, GameState, GroceryKind, GroceryPatch, GroceryRow, HouseCat, NewEntry, NewGrocery, NewPlan, NewSaved, Plan, RecipeCard, Round, SavedRecipe, SealFields, Slot } from './types';
+import { isCourse } from './courses';
+import type { DraftPick, Entry, GameState, GroceryKind, GroceryPatch, GroceryRow, HouseCat, Menu, MenuItem, NewEntry, NewGrocery, NewMenu, NewPlan, NewSaved, Plan, RecipeCard, Round, SavedRecipe, SealFields, Slot } from './types';
 
 export const BASE_CUISINES = [
   'Mexican', 'Thai', 'Japanese', 'Indian', 'Greek', 'French', 'Korean', 'Moroccan',
@@ -500,4 +501,44 @@ export function normalizePlan(raw: Partial<Plan>): Plan | null {
     addedBy: raw.addedBy === 'b' ? 'b' : 'a',
     addedAt: str(raw.addedAt) || new Date(0).toISOString(),
   };
+}
+
+// ---------- Dinner party menus ----------
+export const MENU_MAX_ITEMS = 20;
+
+function cleanMenuItems(v: unknown): MenuItem[] {
+  const out: MenuItem[] = [];
+  for (const x of Array.isArray(v) ? v : []) {
+    if (!x || typeof x !== 'object') continue;
+    const o = x as Record<string, unknown>;
+    const recipe = cleanLine(o.recipe, LIMITS.recipe);
+    if (!recipe) continue;
+    const cuisine = cleanLine(o.cuisine, LIMITS.cuisine);
+    if (out.some((i) => i.recipe.toLowerCase() === recipe.toLowerCase() && i.cuisine.toLowerCase() === cuisine.toLowerCase())) continue;
+    out.push({ recipe, cuisine, course: isCourse(o.course) ? o.course : 'entree' });
+    if (out.length >= MENU_MAX_ITEMS) break;
+  }
+  return out;
+}
+
+/** A menu before it's saved: a name, at least one dish, and how many it's for. */
+export function cleanMenu(raw: Partial<NewMenu>): NewMenu {
+  const name = cleanLine(raw.name, 60);
+  if (!name) throw new RuleError('Give the menu a name, like "Date night" or "Friendsgiving".');
+  const items = cleanMenuItems(raw.items);
+  if (!items.length) throw new RuleError('Add at least one dish to the menu.');
+  const day = raw.day && parseDay(raw.day) ? String(raw.day) : null;
+  const n = Math.round(Number(raw.serves));
+  return { name, day, serves: Number.isFinite(n) ? Math.min(50, Math.max(1, n)) : 4, items, note: cleanLine(raw.note, LIMITS.note) };
+}
+
+/** A menu read back from storage. */
+export function normalizeMenu(raw: Partial<Menu>): Menu | null {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string') return null;
+  try {
+    const c = cleanMenu(raw);
+    return { ...c, id: raw.id, addedBy: raw.addedBy === 'b' ? 'b' : 'a', addedAt: str(raw.addedAt) || new Date(0).toISOString() };
+  } catch {
+    return null;
+  }
 }

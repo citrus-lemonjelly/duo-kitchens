@@ -110,6 +110,11 @@ function Appearance() {
         label="Animations" value={prefs.motion} onChange={(motion) => setPrefs({ motion })}
         options={[['full', 'Full'], ['reduced', 'Calm']]}
       />
+      <Seg<'on' | 'off'>
+        label="Seasonal outfits for the cats" value={prefs.outfits ? 'on' : 'off'} onChange={(v) => setPrefs({ outfits: v === 'on' })}
+        options={[['on', 'On'], ['off', 'Off']]}
+      />
+      <p className="small muted" style={{ marginTop: -6 }}>A scarf in the fall, a Santa hat in December.</p>
     </section>
   );
 }
@@ -210,6 +215,55 @@ function WhatsNew() {
   );
 }
 
+/** How to set up "Save to Duo Kitchens" in the iPhone share sheet with a Shortcut. */
+function ShareShortcut() {
+  const { say } = useKit();
+  const [open, setOpen] = useState(false);
+  const address = `${location.origin}${location.pathname}?save=`;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(address);
+      say('Copied. Paste it into the Text action.', 'chef');
+    } catch {
+      say("Couldn't copy it. Press and hold the address to copy it.", 'dice');
+    }
+  }
+  return (
+    <section className="card" aria-labelledby="share-h">
+      <h3 id="share-h">Save from Instagram or TikTok</h3>
+      <p className="small muted">
+        Add "Save to Duo Kitchens" to your iPhone's share sheet. Then on any post tap Share, pick it, and the recipe opens in the book
+        ready to save, caption and all. Set it up once on each phone; it takes about two minutes.
+      </p>
+      <button type="button" className="btn ghost small" aria-expanded={open} onClick={() => setOpen(!open)} style={{ alignSelf: 'flex-start' }}>
+        {open ? 'Hide the steps' : 'Show me how'}
+      </button>
+      {open && (
+        <div className="stack rise" style={{ gap: 10 }}>
+          <ol className="steps-list">
+            <li>Open the <b>Shortcuts</b> app and tap <b>+</b>. Name the shortcut <b>Save to Duo Kitchens</b>.</li>
+            <li>Tap the <b>ⓘ</b> button and turn on <b>Show in Share Sheet</b>. Tap Done.</li>
+            <li>Search for the action <b>URL Encode</b> and add it. It encodes the <b>Shortcut Input</b>.</li>
+            <li>Add a <b>Text</b> action. Paste this address into it, then tap just after <b>save=</b> and pick the variable <b>URL Encoded Text</b>:</li>
+          </ol>
+          <div className="share-address">
+            <code>{address}</code>
+            <button type="button" className="btn small" onClick={() => void copy()}>Copy</button>
+          </div>
+          <ol className="steps-list" start={5}>
+            <li>Add the action <b>Open URLs</b>. That's it.</li>
+            <li>In Instagram tap Share, then <b>Share to...</b>; in TikTok tap Share, then <b>More</b>. Pick <b>Save to Duo Kitchens</b>.</li>
+          </ol>
+          <p className="small muted">
+            The shortcut opens Duo Kitchens in Safari, which keeps its own sign-in. Sign in there once; after that, anything you save shows up
+            in the book on both phones.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function SettingsScreen() {
   const { duo, snap, me, name } = useKit();
   const cloud = duo.kind === 'cloud';
@@ -220,6 +274,7 @@ export function SettingsScreen() {
         <h1>Settings</h1>
       </div>
       <Appearance />
+      {cloud && <ShareShortcut />}
       <Staples />
       {cloud && <Notifications />}
       <WhatsNew />
