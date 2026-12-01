@@ -7,11 +7,17 @@ export const COAT_IDS = [
   'black', 'gray', 'white', 'cream', 'tuxedo', 'siamese',
 ] as const;
 export const EYE_IDS = ['gold', 'green', 'sage', 'amber', 'copper', 'blue'] as const;
-export const COLLAR_IDS = ['none', 'pink', 'berry', 'sky', 'lavender'] as const;
+export const COLLAR_IDS = ['none', 'pink', 'berry', 'sky', 'lavender', 'peach', 'plum', 'caramel', 'cream'] as const;
+/** What hangs on the collar, or how it's tied. */
+export const CHARM_IDS = ['tag', 'bell', 'bow', 'heart', 'flower', 'pearls', 'bandana'] as const;
+/** A cat's own hat. The head chef swaps it for the chef hat at work. */
+export const HAT_IDS = ['none', 'beret', 'bow', 'flowers', 'beanie', 'party', 'crown', 'sunhat', 'witch'] as const;
 
 export type CoatId = (typeof COAT_IDS)[number];
 export type EyeId = (typeof EYE_IDS)[number];
 export type CollarId = (typeof COLLAR_IDS)[number];
+export type CharmId = (typeof CHARM_IDS)[number];
+export type HatId = (typeof HAT_IDS)[number];
 
 export const MAX_CATS = 3;
 export const CAT_NAME_MAX = 16;
@@ -54,6 +60,9 @@ export function cleanCat(raw: unknown, i: number): HouseCat | null {
     coat: oneOf(COAT_IDS, c.coat, 'orange-tabby'),
     eyes: oneOf(EYE_IDS, c.eyes, 'gold'),
     collar: oneOf(COLLAR_IDS, c.collar, 'none'),
+    // Kept only when set, so cats saved before hats and charms look the same.
+    ...(c.charm && c.charm !== 'tag' && CHARM_IDS.includes(c.charm as CharmId) ? { charm: c.charm as CharmId } : {}),
+    ...(c.hat && c.hat !== 'none' && HAT_IDS.includes(c.hat as HatId) ? { hat: c.hat as HatId } : {}),
   };
 }
 

@@ -7,6 +7,17 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.11.0',
+    date: 'December 2026',
+    notes: [
+      'Hats for the cats: a beret, a big bow, a flower crown, a beanie, a party hat, a crown, a sun hat and a witch hat. The head chef still wears the chef hat at work.',
+      'Collar charms: a name tag, bell, bow, heart, flower, pearls or a bandana, and four new collar colours.',
+      'The cats in the Cattery have proper bodies now: coat markings, a curled tail and paws with toe beans. Whoever is on the cushion curls up asleep.',
+      'More for the Cattery: a cardboard box, a cat bed, a wall shelf and a floor lamp to unlock. Pick the floor, the rug and cushion colours, and the view out the window. You can choose where each cat sits, too.',
+      'Fixed: a collar colour you picked was hidden under the fall scarf. The scarf now takes the collar’s colour, and the cat editor shows cats without seasonal outfits.',
+    ],
+  },
+  {
     version: '0.10.0',
     date: 'December 2026',
     notes: [

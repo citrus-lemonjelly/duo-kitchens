@@ -1,4 +1,4 @@
-import type { CoatId, CollarId, EyeId } from './cats';
+import type { CharmId, CoatId, CollarId, EyeId, HatId } from './cats';
 import type { Course } from './courses';
 
 /** Each kitchen has two cooks, 'a' and 'b'. */
@@ -11,6 +11,10 @@ export interface HouseCat {
   coat: CoatId;
   eyes: EyeId;
   collar: CollarId;
+  /** What's on the collar: a tag (the default), a bell, a bow... */
+  charm?: CharmId;
+  /** Their own hat, if any. */
+  hat?: HatId;
 }
 
 export interface Lifeline {

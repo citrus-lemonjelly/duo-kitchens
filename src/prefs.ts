@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { normalizeCats } from './game/cats';
 import type { HouseCat } from './game/types';
-import { WALLS, type WallId } from './game/cattery';
+import { FLOORS, SOFT_IDS, VIEWS, WALLS, type FloorId, type SoftId, type ViewId, type WallId } from './game/cattery';
 
 export type Theme = 'system' | 'light' | 'dark';
 export type Accent = 'rose' | 'plum' | 'terracotta' | 'lavender' | 'sky';
@@ -26,7 +26,17 @@ export interface Prefs {
   /** Stamps whose review the head chef has already reacted to on this phone. */
   reacted: string[];
   /** The cattery on this phone: the wallpaper, toys put away, and unlocks already seen. */
-  room: { wall: WallId; away: string[]; seen: string[] };
+  room: {
+    wall: WallId;
+    floor: FloorId;
+    rug: SoftId;
+    cushion: SoftId;
+    view: ViewId;
+    /** A favourite spot for each cat, by cat id. */
+    seats: Record<string, string>;
+    away: string[];
+    seen: string[];
+  };
 }
 
 interface Tone {
@@ -43,7 +53,7 @@ export const ACCENTS: Record<Accent, { label: string; light: Tone; dark: Tone }>
 };
 
 const KEY = 'duo-kitchens-prefs';
-const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null, awake: true, awakeTip: false, outfits: true, stickersSeen: [], reacted: [], room: { wall: 'rose', away: [], seen: [] } };
+const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null, awake: true, awakeTip: false, outfits: true, stickersSeen: [], reacted: [], room: { wall: 'rose', floor: 'wood', rug: 'pink', cushion: 'pink', view: 'season', seats: {}, away: [], seen: [] } };
 const strings = (v: unknown, n: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, n) : []);
 const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
 
@@ -63,6 +73,13 @@ function load(): Prefs {
       stickersSeen: Array.isArray(raw.stickersSeen) ? raw.stickersSeen.filter((x): x is string => typeof x === 'string').slice(0, 100) : [],
       room: {
         wall: pick(raw.room?.wall, WALLS.map((w) => w.id), 'rose'),
+        floor: pick(raw.room?.floor, FLOORS.map((f) => f.id), 'wood'),
+        rug: pick(raw.room?.rug, SOFT_IDS, 'pink'),
+        cushion: pick(raw.room?.cushion, SOFT_IDS, 'pink'),
+        view: pick(raw.room?.view, VIEWS.map((v) => v.id), 'season'),
+        seats: raw.room?.seats && typeof raw.room.seats === 'object'
+          ? Object.fromEntries(Object.entries(raw.room.seats).filter(([k, v]) => typeof v === 'string' && k.length <= 40).slice(0, 6))
+          : {},
         away: strings(raw.room?.away, 40),
         seen: strings(raw.room?.seen, 40),
       },

@@ -5,8 +5,8 @@ import { earnedStickers } from './stickers';
 import type { Entry } from './types';
 
 export type RoomItemId =
-  | 'cushion' | 'yarn' | 'mouse' | 'post' | 'rug' | 'tower' | 'feather'
-  | 'window-seat' | 'painting' | 'lights' | 'pumpkin' | 'fishbowl' | 'castle';
+  | 'cushion' | 'yarn' | 'mouse' | 'post' | 'box' | 'rug' | 'tower' | 'feather' | 'lamp'
+  | 'window-seat' | 'bed' | 'painting' | 'shelves' | 'lights' | 'pumpkin' | 'fishbowl' | 'castle';
 
 export interface RoomItem {
   id: RoomItemId;
@@ -46,11 +46,15 @@ export const ROOM_ITEMS: RoomItem[] = [
   { id: 'yarn', name: 'Ball of yarn', need: 'Ready from the start', unlocked: () => true },
   { id: 'mouse', name: 'Toy mouse', need: 'Stamp your first dinner', unlocked: (p) => p.stamps >= 1 },
   { id: 'post', name: 'Scratching post', need: 'Stamp 2 dinners', unlocked: (p) => p.stamps >= 2 },
+  { id: 'box', name: 'Cardboard box', need: 'Stamp 3 dinners', unlocked: (p) => p.stamps >= 3 },
   { id: 'rug', name: 'Round rug', need: 'Cook 3 different cuisines', unlocked: (p) => p.cuisines >= 3 },
   { id: 'tower', name: 'Cat tower', need: 'Stamp 4 dinners', unlocked: (p) => p.stamps >= 4 },
   { id: 'feather', name: 'Feather wand', need: 'Earn the Wild thing sticker', unlocked: has('wild') },
+  { id: 'lamp', name: 'Floor lamp', need: 'Earn the Solo chef sticker', unlocked: has('solo') },
   { id: 'window-seat', name: 'Window seat', need: 'Earn the Five paws sticker', unlocked: has('five-paws') },
+  { id: 'bed', name: 'Cat bed', need: 'Earn the Kind words sticker', unlocked: has('kind-words') },
   { id: 'painting', name: 'Postmark painting', need: 'Earn the Food photographers sticker', unlocked: has('photos') },
+  { id: 'shelves', name: 'Wall shelf', need: 'Earn the Tag team sticker', unlocked: has('tag-team') },
   { id: 'lights', name: 'String lights', need: 'Earn the Busy month sticker', unlocked: has('busy-month') },
   { id: 'pumpkin', name: 'Little pumpkin', need: 'Earn the Sweater weather sticker', unlocked: has('fall') },
   { id: 'fishbowl', name: 'Fishbowl', need: 'Stamp 10 dinners', unlocked: (p) => p.stamps >= 10 },
@@ -74,22 +78,75 @@ export function nextUnlock(p: Progress): RoomItem | null {
   return ROOM_ITEMS.find((i) => !i.unlocked(p)) ?? null;
 }
 
-/** What's out in the room: everything unlocked that hasn't been put away. The castle replaces the tower. */
+/** What's out in the room: everything unlocked that hasn't been put away. The castle replaces the tower, the bed the cushion. */
 export function roomItems(p: Progress, away: string[]): Set<RoomItemId> {
   const out = new Set(unlockedItems(p).filter((id) => !away.includes(id)));
   if (out.has('castle')) out.delete('tower');
+  if (out.has('bed')) out.delete('cushion');
   return out;
 }
 
-export type Spot = 'tower' | 'window' | 'cushion' | 'rug' | 'floor-a' | 'floor-b';
+export type Spot = 'tower' | 'shelf' | 'window' | 'cushion' | 'box' | 'rug' | 'floor-a' | 'floor-b';
 
-/** Where each cat sits, best spots first: up high, by the window, on the cushion, then the floor. */
-export function catSpots(items: Set<RoomItemId>, cats: number): Spot[] {
+export const SPOT_LABEL: Record<Spot, string> = {
+  tower: 'Top of the tower', shelf: 'The wall shelf', window: 'The window seat', cushion: 'The cushion or bed',
+  box: 'In the box', rug: 'On the rug', 'floor-a': 'By the door', 'floor-b': 'On the floor',
+};
+
+/** The spots there are, given what's out, best first: up high, by the window, cosy, then the floor. */
+export function openSpots(items: Set<RoomItemId>): Spot[] {
   const spots: Spot[] = [];
   if (items.has('tower') || items.has('castle')) spots.push('tower');
+  if (items.has('shelves')) spots.push('shelf');
   if (items.has('window-seat')) spots.push('window');
-  if (items.has('cushion')) spots.push('cushion');
+  if (items.has('cushion') || items.has('bed')) spots.push('cushion');
+  if (items.has('box')) spots.push('box');
   if (items.has('rug')) spots.push('rug');
   spots.push('floor-a', 'floor-b');
-  return spots.slice(0, cats);
+  return spots;
 }
+
+/**
+ * Where each cat sits. A cat with a favourite spot gets it if it's out and nobody has it yet;
+ * the rest take the best spots left.
+ */
+export function catSpots(items: Set<RoomItemId>, cats: number, seats: Array<string | undefined> = []): Spot[] {
+  const open = openSpots(items);
+  const out: Array<Spot | null> = Array.from({ length: cats }, () => null);
+  const taken = new Set<Spot>();
+  seats.slice(0, cats).forEach((s, i) => {
+    if (s && open.includes(s as Spot) && !taken.has(s as Spot)) {
+      out[i] = s as Spot;
+      taken.add(s as Spot);
+    }
+  });
+  const left = open.filter((s) => !taken.has(s));
+  return out.map((s) => s ?? left.shift() ?? 'floor-b');
+}
+
+/** Choices for the room that are always there: floors, colours for the rug and cushion, and the view. */
+export const FLOORS = [
+  { id: 'wood', name: 'Honey wood' },
+  { id: 'tiles', name: 'Rose tiles' },
+  { id: 'latte', name: 'Latte boards' },
+] as const;
+export type FloorId = (typeof FLOORS)[number]['id'];
+
+export const SOFT = {
+  pink: { name: 'Pink', main: '#F2CBD4', deep: '#D88FA2' },
+  lavender: { name: 'Lavender', main: '#E2D6F0', deep: '#B9A2D8' },
+  peach: { name: 'Peach', main: '#F8D9C4', deep: '#E0A57C' },
+  latte: { name: 'Latte', main: '#EBD9C6', deep: '#C9A88A' },
+  sky: { name: 'Sky', main: '#D7E6F3', deep: '#9CC0E2' },
+} as const;
+export type SoftId = keyof typeof SOFT;
+export const SOFT_IDS = Object.keys(SOFT) as SoftId[];
+
+export const VIEWS = [
+  { id: 'season', name: 'This season' },
+  { id: 'blossoms', name: 'Blossoms' },
+  { id: 'sunny', name: 'Sunny day' },
+  { id: 'night', name: 'Starry night' },
+  { id: 'snow', name: 'Snow' },
+] as const;
+export type ViewId = (typeof VIEWS)[number]['id'];

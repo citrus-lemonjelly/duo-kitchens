@@ -1,34 +1,46 @@
 // The Cattery tab: the kitchen's cats hanging out in their own room. Tap a cat to say hi. Toys
-// and furniture unlock as you cook, and you choose what's out and the wallpaper.
-import { useEffect, useId, useMemo, useState } from 'react';
+// and furniture unlock as you cook; the wallpaper, floor, colours, view and who sits where are
+// yours to choose on each phone.
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import {
-  catSpots, nextUnlock, progressOf, ROOM_ITEMS, roomItems, unlockedItems, WALLS,
-  type Progress, type RoomItemId, type Spot, type WallId,
+  catSpots, FLOORS, nextUnlock, openSpots, progressOf, ROOM_ITEMS, roomItems, SOFT, SOFT_IDS, SPOT_LABEL, unlockedItems, VIEWS, WALLS,
+  type FloorId, type Progress, type RoomItemId, type SoftId, type Spot, type ViewId, type WallId,
 } from '../game/cattery';
 import { seasonOutfit } from '../game/stickers';
 import type { HouseCat } from '../game/types';
 import { useKit } from '../kit';
-import { getPrefs, setPrefs, usePrefs } from '../prefs';
-import { CatFace, COATS, useCats } from '../ui/Cat';
+import { getPrefs, setPrefs, usePrefs, type Prefs } from '../prefs';
+import { CatFigure, useCats } from '../ui/Cat';
 
 const OL = '#4A2C22';
+const SCALE = 0.29;
 
-/** Where each spot is in the room (the cat's middle, and where it sits). */
+/** Where each spot is in the room: the cat's middle, and the line it sits on. */
 const SPOT_AT: Record<Spot, { x: number; y: number }> = {
   tower: { x: 300, y: 78 },
-  window: { x: 73, y: 126 },
-  cushion: { x: 80, y: 236 },
-  rug: { x: 178, y: 244 },
-  'floor-a': { x: 150, y: 252 },
-  'floor-b': { x: 212, y: 256 },
+  shelf: { x: 226, y: 152 },
+  window: { x: 73, y: 124 },
+  cushion: { x: 80, y: 238 },
+  box: { x: 222, y: 262 },
+  rug: { x: 172, y: 250 },
+  'floor-a': { x: 150, y: 256 },
+  'floor-b': { x: 196, y: 262 },
+};
+
+/** Where a cat is, said in a sentence: "Cleo is on top of the tower". */
+const SPOT_WHERE: Record<Spot, string> = {
+  tower: 'on top of the tower', shelf: 'up on the wall shelf', window: 'in the window seat', cushion: 'curled up on the cushion',
+  box: 'in the box', rug: 'on the rug', 'floor-a': 'by the door', 'floor-b': 'on the floor',
 };
 
 function lineFor(cat: HouseCat, spot: Spot, items: Set<RoomItemId>, k: number): string {
   const n = cat.name;
   const here: Record<Spot, string> = {
     tower: `${n} has claimed the top of the tower. Nobody else is allowed up.`,
+    shelf: `${n} is up on the shelf, judging everyone below.`,
     window: `${n} is watching the birds. Very important work.`,
-    cushion: `${n} is napping on the cushion. Do not disturb.`,
+    cushion: `${n} is napping. Do not disturb.`,
+    box: `${n} is in the box. If it fits, it sits.`,
     rug: `${n} is rolling around on the rug for no reason.`,
     'floor-a': `${n} is waiting by the door in case dinner is early.`,
     'floor-b': `${n} would like to remind you it's almost snack time.`,
@@ -38,7 +50,7 @@ function lineFor(cat: HouseCat, spot: Spot, items: Set<RoomItemId>, k: number): 
     items.has('yarn') ? `${n} is guarding the yarn. It's theirs now.` : `${n} purrs.`,
     items.has('fishbowl') ? `${n} has been staring at the fish for an hour.` : `${n} blinks slowly. That's a cat "I love you".`,
     items.has('mouse') ? `${n} caught the toy mouse. Again.` : `${n} wants to know what's for dinner.`,
-    `${n} knocked something off a shelf. Unrelated, probably.`,
+    cat.hat ? `${n} would like everyone to notice the hat.` : `${n} knocked something off a shelf. Unrelated, probably.`,
   ];
   return more[k % more.length]!;
 }
@@ -77,52 +89,113 @@ function WallPattern({ id, wall }: { id: string; wall: WallId }) {
   );
 }
 
-function RoomCat({ cat, spot, sleepy, hop, onTap }: { cat: HouseCat; spot: Spot; sleepy: boolean; hop: boolean; onTap: () => void }) {
+function Floor({ floor }: { floor: FloorId }) {
+  if (floor === 'tiles') {
+    const tiles: ReactNode[] = [];
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 15; c++) {
+      if ((r + c) % 2) tiles.push(<rect key={`${r}-${c}`} x={c * 24} y={190 + r * 18} width={24} height={18} fill="#EEC4CE" />);
+    }
+    return <g><rect y={190} width={360} height={90} fill="#FBEEF1" />{tiles}</g>;
+  }
+  if (floor === 'latte') {
+    return (
+      <g>
+        <rect y={190} width={360} height={90} fill="#EAD7C0" />
+        <path d="M0 208 H360 M0 226 H360 M0 244 H360 M0 262 H360 M30 190 v18 M150 190 v18 M270 190 v18 M90 208 v18 M210 208 v18 M330 208 v18 M40 226 v18 M160 226 v18 M280 226 v18 M100 244 v18 M220 244 v18 M340 244 v18 M50 262 v18 M170 262 v18 M290 262 v18" stroke="#D2B595" strokeWidth={1.5} />
+      </g>
+    );
+  }
+  return (
+    <g>
+      <rect y={190} width={360} height={90} fill="#DDBA94" />
+      <path d="M0 212 H360 M0 236 H360 M0 260 H360 M60 190 v22 M180 190 v22 M300 190 v22 M120 212 v24 M240 212 v24 M40 236 v24 M160 236 v24 M280 236 v24 M90 260 v20 M210 260 v20 M330 260 v20" stroke="#C49B76" strokeWidth={1.5} />
+    </g>
+  );
+}
+
+const dots = (pts: number[][], r: number, fill: string) => <g fill={fill}>{pts.map(([cx, cy]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />)}</g>;
+
+/** What's outside the window. */
+function View({ view }: { view: ViewId }) {
+  const season = seasonOutfit(new Date());
+  const v = view === 'season' ? (season === 'santa' ? 'snow' : season === 'scarf' ? 'leaves' : 'blossoms') : view;
+  const sky = v === 'night' ? '#4C5384' : v === 'snow' ? '#E3ECF5' : '#D7E6F3';
+  return (
+    <g>
+      <rect x={28} y={30} width={90} height={92} rx={6} fill={sky} />
+      {v === 'snow' && dots([[44, 48], [70, 60], [98, 44], [56, 84], [88, 96], [104, 74], [40, 106], [62, 40], [108, 104]], 2.6, '#FFFFFF')}
+      {v === 'snow' && <path d="M30 112 q22 -10 44 0 t44 0 v10 h-88 z" fill="#FFFFFF" />}
+      {v === 'leaves' && <g fill="#D98A4E">{[[48, 52], [92, 66], [62, 96], [106, 98]].map(([cx, cy]) => <path key={`${cx}`} d={`M${cx} ${cy} q-2 -8 6 -9 q1 8 -6 9 z`} />)}</g>}
+      {v === 'blossoms' && (
+        <g>
+          <path d="M28 52 Q60 60 86 46 M60 56 q8 10 4 22" stroke="#8A5532" strokeWidth={3} fill="none" strokeLinecap="round" />
+          {dots([[50, 50], [70, 54], [84, 44], [64, 76], [40, 58]], 5, '#F2B6C6')}
+          {dots([[50, 50], [70, 54], [84, 44], [64, 76], [40, 58]], 1.8, '#FFF3F6')}
+          {dots([[98, 92], [106, 70]], 3, '#F2B6C6')}
+        </g>
+      )}
+      {v === 'sunny' && (
+        <g>
+          <circle cx={96} cy={52} r={11} fill="#F6D58A" />
+          <path d="M40 84 q6 -10 16 -6 q6 -8 14 0 q8 0 8 8 h-38 z" fill="#FFFFFF" />
+        </g>
+      )}
+      {v === 'night' && (
+        <g>
+          <path d="M98 44 a12 12 0 1 0 8 20 a10 10 0 1 1 -8 -20 z" fill="#FFF3C4" />
+          {dots([[44, 48], [66, 40], [52, 76], [84, 90], [104, 102], [40, 100], [76, 62]], 1.6, '#FFF3C4')}
+        </g>
+      )}
+    </g>
+  );
+}
+
+function RoomCat({ cat, spot, hop, onTap }: { cat: HouseCat; spot: Spot; hop: boolean; onTap: () => void }) {
   const { x, y } = SPOT_AT[spot];
-  const base = (COATS[cat.coat] ?? COATS['orange-tabby']).base;
+  const loaf = spot === 'cushion';
   return (
     <g
       className={`room-cat${hop ? ' hop' : ''}`} role="button" tabIndex={0} aria-label={`Say hi to ${cat.name}`}
       onClick={onTap} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } }}
     >
-      <path d={`M${x + 16} ${y - 8} q22 -2 18 -26`} stroke={OL} strokeWidth={9} fill="none" strokeLinecap="round" />
-      <path d={`M${x + 16} ${y - 8} q22 -2 18 -26`} stroke={base} strokeWidth={5} fill="none" strokeLinecap="round" />
-      <ellipse cx={x} cy={y - 15} rx={23} ry={17} fill={base} stroke={OL} strokeWidth={2.5} />
-      <g transform={`translate(${x - 27} ${y - 64})`}>
-        <CatFace cat={cat} size={54} sleepy={sleepy} />
+      <g transform={`translate(${x - 120 * SCALE} ${y - 300 * SCALE}) scale(${SCALE})`}>
+        <CatFigure cat={cat} pose={loaf ? 'loaf' : 'sit'} />
       </g>
-      <ellipse cx={x - 9} cy={y - 2} rx={6.5} ry={4} fill={base} stroke={OL} strokeWidth={2} />
-      <ellipse cx={x + 9} cy={y - 2} rx={6.5} ry={4} fill={base} stroke={OL} strokeWidth={2} />
     </g>
   );
 }
 
-function Room({ items, wall, cats, onCat, hop }: { items: Set<RoomItemId>; wall: WallId; cats: HouseCat[]; onCat: (i: number, s: Spot) => void; hop: number | null }) {
+function Room({ items, prefs, cats, spots, onCat, hop }: {
+  items: Set<RoomItemId>;
+  prefs: Prefs['room'] & { wall: WallId };
+  cats: HouseCat[];
+  spots: Spot[];
+  onCat: (i: number, s: Spot) => void;
+  hop: number | null;
+}) {
   const pat = `wall-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const season = seasonOutfit(new Date());
-  const spots = catSpots(items, cats.length);
   const castle = items.has('castle');
   const tall = castle || items.has('tower');
+  const rug = SOFT[prefs.rug];
+  const soft = SOFT[prefs.cushion];
+  const inBox = spots.indexOf('box');
   return (
     <svg className="cattery-svg" viewBox="0 0 360 280" role="img" aria-label="The cats' room">
-      <defs><WallPattern id={pat} wall={wall} /></defs>
+      <defs><WallPattern id={pat} wall={prefs.wall} /></defs>
       <rect width={360} height={190} fill={`url(#${pat})`} />
-      <rect y={190} width={360} height={90} fill="#DDBA94" />
-      <path d="M0 212 H360 M0 236 H360 M0 260 H360 M60 190 v22 M180 190 v22 M300 190 v22 M120 212 v24 M240 212 v24 M40 236 v24 M160 236 v24 M280 236 v24 M90 260 v20 M210 260 v20 M330 260 v20" stroke="#C49B76" strokeWidth={1.5} />
+      <Floor floor={prefs.floor} />
       <rect y={184} width={360} height={8} fill="#FFF6EE" stroke="#C49B76" strokeWidth={1.5} />
 
-      {/* the window, with the season outside */}
-      <rect x={28} y={30} width={90} height={92} rx={6} fill="#D7E6F3" stroke={OL} strokeWidth={4} />
-      {season === 'santa' && <g fill="#FFFFFF">{[[44, 48], [70, 60], [98, 44], [56, 84], [88, 96], [104, 74], [40, 106]].map(([cx, cy]) => <circle key={`${cx}`} cx={cx} cy={cy} r={2.6} />)}</g>}
-      {season === 'scarf' && <g fill="#D98A4E">{[[48, 52], [92, 66], [62, 96]].map(([cx, cy]) => <path key={`${cx}`} d={`M${cx} ${cy} q-2 -8 6 -9 q1 8 -6 9 z`} />)}</g>}
-      {!season && <g fill="#F2B6C6">{[[50, 50], [94, 62], [66, 92], [100, 100]].map(([cx, cy]) => <circle key={`${cx}`} cx={cx} cy={cy} r={4} />)}</g>}
+      {/* the window */}
+      <View view={prefs.view} />
+      <rect x={28} y={30} width={90} height={92} rx={6} fill="none" stroke={OL} strokeWidth={4} />
       <path d="M73 32 V120 M30 76 H116" stroke={OL} strokeWidth={3.5} />
       <path d="M22 26 h18 q-6 50 4 100 h-22 z M124 26 h-18 q6 50 -4 100 h22 z" fill="#E7A9B8" stroke={OL} strokeWidth={3} strokeLinejoin="round" />
       <rect x={18} y={22} width={110} height={8} rx={4} fill="#C49B76" stroke={OL} strokeWidth={2.5} />
       {items.has('window-seat') && (
         <g>
           <rect x={18} y={122} width={110} height={14} rx={5} fill="#C49B76" stroke={OL} strokeWidth={3} />
-          <rect x={24} y={116} width={98} height={9} rx={4.5} fill="#F2CBD4" stroke={OL} strokeWidth={2.5} />
+          <rect x={24} y={116} width={98} height={9} rx={4.5} fill={soft.main} stroke={OL} strokeWidth={2.5} />
         </g>
       )}
       {items.has('pumpkin') && (
@@ -144,17 +217,31 @@ function Room({ items, wall, cats, onCat, hop }: { items: Set<RoomItemId>; wall:
 
       {items.has('painting') && (
         <g>
-          <rect x={158} y={40} width={60} height={48} rx={3} fill="#FFF6EE" stroke="#C49B76" strokeWidth={6} />
-          <circle cx={188} cy={64} r={14} fill="none" stroke="#B24C66" strokeWidth={2} strokeDasharray="3 2" />
-          <path d="M188 70 l-6 -6 c-3 -4 2 -8 6 -4 c4 -4 9 0 6 4 z" fill="#B24C66" />
+          <rect x={150} y={40} width={56} height={46} rx={3} fill="#FFF6EE" stroke="#C49B76" strokeWidth={6} />
+          <circle cx={178} cy={63} r={13} fill="none" stroke="#B24C66" strokeWidth={2} strokeDasharray="3 2" />
+          <path d="M178 69 l-6 -6 c-3 -4 2 -8 6 -4 c4 -4 9 0 6 4 z" fill="#B24C66" />
         </g>
       )}
       {items.has('fishbowl') && (
         <g>
-          <rect x={150} y={132} width={76} height={7} rx={3} fill="#C49B76" stroke={OL} strokeWidth={2.5} />
-          <path d="M174 132 q-14 -22 6 -34 h16 q20 12 6 34 z" fill="#D7E6F3" stroke={OL} strokeWidth={2.5} />
-          <path d="M184 118 q6 -6 12 0 q-6 6 -12 0 z M196 118 l5 -4 v8 z" fill="#E0975A" />
-          <path d="M172 104 h32" stroke={OL} strokeWidth={2} />
+          <rect x={148} y={132} width={60} height={7} rx={3} fill="#C49B76" stroke={OL} strokeWidth={2.5} />
+          <path d="M170 132 q-14 -22 6 -34 h4 q20 12 6 34 z" fill="#D7E6F3" stroke={OL} strokeWidth={2.5} />
+          <path d="M172 118 q6 -6 12 0 q-6 6 -12 0 z M184 118 l5 -4 v8 z" fill="#E0975A" />
+          <path d="M164 104 h28" stroke={OL} strokeWidth={2} />
+        </g>
+      )}
+      {items.has('shelves') && (
+        <g>
+          <rect x={194} y={150} width={62} height={8} rx={3} fill="#C49B76" stroke={OL} strokeWidth={2.5} />
+          <path d="M202 158 l6 10 M248 158 l-6 10" stroke={OL} strokeWidth={2.5} strokeLinecap="round" />
+        </g>
+      )}
+      {items.has('lamp') && (
+        <g>
+          <ellipse cx={140} cy={264} rx={12} ry={4} fill="#C49B76" stroke={OL} strokeWidth={2} />
+          <path d="M140 262 V118" stroke={OL} strokeWidth={3} />
+          <ellipse className="room-glow" cx={140} cy={128} rx={30} ry={22} fill="#FFF3C4" opacity={0.45} />
+          <path d="M128 96 h24 l6 22 h-36 z" fill={soft.main} stroke={OL} strokeWidth={2.5} strokeLinejoin="round" />
         </g>
       )}
 
@@ -165,14 +252,14 @@ function Room({ items, wall, cats, onCat, hop }: { items: Set<RoomItemId>; wall:
           <path d="M293 100 h14 M293 116 h14 M293 132 h14 M293 182 h14 M293 198 h14 M293 214 h14 M293 230 h14" stroke="#C49B76" strokeWidth={2} />
           {castle && (
             <g>
-              <rect x={262} y={176} width={76} height={56} rx={6} fill="#F2CBD4" stroke={OL} strokeWidth={3} />
+              <rect x={262} y={176} width={76} height={56} rx={6} fill={soft.main} stroke={OL} strokeWidth={3} />
               <ellipse cx={300} cy={208} rx={14} ry={16} fill="#4A2C22" opacity={0.85} />
-              <path d="M330 76 v-30 l16 7 -16 7" fill="#E7A9B8" stroke={OL} strokeWidth={2.5} strokeLinejoin="round" />
+              <path d="M330 76 v-30 l16 7 -16 7" fill={soft.deep} stroke={OL} strokeWidth={2.5} strokeLinejoin="round" />
             </g>
           )}
-          <rect x={262} y={162} width={76} height={11} rx={4} fill="#E7A9B8" stroke={OL} strokeWidth={3} />
-          <rect x={270} y={120} width={66} height={11} rx={4} fill="#E7A9B8" stroke={OL} strokeWidth={3} />
-          <rect x={264} y={76} width={72} height={11} rx={4} fill="#E7A9B8" stroke={OL} strokeWidth={3} />
+          <rect x={262} y={162} width={76} height={11} rx={4} fill={soft.deep} stroke={OL} strokeWidth={3} />
+          <rect x={270} y={120} width={66} height={11} rx={4} fill={soft.deep} stroke={OL} strokeWidth={3} />
+          <rect x={264} y={76} width={72} height={11} rx={4} fill={soft.deep} stroke={OL} strokeWidth={3} />
           <path d="M276 131 v18" stroke={OL} strokeWidth={1.5} />
           <circle className="room-pom" cx={276} cy={152} r={5} fill="#F6D58A" stroke={OL} strokeWidth={2} />
         </g>
@@ -182,47 +269,66 @@ function Room({ items, wall, cats, onCat, hop }: { items: Set<RoomItemId>; wall:
           <ellipse cx={243} cy={256} rx={18} ry={6} fill="#C49B76" stroke={OL} strokeWidth={2.5} />
           <rect x={236} y={198} width={15} height={58} fill="#E8CFB2" stroke={OL} strokeWidth={2.5} />
           <path d="M236 210 h15 M236 222 h15 M236 234 h15 M236 246 h15" stroke="#C49B76" strokeWidth={2} />
-          <rect x={232} y={194} width={23} height={7} rx={3} fill="#E7A9B8" stroke={OL} strokeWidth={2.5} />
+          <rect x={232} y={194} width={23} height={7} rx={3} fill={soft.deep} stroke={OL} strokeWidth={2.5} />
         </g>
       )}
       {items.has('rug') && (
         <g>
-          <ellipse cx={178} cy={248} rx={66} ry={17} fill="#F2CBD4" stroke="#E7A9B8" strokeWidth={3} />
-          <ellipse cx={178} cy={248} rx={50} ry={11} fill="none" stroke="#FFF6EE" strokeWidth={2} strokeDasharray="5 4" />
+          <ellipse cx={172} cy={250} rx={64} ry={17} fill={rug.main} stroke={rug.deep} strokeWidth={3} />
+          <ellipse cx={172} cy={250} rx={48} ry={11} fill="none" stroke="#FFF6EE" strokeWidth={2} strokeDasharray="5 4" />
         </g>
       )}
       {items.has('cushion') && (
         <g>
-          <ellipse cx={80} cy={240} rx={42} ry={14} fill="#D88FA2" stroke={OL} strokeWidth={3} />
-          <ellipse cx={80} cy={235} rx={34} ry={9} fill="#F2CBD4" />
+          <ellipse cx={80} cy={242} rx={42} ry={14} fill={soft.deep} stroke={OL} strokeWidth={3} />
+          <ellipse cx={80} cy={237} rx={34} ry={9} fill={soft.main} />
         </g>
+      )}
+      {items.has('bed') && (
+        <g>
+          <path d="M34 232 Q36 260 80 260 Q124 260 126 232 Z" fill="#D9B48F" stroke={OL} strokeWidth={3} strokeLinejoin="round" />
+          <path d="M40 240 q40 10 80 0 M44 250 q36 8 72 0" stroke="#B88E66" strokeWidth={2} fill="none" />
+          <ellipse cx={80} cy={232} rx={46} ry={10} fill={soft.main} stroke={OL} strokeWidth={3} />
+        </g>
+      )}
+      {items.has('box') && (
+        <path d="M194 236 L202 226 H242 L250 236 Z" fill="#B88E66" stroke={OL} strokeWidth={2.5} strokeLinejoin="round" />
       )}
       {items.has('feather') && (
         <g>
-          <path d="M128 268 L146 206" stroke="#C49B76" strokeWidth={3} strokeLinecap="round" />
-          <path d="M146 206 q-12 -14 2 -26 q10 14 -2 26 z" fill="#D6C8EA" stroke={OL} strokeWidth={2} />
-          <path d="M146 206 l3 -22" stroke={OL} strokeWidth={1.2} />
+          <path d="M120 268 L132 206" stroke="#C49B76" strokeWidth={3} strokeLinecap="round" />
+          <path d="M132 206 q-12 -14 2 -26 q10 14 -2 26 z" fill="#D6C8EA" stroke={OL} strokeWidth={2} />
         </g>
       )}
       {items.has('yarn') && (
         <g>
-          <path d="M120 266 q-20 6 -30 -2 t-22 4" stroke="#B24C66" strokeWidth={2} fill="none" />
-          <circle cx={128} cy={262} r={11} fill="#E7A9B8" stroke={OL} strokeWidth={2.5} />
-          <path d="M120 256 q8 4 14 14 M118 264 q10 -6 20 -6 M124 252 q6 8 2 20" stroke="#B24C66" strokeWidth={1.6} fill="none" />
+          <path d="M112 268 q-20 6 -30 -2 t-22 4" stroke="#B24C66" strokeWidth={2} fill="none" />
+          <circle cx={120} cy={264} r={11} fill="#E7A9B8" stroke={OL} strokeWidth={2.5} />
+          <path d="M112 258 q8 4 14 14 M110 266 q10 -6 20 -6 M116 254 q6 8 2 20" stroke="#B24C66" strokeWidth={1.6} fill="none" />
         </g>
       )}
       {items.has('mouse') && (
         <g>
-          <path d="M228 272 q10 6 20 -2" stroke={OL} strokeWidth={1.8} fill="none" />
-          <ellipse cx={220} cy={270} rx={10} ry={6} fill="#C9B8B2" stroke={OL} strokeWidth={2} />
-          <circle cx={213} cy={264} r={3.5} fill="#F2CBD4" stroke={OL} strokeWidth={1.5} />
-          <circle cx={211} cy={270} r={1.2} fill={OL} />
+          <path d="M178 274 q10 6 20 -2" stroke={OL} strokeWidth={1.8} fill="none" />
+          <ellipse cx={170} cy={272} rx={10} ry={6} fill="#C9B8B2" stroke={OL} strokeWidth={2} />
+          <circle cx={163} cy={266} r={3.5} fill="#F2CBD4" stroke={OL} strokeWidth={1.5} />
+          <circle cx={161} cy={272} r={1.2} fill={OL} />
         </g>
       )}
 
       {cats.map((c, i) => spots[i] && (
-        <RoomCat key={c.id ?? i} cat={c} spot={spots[i]!} sleepy={spots[i] === 'cushion'} hop={hop === i} onTap={() => onCat(i, spots[i]!)} />
+        <RoomCat key={c.id ?? i} cat={c} spot={spots[i]!} hop={hop === i} onTap={() => onCat(i, spots[i]!)} />
       ))}
+
+      {/* the box's front goes over whoever's in it */}
+      {items.has('box') && (
+        <g>
+          <path d="M194 236 H250 V276 H194 Z" fill="#D9B48F" stroke={OL} strokeWidth={3} strokeLinejoin="round" />
+          <path d="M194 236 l-10 12 M250 236 l10 12" stroke={OL} strokeWidth={3} strokeLinecap="round" />
+          <path d="M210 254 h24" stroke="#B88E66" strokeWidth={3} strokeLinecap="round" />
+          {inBox >= 0 && <path d="M214 262 l4 4 l4 -4" stroke="#B24C66" strokeWidth={2.5} fill="none" strokeLinecap="round" />}
+        </g>
+      )}
     </svg>
   );
 }
@@ -235,6 +341,28 @@ function ToGo({ p, item }: { p: Progress; item: (typeof ROOM_ITEMS)[number] }) {
   return <span className="small muted"> ({goal - have} to go)</span>;
 }
 
+function Choice<T extends string>({ label, value, options, onChange, swatch }: {
+  label: string;
+  value: T;
+  options: ReadonlyArray<{ id: T; name: string }>;
+  onChange: (v: T) => void;
+  swatch?: (id: T) => string;
+}) {
+  return (
+    <div className="stack tight">
+      <span className="lab">{label}</span>
+      <div className="room-choice" role="group" aria-label={label}>
+        {options.map((o) => (
+          <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}>
+            {swatch && <span className="room-dot" style={{ background: swatch(o.id) }} aria-hidden="true" />}
+            {o.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function CatteryScreen() {
   const { snap, go } = useKit();
   const { all } = useCats();
@@ -243,10 +371,13 @@ export function CatteryScreen() {
   const unlocked = unlockedItems(p);
   const items = roomItems(p, prefs.room.away);
   const wall = WALLS.find((w) => w.id === prefs.room.wall && w.unlocked(p))?.id ?? 'cream';
+  const spots = catSpots(items, all.length, all.map((c) => prefs.room.seats[c.id]));
+  const open = openSpots(items);
   const next = nextUnlock(p);
   const [say, setSay] = useState('Tap a cat to say hi.');
   const [hop, setHop] = useState<number | null>(null);
   const [taps, setTaps] = useState(0);
+  const [tab, setTab] = useState<'look' | 'things' | 'seats'>('look');
   // What's new on this phone, worked out once when the room opens.
   const [fresh] = useState(() => new Set(unlocked.filter((id) => !getPrefs().room.seen.includes(id))));
 
@@ -262,8 +393,18 @@ export function CatteryScreen() {
     return () => window.clearTimeout(t);
   }, [hop, taps]);
 
-  const room = (patch: Partial<typeof prefs.room>) => setPrefs({ room: { ...prefs.room, ...patch } });
+  const room = (patch: Partial<Prefs['room']>) => setPrefs({ room: { ...prefs.room, ...patch } });
   const toggle = (id: RoomItemId) => room({ away: prefs.room.away.includes(id) ? prefs.room.away.filter((x) => x !== id) : [...prefs.room.away, id] });
+  const seat = (catId: string, s: string) => {
+    const seats = { ...prefs.room.seats };
+    if (s === 'auto') delete seats[catId];
+    else {
+      // One cat to a spot: whoever had it goes back to choosing for themselves.
+      for (const [k, v] of Object.entries(seats)) if (v === s) delete seats[k];
+      seats[catId] = s;
+    }
+    room({ seats });
+  };
 
   return (
     <>
@@ -276,7 +417,7 @@ export function CatteryScreen() {
       </header>
 
       <section className="cattery-room">
-        <Room items={items} wall={wall} cats={all} hop={hop} onCat={(i, s) => { setHop(i); setTaps(taps + 1); setSay(lineFor(all[i]!, s, items, taps)); }} />
+        <Room items={items} prefs={{ ...prefs.room, wall }} cats={all} spots={spots} hop={hop} onCat={(i, s) => { setHop(i); setTaps(taps + 1); setSay(lineFor(all[i]!, s, items, taps)); }} />
         <p className="cattery-say hand" role="status" aria-live="polite">{say}</p>
       </section>
 
@@ -294,24 +435,40 @@ export function CatteryScreen() {
       )}
 
       <section className="card cattery-deco" aria-label="Decorate">
-        <h2>Decorate</h2>
-        <div className="stack tight">
-          <span className="lab">Wallpaper</span>
-          <div className="wall-picks" role="group" aria-label="Wallpaper">
-            {WALLS.map((w) => {
-              const ok = w.unlocked(p);
-              return (
-                <button key={w.id} type="button" className={`wall-pick wall-${w.id}`} aria-pressed={wall === w.id} disabled={!ok} onClick={() => room({ wall: w.id })}>
-                  <span className="wall-swatch" aria-hidden="true" />
-                  <span className="small">{w.name}</span>
-                  {!ok && <span className="small muted wall-need">{w.need}</span>}
-                </button>
-              );
-            })}
-          </div>
+        <div className="row" style={{ gap: 8 }}>
+          <h2 className="grow">Decorate</h2>
         </div>
-        <div className="stack tight">
-          <span className="lab">In the room</span>
+        <div className="seg" role="tablist" aria-label="Decorate">
+          {([['look', 'The look'], ['things', 'Things'], ['seats', 'Who sits where']] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+          ))}
+        </div>
+
+        {tab === 'look' && (
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="stack tight">
+              <span className="lab">Wallpaper</span>
+              <div className="wall-picks" role="group" aria-label="Wallpaper">
+                {WALLS.map((w) => {
+                  const ok = w.unlocked(p);
+                  return (
+                    <button key={w.id} type="button" className={`wall-pick wall-${w.id}`} aria-pressed={wall === w.id} disabled={!ok} onClick={() => room({ wall: w.id })}>
+                      <span className="wall-swatch" aria-hidden="true" />
+                      <span className="small">{w.name}</span>
+                      {!ok && <span className="small muted wall-need">{w.need}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <Choice<FloorId> label="Floor" value={prefs.room.floor} options={FLOORS} onChange={(floor) => room({ floor })} />
+            <Choice<SoftId> label="Rug" value={prefs.room.rug} options={SOFT_IDS.map((id) => ({ id, name: SOFT[id].name }))} onChange={(rug) => room({ rug })} swatch={(id) => SOFT[id].main} />
+            <Choice<SoftId> label="Cushions and the cat tower" value={prefs.room.cushion} options={SOFT_IDS.map((id) => ({ id, name: SOFT[id].name }))} onChange={(cushion) => room({ cushion })} swatch={(id) => SOFT[id].deep} />
+            <Choice<ViewId> label="Out the window" value={prefs.room.view} options={VIEWS} onChange={(view) => room({ view })} />
+          </div>
+        )}
+
+        {tab === 'things' && (
           <ul className="plain-list room-items">
             {ROOM_ITEMS.map((it) => {
               const ok = unlocked.includes(it.id);
@@ -333,9 +490,25 @@ export function CatteryScreen() {
               );
             })}
           </ul>
-        </div>
-        <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={() => go('cats')}>Change how the cats look</button>
-        <p className="small muted">Toys unlock as you cook: stamps, new cuisines and passport stickers. What's out and the wallpaper are chosen on each phone.</p>
+        )}
+
+        {tab === 'seats' && (
+          <div className="stack" style={{ gap: 10 }}>
+            {all.map((c, i) => (
+              <label key={c.id} className="row room-seat">
+                <span className="grow"><b>{c.name}</b> <span className="small muted">is {SPOT_WHERE[spots[i]!]}</span></span>
+                <select className="field" value={prefs.room.seats[c.id] && open.includes(prefs.room.seats[c.id] as Spot) ? prefs.room.seats[c.id] : 'auto'} onChange={(e) => seat(c.id, e.target.value)}>
+                  <option value="auto">Wherever they like</option>
+                  {open.map((s) => <option key={s} value={s}>{SPOT_LABEL[s]}</option>)}
+                </select>
+              </label>
+            ))}
+            <p className="small muted">More spots open up as you add things: the tower, the shelf, the window seat, the box.</p>
+          </div>
+        )}
+
+        <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={() => go('cats')}>Change their coats, collars and hats</button>
+        <p className="small muted">Toys unlock as you cook: stamps, new cuisines and passport stickers. How the room looks is chosen on each phone.</p>
       </section>
     </>
   );

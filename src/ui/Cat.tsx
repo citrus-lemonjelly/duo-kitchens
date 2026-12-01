@@ -3,7 +3,7 @@
 import { createContext, useContext, useId } from 'react';
 import { usePrefs } from '../prefs';
 import { seasonOutfit, type Outfit } from '../game/stickers';
-import { catForRole, DEFAULT_CATS, type CoatId, type CollarId, type EyeId, type Role } from '../game/cats';
+import { catForRole, DEFAULT_CATS, type CharmId, type CoatId, type CollarId, type EyeId, type HatId, type Role } from '../game/cats';
 import type { HouseCat } from '../game/types';
 
 type Pattern = 'patches' | 'tabby' | 'solid' | 'tuxedo' | 'points';
@@ -79,9 +79,188 @@ export const COLLARS: Record<CollarId, { label: string; color: string | null }> 
   berry: { label: 'Berry', color: '#B24C66' },
   sky: { label: 'Sky', color: '#8CC4E8' },
   lavender: { label: 'Lavender', color: '#B9A2F0' },
+  peach: { label: 'Peach', color: '#F6B48E' },
+  plum: { label: 'Plum', color: '#8E3B7A' },
+  caramel: { label: 'Caramel', color: '#B0754A' },
+  cream: { label: 'Cream', color: '#F6E7CF' },
+};
+
+export const CHARMS: Record<CharmId, string> = {
+  tag: 'Name tag', bell: 'Bell', bow: 'Bow', heart: 'Heart', flower: 'Flower', pearls: 'Pearls', bandana: 'Bandana',
+};
+
+export const HATS: Record<HatId, string> = {
+  none: 'No hat', beret: 'Beret', bow: 'Big bow', flowers: 'Flower crown', beanie: 'Beanie',
+  party: 'Party hat', crown: 'Crown', sunhat: 'Sun hat', witch: 'Witch hat',
 };
 
 const OL = '#4A2C22';
+const GOLD = '#E2B84C';
+
+/** A point along the collar's curve, 0 at the left end and 1 at the right. */
+const onCollar = (t: number): [number, number] => [
+  (1 - t) ** 2 * 60 + 2 * (1 - t) * t * 100 + t * t * 140,
+  (1 - t) ** 2 * 172 + 2 * (1 - t) * t * 194 + t * t * 172,
+];
+
+function Collar({ color, charm }: { color: string; charm: CharmId }) {
+  const band = <path d="M60 172 Q100 194 140 172" stroke={color} strokeWidth={10} strokeLinecap="round" fill="none" />;
+  const studs = (
+    <>
+      <circle cx={78} cy={181} r={2} fill="#FFFFFF" />
+      <circle cx={122} cy={181} r={2} fill="#FFFFFF" />
+    </>
+  );
+  if (charm === 'bandana') {
+    return (
+      <g>
+        <path d="M56 168 Q100 194 144 168 L106 216 Q100 222 94 216 Z" fill={color} stroke={OL} strokeWidth={3.5} strokeLinejoin="round" />
+        {[[82, 186], [100, 196], [118, 186], [100, 208], [90, 200], [110, 200]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={2.4} fill="#FFFBF7" opacity={0.85} />)}
+      </g>
+    );
+  }
+  if (charm === 'pearls') {
+    return (
+      <g>
+        {Array.from({ length: 11 }, (_, k) => {
+          const [x, y] = onCollar(k / 10);
+          return <circle key={k} cx={x} cy={y} r={4.6} fill="#FFF8F0" stroke="#B8A49C" strokeWidth={1.4} />;
+        })}
+        <path d="M100 196 l-6 8 l6 8 l6 -8 z" fill={color} stroke={OL} strokeWidth={2} strokeLinejoin="round" />
+      </g>
+    );
+  }
+  return (
+    <g>
+      {band}
+      {charm !== 'bow' && studs}
+      {charm === 'tag' && (
+        <>
+          <circle cx={100} cy={190} r={7} fill={GOLD} stroke={OL} strokeWidth={2} />
+          <path d="M96 192 h8" stroke={OL} strokeWidth={1.5} />
+        </>
+      )}
+      {charm === 'bell' && (
+        <>
+          <path d="M92 196 q0 -12 8 -12 q8 0 8 12 z" fill={GOLD} stroke={OL} strokeWidth={2} strokeLinejoin="round" />
+          <path d="M90 196 h20" stroke={OL} strokeWidth={2.5} strokeLinecap="round" />
+          <circle cx={100} cy={199} r={2} fill={OL} />
+          <circle cx={97} cy={189} r={1.8} fill="#FFF3C4" />
+        </>
+      )}
+      {charm === 'bow' && (
+        <>
+          <path d="M100 188 L82 178 Q76 189 82 200 Z M100 188 L118 178 Q124 189 118 200 Z" fill={color} stroke={OL} strokeWidth={2.5} strokeLinejoin="round" />
+          <path d="M86 184 l6 4 M114 184 l-6 4" stroke={OL} strokeWidth={1.2} opacity={0.5} />
+          <circle cx={100} cy={189} r={5} fill={color} stroke={OL} strokeWidth={2.5} />
+        </>
+      )}
+      {charm === 'heart' && (
+        <path d="M100 204 l-8 -8 c-5 -6 3 -12 8 -6 c5 -6 13 0 8 6 z" fill="#F2A0B0" stroke={OL} strokeWidth={2} strokeLinejoin="round" />
+      )}
+      {charm === 'flower' && (
+        <g transform="translate(126 182)">
+          {[0, 72, 144, 216, 288].map((a) => <circle key={a} cx={Math.cos((a * Math.PI) / 180) * 6} cy={Math.sin((a * Math.PI) / 180) * 6} r={5} fill="#FFF3F6" stroke={OL} strokeWidth={1.5} />)}
+          <circle r={3.6} fill="#F6D58A" stroke={OL} strokeWidth={1.2} />
+        </g>
+      )}
+    </g>
+  );
+}
+
+function Flower({ x, y, fill, r = 6 }: { x: number; y: number; fill: string; r?: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      {[0, 72, 144, 216, 288].map((a) => <circle key={a} cx={Math.cos(((a - 90) * Math.PI) / 180) * r} cy={Math.sin(((a - 90) * Math.PI) / 180) * r} r={r * 0.85} fill={fill} stroke={OL} strokeWidth={1.8} />)}
+      <circle r={r * 0.55} fill="#F6D58A" stroke={OL} strokeWidth={1.5} />
+    </g>
+  );
+}
+
+/** A cat's own hat, drawn over the ears. */
+function Hat({ id }: { id: HatId }) {
+  switch (id) {
+    case 'beret':
+      return (
+        <g>
+          <path d="M50 70 Q44 40 100 34 Q158 32 152 64 Q100 80 50 70 Z" fill="#D86A86" stroke={OL} strokeWidth={5} strokeLinejoin="round" />
+          <path d="M100 34 q2 -10 9 -12" stroke={OL} strokeWidth={5} strokeLinecap="round" fill="none" />
+          <path d="M62 62 Q100 70 140 58" stroke="#B24C66" strokeWidth={3} fill="none" opacity={0.6} />
+        </g>
+      );
+    case 'bow':
+      return (
+        <g transform="rotate(-14 138 60)">
+          <path d="M138 60 L112 44 Q105 60 112 76 Z M138 60 L164 44 Q171 60 164 76 Z" fill="#F4AEBB" stroke={OL} strokeWidth={4} strokeLinejoin="round" />
+          <path d="M118 52 l10 6 M158 52 l-10 6" stroke="#D88FA2" strokeWidth={2.5} strokeLinecap="round" />
+          <circle cx={138} cy={60} r={7.5} fill="#E7A9B8" stroke={OL} strokeWidth={4} />
+        </g>
+      );
+    case 'flowers':
+      return (
+        <g>
+          <path d="M48 78 Q100 50 152 78" stroke="#C49B76" strokeWidth={4} fill="none" strokeLinecap="round" />
+          <Flower x={54} y={74} fill="#F6C9A4" />
+          <Flower x={76} y={64} fill="#F4AEBB" r={7} />
+          <Flower x={100} y={60} fill="#D6C8EA" r={8} />
+          <Flower x={124} y={64} fill="#F4AEBB" r={7} />
+          <Flower x={146} y={74} fill="#F6C9A4" />
+        </g>
+      );
+    case 'beanie':
+      return (
+        <g>
+          <path d="M58 78 Q58 30 100 28 Q142 30 142 78 Z" fill="#E7A9B8" stroke={OL} strokeWidth={5} strokeLinejoin="round" />
+          <path d="M80 36 v40 M100 30 v46 M120 36 v40" stroke="#D88FA2" strokeWidth={3} />
+          <rect x={52} y={66} width={96} height={18} rx={9} fill="#F2CBD4" stroke={OL} strokeWidth={5} />
+          <path d="M62 70 v10 M72 70 v10 M82 70 v10 M92 70 v10 M102 70 v10 M112 70 v10 M122 70 v10 M132 70 v10 M142 70 v10" stroke="#D88FA2" strokeWidth={2.5} />
+          <circle cx={100} cy={24} r={12} fill="#FFFBF7" stroke={OL} strokeWidth={4.5} />
+        </g>
+      );
+    case 'party':
+      return (
+        <g transform="rotate(14 108 44)">
+          <path d="M88 72 L108 8 L128 72 Z" fill="#B9A2F0" stroke={OL} strokeWidth={4.5} strokeLinejoin="round" />
+          <path d="M97 44 L120 46 M92 60 L124 62" stroke="#F4AEBB" strokeWidth={5} />
+          <circle cx={108} cy={8} r={8} fill="#F6D58A" stroke={OL} strokeWidth={3.5} />
+          <path d="M84 72 h48" stroke={OL} strokeWidth={4.5} strokeLinecap="round" />
+        </g>
+      );
+    case 'crown':
+      return (
+        <g>
+          <path d="M64 74 L62 38 L82 54 L100 30 L118 54 L138 38 L136 74 Z" fill="#E8C35A" stroke={OL} strokeWidth={4.5} strokeLinejoin="round" />
+          <path d="M64 66 Q100 72 136 66" stroke="#C99A2E" strokeWidth={3} fill="none" />
+          <circle cx={100} cy={58} r={5} fill="#F2A0B0" stroke={OL} strokeWidth={2} />
+          <circle cx={80} cy={62} r={3.6} fill="#9CC0E2" stroke={OL} strokeWidth={1.8} />
+          <circle cx={120} cy={62} r={3.6} fill="#9CC0E2" stroke={OL} strokeWidth={1.8} />
+          <circle cx={100} cy={30} r={3.5} fill="#FFF3C4" stroke={OL} strokeWidth={1.8} />
+        </g>
+      );
+    case 'sunhat':
+      return (
+        <g>
+          <ellipse cx={100} cy={70} rx={76} ry={16} fill="#EBCF9E" stroke={OL} strokeWidth={5} />
+          <path d="M64 68 Q64 30 100 30 Q136 30 136 68 Z" fill="#EBCF9E" stroke={OL} strokeWidth={5} strokeLinejoin="round" />
+          <path d="M64 58 Q100 66 136 58 L136 67 Q100 75 64 67 Z" fill="#F4AEBB" stroke={OL} strokeWidth={3} strokeLinejoin="round" />
+          <path d="M40 74 q60 10 120 0" stroke="#C9A877" strokeWidth={2} fill="none" />
+          <Flower x={132} y={60} fill="#FFF3F6" r={6} />
+        </g>
+      );
+    case 'witch':
+      return (
+        <g>
+          <ellipse cx={100} cy={70} rx={68} ry={13} fill="#6C3F6A" stroke={OL} strokeWidth={5} />
+          <path d="M70 68 Q90 46 94 14 Q98 2 112 8 Q104 12 106 22 L132 68 Z" fill="#6C3F6A" stroke={OL} strokeWidth={5} strokeLinejoin="round" />
+          <path d="M74 56 Q100 62 128 56 L131 66 Q100 72 71 66 Z" fill="#E7A9B8" stroke={OL} strokeWidth={3} strokeLinejoin="round" />
+          <path d="M98 61 l2 -5 l2 5 l5 1 l-4 3 l1 5 l-4 -3 l-4 3 l1 -5 l-4 -3 z" fill="#F6D58A" />
+        </g>
+      );
+    default:
+      return null;
+  }
+}
+
 const HEAD = 'M100 64 C142 64 170 90 170 128 C170 162 140 184 100 184 C60 184 30 162 30 128 C30 90 58 64 100 64 Z';
 
 function Eye({ x, outer, inner }: { x: number; outer: string; inner: string }) {
@@ -185,7 +364,7 @@ export function CatFace({ cat, size = 64, hat = false, sleepy = false, className
   const Marks = MARKS[c.pattern];
   const dark = c.base === '#2B2523';
   return (
-    <svg className={`cat${className ? ` ${className}` : ''}`} style={{ overflow: 'visible' }} viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={cat.name + (hat ? ' in a chef hat' : wear === 'santa' ? ' in a Santa hat' : '') + (wear === 'scarf' ? ' in a scarf' : '') + (sleepy ? ', napping' : '')}>
+    <svg className={`cat${className ? ` ${className}` : ''}`} style={{ overflow: 'visible' }} viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={cat.name + (hat ? ' in a chef hat' : cat.hat && cat.hat !== 'none' ? ` in a ${HATS[cat.hat].toLowerCase()}` : wear === 'santa' ? ' in a Santa hat' : '') + (wear === 'scarf' ? ' in a scarf' : '') + (sleepy ? ', napping' : '')}>
       <defs>
         <clipPath id={clip}>
           <path d={HEAD} />
@@ -212,22 +391,15 @@ export function CatFace({ cat, size = 64, hat = false, sleepy = false, className
       {wear === 'scarf' && (
         <g className="outfit-scarf">
           <path d="M50 166 Q100 200 150 166" stroke="#4A2C22" strokeWidth={22} strokeLinecap="round" fill="none" />
-          <path d="M50 166 Q100 200 150 166" stroke="#E7A9B8" strokeWidth={17} strokeLinecap="round" fill="none" />
-          <path d="M62 176 l4 -9 M78 184 l3 -10 M96 188 l1 -10 M114 186 l-1 -10 M131 180 l-3 -10" stroke="#B24C66" strokeWidth={3.5} strokeLinecap="round" />
-          <path d="M126 180 l14 30 l14 -6 l-10 -28 z" fill="#E7A9B8" stroke="#4A2C22" strokeWidth={4} strokeLinejoin="round" />
-          <path d="M138 206 l2 6 M145 203 l2 6 M151 200 l2 6" stroke="#B24C66" strokeWidth={3} strokeLinecap="round" />
+          <path d="M50 166 Q100 200 150 166" stroke={collar ?? '#E7A9B8'} strokeWidth={17} strokeLinecap="round" fill="none" />
+          <path d="M62 176 l4 -9 M78 184 l3 -10 M96 188 l1 -10 M114 186 l-1 -10 M131 180 l-3 -10" stroke={collar ? 'rgba(74, 44, 34, 0.35)' : '#B24C66'} strokeWidth={3.5} strokeLinecap="round" />
+          <path d="M126 180 l14 30 l14 -6 l-10 -28 z" fill={collar ?? '#E7A9B8'} stroke="#4A2C22" strokeWidth={4} strokeLinejoin="round" />
+          <path d="M138 206 l2 6 M145 203 l2 6 M151 200 l2 6" stroke={collar ? 'rgba(74, 44, 34, 0.35)' : '#B24C66'} strokeWidth={3} strokeLinecap="round" />
         </g>
       )}
-      {collar && wear !== 'scarf' && (
-        <>
-          <path d="M60 172 Q100 194 140 172" stroke={collar} strokeWidth={10} strokeLinecap="round" fill="none" />
-          <circle cx={78} cy={181} r={2} fill="#FFFFFF" />
-          <circle cx={122} cy={181} r={2} fill="#FFFFFF" />
-          <circle cx={100} cy={190} r={7} fill="#E2B84C" stroke={OL} strokeWidth={2} />
-          <path d="M96 192 h8" stroke={OL} strokeWidth={1.5} />
-        </>
-      )}
-      {wear === 'santa' && !hat && (
+      {collar && wear !== 'scarf' && <Collar color={collar} charm={cat.charm ?? 'tag'} />}
+      {!hat && cat.hat && cat.hat !== 'none' && <Hat id={cat.hat} />}
+      {wear === 'santa' && !hat && (!cat.hat || cat.hat === 'none') && (
         <g className="outfit-santa">
           <path d="M58 62 Q66 18 112 10 Q150 6 170 34 Q150 26 136 30 Q146 44 142 62 Z" fill="#C8475E" stroke={OL} strokeWidth={5} strokeLinejoin="round" />
           <rect x={48} y={54} width={104} height={20} rx={10} fill="#FFFBF7" stroke={OL} strokeWidth={5} />
@@ -302,5 +474,79 @@ export function NapCat({ role, size = 44 }: { role: Role; size?: number }) {
       <CatFace cat={cat} size={size} sleepy />
       <span className="zz" aria-hidden="true">z z</span>
     </span>
+  );
+}
+
+/** The colour a cat's body, paws and tail take from its coat. */
+function bodyColours(c: Coat) {
+  const chest = c.pattern === 'tuxedo' ? '#FFFBF7' : c.chin ?? (c.pattern === 'points' ? '#FBF3E8' : null);
+  const paw = c.pattern === 'tuxedo' ? '#FFFBF7' : c.pattern === 'points' ? c.point! : c.base;
+  const tail = c.pattern === 'points' ? c.point! : c.pattern === 'patches' ? c.patchB ?? c.base : c.base;
+  return { chest, paw, tail };
+}
+
+function Paw({ x, y, fill }: { x: number; y: number; fill: string }) {
+  return (
+    <g>
+      <ellipse cx={x} cy={y} rx={15} ry={10} fill={fill} stroke={OL} strokeWidth={4} />
+      <path d={`M${x - 5} ${y + 1} v6 M${x + 5} ${y + 1} v6`} stroke={OL} strokeWidth={2.2} strokeLinecap="round" opacity={0.7} />
+    </g>
+  );
+}
+
+/**
+ * A whole cat: the face on a body. Sitting up with paws together and the tail curled round, or
+ * loafed up asleep. Drawn in a 240 x 300 box, bottom of the paws at the bottom edge.
+ */
+export function CatFigure({ cat, pose = 'sit', hat = false }: { cat: HouseCat; pose?: 'sit' | 'loaf'; hat?: boolean }) {
+  const c = COATS[cat.coat] ?? COATS['orange-tabby'];
+  const { chest, paw, tail } = bodyColours(c);
+  const clip = `body-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const stripes = c.pattern === 'tabby' ? c.stripe : null;
+
+  if (pose === 'loaf') {
+    return (
+      <g>
+        <defs><clipPath id={clip}><ellipse cx={120} cy={246} rx={96} ry={46} /></clipPath></defs>
+        <ellipse cx={120} cy={246} rx={96} ry={46} fill={c.base} stroke={OL} strokeWidth={5} />
+        <g clipPath={`url(#${clip})`}>
+          {c.pattern === 'patches' && (
+            <>
+              <ellipse cx={186} cy={226} rx={34} ry={26} fill={c.patchA} />
+              <ellipse cx={60} cy={270} rx={30} ry={22} fill={c.patchB} />
+            </>
+          )}
+          {stripes && <path d="M170 210 q8 18 2 36 M190 216 q8 16 4 32 M150 206 q6 18 2 34" stroke={stripes} strokeWidth={6} strokeLinecap="round" fill="none" opacity={0.8} />}
+        </g>
+        <path d="M206 262 Q214 298 150 296 Q80 294 44 280" stroke={OL} strokeWidth={24} strokeLinecap="round" fill="none" />
+        <path d="M206 262 Q214 298 150 296 Q80 294 44 280" stroke={tail} strokeWidth={15} strokeLinecap="round" fill="none" />
+        {stripes && <path d="M206 262 Q214 298 150 296 Q80 294 44 280" stroke={stripes} strokeWidth={15} strokeDasharray="7 14" fill="none" opacity={0.75} />}
+        <g transform="translate(10 66)"><CatFace cat={cat} size={200} sleepy hat={hat} /></g>
+      </g>
+    );
+  }
+
+  return (
+    <g>
+      <defs><clipPath id={clip}><path d="M78 294 C52 294 52 236 70 202 C86 172 154 172 170 202 C188 236 188 294 162 294 Z" /></clipPath></defs>
+      <path d="M160 288 C214 296 228 236 204 200" stroke={OL} strokeWidth={24} strokeLinecap="round" fill="none" />
+      <path d="M160 288 C214 296 228 236 204 200" stroke={tail} strokeWidth={15} strokeLinecap="round" fill="none" />
+      {stripes && <path d="M160 288 C214 296 228 236 204 200" stroke={stripes} strokeWidth={15} strokeDasharray="7 13" fill="none" opacity={0.75} />}
+      <path d="M78 294 C52 294 52 236 70 202 C86 172 154 172 170 202 C188 236 188 294 162 294 Z" fill={c.base} stroke={OL} strokeWidth={5} />
+      <g clipPath={`url(#${clip})`}>
+        {c.pattern === 'patches' && (
+          <>
+            <ellipse cx={64} cy={226} rx={26} ry={34} fill={c.patchA} />
+            <ellipse cx={176} cy={262} rx={24} ry={30} fill={c.patchB} />
+          </>
+        )}
+        {stripes && <path d="M60 222 q16 6 24 -4 M58 246 q18 6 28 -4 M180 222 q-16 6 -24 -4 M182 246 q-18 6 -28 -4" stroke={stripes} strokeWidth={5} strokeLinecap="round" fill="none" opacity={0.85} />}
+        {chest && <ellipse cx={120} cy={240} rx={30} ry={42} fill={chest} />}
+      </g>
+      <path d="M82 290 Q78 254 98 242 M158 290 Q162 254 142 242" stroke={OL} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.45} />
+      <Paw x={104} y={288} fill={paw} />
+      <Paw x={136} y={288} fill={paw} />
+      <g transform="translate(20 4)"><CatFace cat={cat} size={200} hat={hat} /></g>
+    </g>
   );
 }

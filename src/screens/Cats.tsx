@@ -1,11 +1,11 @@
-// Make the kitchen cats look like yours: up to three, each with a coat, eyes, collar and name.
+// Make the kitchen cats look like yours: up to three, each with a coat, eyes, collar, hat and name.
 // Both cooks share the same cats. Their order sets their jobs.
 import { useState } from 'react';
-import { CAT_NAME_MAX, catForRole, COAT_IDS, COLLAR_IDS, EYE_IDS, MAX_CATS, ROLE_LABEL, ROLES, type CoatId } from '../game/cats';
+import { CAT_NAME_MAX, catForRole, CHARM_IDS, COAT_IDS, COLLAR_IDS, EYE_IDS, HAT_IDS, MAX_CATS, ROLE_LABEL, ROLES, type CoatId } from '../game/cats';
 import { setCats } from '../game/rules';
 import type { HouseCat } from '../game/types';
 import { errText, useKit } from '../kit';
-import { CatFace, COATS, COLLARS, EYES } from '../ui/Cat';
+import { CatFace, CHARMS, COATS, COLLARS, EYES, HATS } from '../ui/Cat';
 import { PlusIcon } from '../ui/icons';
 import { BackTo } from './Settings';
 
@@ -66,7 +66,7 @@ export function CatsScreen() {
       <div className="cat-list" role="group" aria-label="Choose a cat to edit">
         {draft.map((c, k) => (
           <button key={c.id} type="button" className="cat-pick" aria-pressed={k === i} onClick={() => setSel(k)}>
-            <CatFace cat={{ ...c, name: c.name || 'New cat' }} size={48} hat={k === 0} />
+            <CatFace cat={{ ...c, name: c.name || 'New cat' }} size={48} hat={k === 0 && !c.hat} outfit={null} />
             <span className="grow stack tight">
               <strong>{c.name || 'New cat'}</strong>
               <span className="small muted">{jobsOf(draft, c)}</span>
@@ -80,7 +80,7 @@ export function CatsScreen() {
 
       <section className="card">
         <div className="row" style={{ justifyContent: 'center' }}>
-          <CatFace cat={{ ...cat, name: cat.name || 'New cat' }} size={128} hat={i === 0} />
+          <CatFace cat={{ ...cat, name: cat.name || 'New cat' }} size={128} hat={i === 0 && !cat.hat} outfit={null} />
         </div>
         <div className="stack">
           <label className="lab" htmlFor="cat-name">Name</label>
@@ -92,7 +92,7 @@ export function CatsScreen() {
           <div className="coats" role="group" aria-label="Coat">
             {COAT_IDS.map((coat) => (
               <button key={coat} type="button" className="coat" aria-pressed={cat.coat === coat} onClick={() => patch({ coat })}>
-                <CatFace cat={{ ...cat, coat, collar: 'none', name: COATS[coat].label }} size={52} />
+                <CatFace cat={{ ...cat, coat, collar: 'none', hat: undefined, name: COATS[coat].label }} size={52} outfit={null} />
                 {COATS[coat].label}
               </button>
             ))}
@@ -126,6 +126,33 @@ export function CatsScreen() {
               );
             })}
           </div>
+        </div>
+
+        {cat.collar !== 'none' && (
+          <div className="stack">
+            <span className="lab">On the collar</span>
+            <div className="coats" role="group" aria-label="On the collar">
+              {CHARM_IDS.map((charm) => (
+                <button key={charm} type="button" className="coat" aria-pressed={(cat.charm ?? 'tag') === charm} onClick={() => patch({ charm: charm === 'tag' ? undefined : charm })}>
+                  <span className="crop-neck"><CatFace cat={{ ...cat, charm, hat: undefined, name: CHARMS[charm] }} size={84} outfit={null} /></span>
+                  {CHARMS[charm]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="stack">
+          <span className="lab">Hat</span>
+          <div className="coats" role="group" aria-label="Hat">
+            {HAT_IDS.map((h) => (
+              <button key={h} type="button" className="coat" aria-pressed={(cat.hat ?? 'none') === h} onClick={() => patch({ hat: h === 'none' ? undefined : h })}>
+                <CatFace cat={{ ...cat, hat: h, name: HATS[h] }} size={52} outfit={null} />
+                {HATS[h]}
+              </button>
+            ))}
+          </div>
+          {i === 0 && <p className="small muted">The head chef wears the chef hat at work. Their own hat shows in the Cattery and here.</p>}
         </div>
 
         <div className="row" style={{ flexWrap: 'wrap', justifyContent: 'center', gap: 4 }}>

@@ -90,7 +90,7 @@ Notifications let the cook's phone buzz when the envelope is sealed, and the pic
 | What can we make? | `src/game/makeable.ts`, `src/ui/WhatCanWeMake.tsx` |
 | Save from the share sheet (`?save=` link from an iPhone Shortcut) | `src/handoff.ts`, `src/screens/Settings.tsx` |
 | Passport stickers, seasonal cat outfits, the chef's review reaction | `src/game/stickers.ts`, `src/ui/Stickers.tsx`, `src/ui/Cat.tsx`, `src/screens/Home.tsx` |
-| The Cattery (the cats' room and its unlocks) | `src/game/cattery.ts`, `src/screens/Cattery.tsx` |
+| The Cattery (the cats' room, unlocks, seats, floors and views) and cat hats, charms and bodies | `src/game/cattery.ts`, `src/screens/Cattery.tsx`, `src/ui/Cat.tsx`, `src/screens/Cats.tsx` |
 | Planning weeknight dinners (weekends stay envelopes; a Friday can be saved for one) | `src/screens/PlanDinner.tsx`, `cleanPlan` in `src/game/rules.ts` |
 | Shared grocery list (scaling, aisles, staples, sharing, shop mode) | `src/game/grocery.ts`, `src/screens/Groceries.tsx`, `src/ui/AddToGroceries.tsx`, `src/ui/ShopMode.tsx` |
 | Offline support + notification display | `public/sw.js` |

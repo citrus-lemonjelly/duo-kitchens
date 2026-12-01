@@ -119,3 +119,23 @@ describe('the cattery', () => {
     expect(catSpots(new Set(), 2)).toEqual(['floor-a', 'floor-b']);
   });
 });
+
+describe('cat seats and wardrobe', () => {
+  it('gives a cat its favourite spot when it is out, and the rest the best left', () => {
+    const items = new Set(['cushion', 'tower', 'box'] as const);
+    expect(catSpots(new Set(items), 3, ['box', undefined, 'shelf'])).toEqual(['box', 'tower', 'cushion']);
+    expect(catSpots(new Set(items), 2, ['box', 'box'])).toEqual(['box', 'tower']);
+  });
+  it('keeps hats and charms only when they are real and set', async () => {
+    const { cleanCat } = await import('./cats');
+    expect(cleanCat({ name: 'Tofu', hat: 'crown', charm: 'bell' }, 0)).toMatchObject({ hat: 'crown', charm: 'bell' });
+    const plain = cleanCat({ name: 'Tofu', hat: 'tophat', charm: 'tag' }, 0)!;
+    expect('hat' in plain || 'charm' in plain).toBe(false);
+  });
+  it('swaps the cushion for the bed', () => {
+    const p = { stamps: 1, cuisines: 1, stickers: ['kind-words'] };
+    const out = roomItems(p, []);
+    expect(out.has('bed')).toBe(true);
+    expect(out.has('cushion')).toBe(false);
+  });
+});
