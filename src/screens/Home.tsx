@@ -278,7 +278,7 @@ function NextUp({ p }: { p: Plan }) {
         <AddToGroceries title={p.recipe} cuisine={p.cuisine} card={p.card} />
         <button type="button" className="linkish" onClick={() => go('calendar')}>Calendar</button>
       </div>
-      {steps && p.card && <StepByStep id={`plan-${p.id}`} card={p.card} onClose={() => setSteps(false)} />}
+      {steps && p.card && <StepByStep id={`plan-${p.id}`} title={p.recipe} link={p.link} card={p.card} onClose={() => setSteps(false)} />}
     </section>
   );
 }

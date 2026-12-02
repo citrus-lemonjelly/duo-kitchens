@@ -7,6 +7,17 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.13.0',
+    date: 'December 2026',
+    notes: [
+      'Fixed: "Watch the video" and step by step got stuck inside the recipe card. They fill the screen now, with a Close or Exit button that stays put.',
+      'Step by step shows the ingredients each step uses, with amounts. Tap to tick them off.',
+      'An Ingredients button in step by step opens the whole list without losing your place. This step’s ingredients are highlighted.',
+      'Step by step also has the video one tap away and a peek at the next step. Finishing starts you at step 1 next time.',
+      'Recipes open on their own page, with a Back button at the top and "Cook step by step" at the bottom.',
+    ],
+  },
+  {
     version: '0.12.0',
     date: 'December 2026',
     notes: [

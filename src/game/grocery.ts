@@ -52,7 +52,7 @@ function num(s: string): number {
   return Number(s);
 }
 
-function singular(w: string): string {
+export function singular(w: string): string {
   if (/(?:ss|us|is)$/.test(w)) return w;
   if (/ies$/.test(w)) return `${w.slice(0, -3)}y`;
   if (/(?:tomato|potato|mango)es$/.test(w)) return w.slice(0, -2);

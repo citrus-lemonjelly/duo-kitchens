@@ -117,18 +117,21 @@ export function useCookAgain() {
 /**
  * A saved recipe: the link (or pasted text) and the imported card. With `id` and `save`, a recipe that
  * only kept its link can be brought into the app, and the card opens step by step (`id` keeps your place).
+ * `doors` is false where the screen has its own buttons for the link and for cooking.
  */
-export function RecipeView({ link, card, id, save }: {
+export function RecipeView({ link, card, id, save, title = '', doors = true }: {
   link: string;
   card: RecipeCard | null;
   id?: string;
   save?: (link: string, card: RecipeCard) => Promise<void>;
+  title?: string;
+  doors?: boolean;
 }) {
   const [steps, setSteps] = useState(false);
   const isUrl = /^https?:\/\/\S+$/.test(link);
   return (
     <div className="stack rise" style={{ gap: 10 }}>
-      {isUrl ? <RecipeLink link={link} small /> : (
+      {isUrl ? doors && <RecipeLink link={link} small /> : (
         link && <p className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{link}</p>
       )}
       {!card && id && save && <BringIn id={id} link={link} save={save} />}
@@ -145,14 +148,14 @@ export function RecipeView({ link, card, id, save }: {
             <>
               <div className="row" style={{ gap: 8 }}>
                 <h3 className="grow">Steps</h3>
-                {id && <button type="button" className="btn small" onClick={() => setSteps(true)}>Cook it step by step</button>}
+                {id && doors && <button type="button" className="btn small" onClick={() => setSteps(true)}>Cook it step by step</button>}
               </div>
               <StepList steps={card.steps} timers={!!id} />
             </>
           )}
         </div>
       )}
-      {steps && card && id && <StepByStep id={id} card={card} onClose={() => setSteps(false)} />}
+      {steps && card && id && <StepByStep id={id} title={title} link={isUrl ? link : ''} card={card} onClose={() => setSteps(false)} />}
     </div>
   );
 }
@@ -177,7 +180,7 @@ function SavedRecipe({ e, extra }: { e: Entry; extra?: ReactNode }) {
         <span className="grow" />
         {can && <button type="button" className="btn ghost small" onClick={() => again(e)}>Cook it again</button>}
       </div>
-      {open && <RecipeView link={link} card={e.card} id={`book-${e.id}`} save={(l, c) => duo.setRecipe(e.id, l, c)} />}
+      {open && <RecipeView link={link} card={e.card} title={e.recipe} id={`book-${e.id}`} save={(l, c) => duo.setRecipe(e.id, l, c)} />}
     </div>
   );
 }

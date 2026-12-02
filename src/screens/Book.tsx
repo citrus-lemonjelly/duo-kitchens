@@ -2,7 +2,7 @@
 // notes, plus recipes saved to try some day. Search it, filter by shelf, course, cuisine or paws,
 // and cook a favourite again or pick a saved one for the envelope. Course tags (appetizer,
 // entrée, dessert...) live here only; a dish tagged without "Entrée" stays out of the envelope.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ALL_RECIPES, bookCuisines, buildBook, filterBook, type BookItem, type BookQuery, type BookSort, type PawFilter, type Shelf,
 } from '../game/book';
@@ -12,8 +12,11 @@ import { errText, useKit } from '../kit';
 import { AddToGroceries } from '../ui/AddToGroceries';
 import { BookCat } from '../ui/Art';
 import { Cat } from '../ui/Cat';
-import { Paw, PlusIcon } from '../ui/icons';
+import { BackIcon, NextIcon, Paw, PlusIcon } from '../ui/icons';
+import { Overlay, useOverlay } from '../ui/Overlay';
+import { RecipeLink } from '../ui/RecipeLink';
 import { RecipesNav } from '../ui/RecipesNav';
+import { StepByStep } from '../ui/StepByStep';
 import { Paws, RecipeView, useCookAgain } from './Passport';
 import { SaveRecipeForm } from './SaveRecipe';
 import { WhatCanWeMake, pantryCount } from '../ui/WhatCanWeMake';
@@ -72,15 +75,22 @@ function CourseTags({ it }: { it: BookItem }) {
   );
 }
 
-function Page({ it, open, toggle }: { it: BookItem; open: boolean; toggle: () => void }) {
+const coursesLine = (it: BookItem) =>
+  it.courses.length > 0 && !(it.courses.length === 1 && it.courses[0] === 'entree' && it.times > 0) ? ` · ${it.courses.map(courseLabel).join(', ')}` : '';
+
+/** One dish, full screen: Back stays at the top, "Cook step by step" stays at the bottom. */
+function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
   const { duo, name, setHighlight, go, say } = useKit();
+  const [steps, setSteps] = useState(false);
+  const backRef = useRef<HTMLButtonElement>(null);
+  useOverlay(onClose, backRef);
   const { can, again } = useCookAgain();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const has = !!it.card || !!it.link;
   const latest = it.entries[0];
   const s = it.saved;
-  const id = `book-${it.key.replace(/[^a-z0-9]+/g, '-')}`;
+  const isUrl = /^https?:\/\/\S+$/.test(it.link);
 
   useEffect(() => {
     if (!confirm) return;
@@ -101,6 +111,7 @@ function Page({ it, open, toggle }: { it: BookItem; open: boolean; toggle: () =>
     try {
       await duo.removeSaved(s.id);
       say(`${it.recipe} is off the shelf.`, 'dice');
+      onClose();
     } catch (e) {
       say(errText(e), 'dice');
       setBusy(false);
@@ -108,16 +119,79 @@ function Page({ it, open, toggle }: { it: BookItem; open: boolean; toggle: () =>
     }
   }
 
+  const canCook = !!it.card?.steps.length && !!view;
   return (
-    <article className={`book-page${open ? ' open' : ''}${it.times ? '' : ' to-try'}`} id={`page-${it.key}`}>
-      <button type="button" className="book-head" aria-expanded={open} aria-controls={id} onClick={toggle}>
+    <Overlay>
+      <div className="step-view recipe-page" role="dialog" aria-modal="true" aria-label={it.recipe}>
+        <div className="step-bar">
+          <button ref={backRef} type="button" className="pill-btn" aria-label="Back to the recipe book" onClick={onClose}><BackIcon />Recipes</button>
+          <span className="grow" />
+          {!it.times && <span className="tag rose">Want to try</span>}
+          {it.times > 0 && it.rating != null && <Paws n={Math.round(it.rating)} size={18} />}
+        </div>
+        <div className="recipe-scroll">
+          <header className="stack tight">
+            <span className="eyebrow">{it.cuisine}{coursesLine(it)}</span>
+            <h1>{it.recipe}</h1>
+            <span className="small muted">
+              {it.times
+                ? `${it.times === 1 ? 'Made once' : `Made ${it.times} times`} · last ${fmtDate(it.last)} · cooked by ${it.chefs.map(name).join(' and ')}`
+                : `Saved by ${name(s!.addedBy)} · ${fmtDate(it.last)}`}
+            </span>
+          </header>
+          {s?.note && <p className="hand book-why">"{s.note}" <span className="small muted">{name(s.addedBy)}</span></p>}
+          {!has && it.times > 0 && <p className="small muted">This one was stamped before recipes were kept. Paste the recipe below and it stays in the book.</p>}
+          <div className="recipe-doors">
+            {isUrl && <RecipeLink link={it.link} small />}
+            <AddToGroceries title={it.recipe} cuisine={it.cuisine} card={it.card} remember={view ? (c) => view.save(it.link, c) : undefined} />
+            {can && isDinner(it.courses) && (
+              <button type="button" className="btn ghost small" onClick={() => again({ cuisine: it.cuisine, recipe: it.recipe, link: it.link, card: it.card })}>
+                {it.times ? 'Cook it again' : 'Pick it for the envelope'}
+              </button>
+            )}
+          </div>
+          {view && <RecipeView link={it.link} card={it.card} id={view.id} save={view.save} title={it.recipe} doors={false} />}
+          {it.notes.length > 0 && (
+            <ul className="book-notes">
+              {it.notes.map((n, i) => (
+                <li key={i}><span className="hand">"{n.text}"</span> <span className="small muted">{name(n.by)}, {fmtDate(n.at)}</span></li>
+              ))}
+            </ul>
+          )}
+          <CourseTags it={it} />
+          <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
+            {latest && <button type="button" className="linkish" onClick={() => { setHighlight(latest.id); go('passport'); }}>See it in the passport</button>}
+            {!it.times && s && (
+              <button type="button" className="linkish" disabled={busy} onClick={() => void remove()}>
+                {confirm ? 'Tap again to remove it' : 'Remove from the book'}
+              </button>
+            )}
+          </div>
+        </div>
+        {canCook && (
+          <div className="recipe-cta">
+            <button type="button" className="btn" onClick={() => setSteps(true)}>Cook step by step<NextIcon /></button>
+          </div>
+        )}
+      </div>
+      {steps && it.card && view && <StepByStep id={view.id} title={it.recipe} link={isUrl ? it.link : ''} card={it.card} onClose={() => setSteps(false)} />}
+    </Overlay>
+  );
+}
+
+/** A dish in the list. Tap it and its page opens. */
+function Row({ it, onOpen }: { it: BookItem; onOpen: () => void }) {
+  const { name } = useKit();
+  return (
+    <article className={`book-page${it.times ? '' : ' to-try'}`} id={`page-${it.key}`}>
+      <button type="button" className="book-head" aria-haspopup="dialog" onClick={onOpen}>
         <span className="grow stack tight">
-          <span className="eyebrow">{it.cuisine}{it.courses.length > 0 && !(it.courses.length === 1 && it.courses[0] === 'entree' && it.times > 0) ? ` · ${it.courses.map(courseLabel).join(', ')}` : ''}</span>
+          <span className="eyebrow">{it.cuisine}{coursesLine(it)}</span>
           <span className="t">{it.recipe}</span>
           <span className="small muted">
             {it.times
               ? `${it.times === 1 ? 'Made once' : `Made ${it.times} times`} · last ${fmtDate(it.last)}`
-              : `Saved by ${name(s!.addedBy)} · ${fmtDate(it.last)}`}
+              : `Saved by ${name(it.saved!.addedBy)} · ${fmtDate(it.last)}`}
           </span>
         </span>
         <span className="stack tight book-score">
@@ -131,40 +205,9 @@ function Page({ it, open, toggle }: { it: BookItem; open: boolean; toggle: () =>
           ) : (
             <span className="small muted">No review yet</span>
           )}
-          {!has && <span className="small muted">Name only</span>}
+          {!it.card && !it.link && <span className="small muted">Name only</span>}
         </span>
       </button>
-      {open && (
-        <div className="stack rise book-body" id={id}>
-          <CourseTags it={it} />
-          {s?.note && <p className="hand book-why">"{s.note}" <span className="small muted">{name(s.addedBy)}</span></p>}
-          {!has && it.times > 0 && <p className="small muted">This one was stamped before recipes were kept. Paste the recipe below and it stays in the book.</p>}
-          {view && <RecipeView link={it.link} card={it.card} id={view.id} save={view.save} />}
-          {it.notes.length > 0 && (
-            <ul className="book-notes">
-              {it.notes.map((n, i) => (
-                <li key={i}><span className="hand">"{n.text}"</span> <span className="small muted">{name(n.by)}, {fmtDate(n.at)}</span></li>
-              ))}
-            </ul>
-          )}
-          {it.times > 0 && <p className="small muted">Cooked by {it.chefs.map(name).join(' and ')}</p>}
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            {latest && <button type="button" className="linkish" onClick={() => { setHighlight(latest.id); go('passport'); }}>See it in the passport</button>}
-            {!it.times && s && (
-              <button type="button" className="linkish" disabled={busy} onClick={() => void remove()}>
-                {confirm ? 'Tap again to remove it' : 'Remove from the book'}
-              </button>
-            )}
-            <span className="grow" />
-            <AddToGroceries title={it.recipe} cuisine={it.cuisine} card={it.card} remember={view ? (c) => view.save(it.link, c) : undefined} />
-            {can && isDinner(it.courses) && (
-              <button type="button" className="btn ghost small" onClick={() => again({ cuisine: it.cuisine, recipe: it.recipe, link: it.link, card: it.card })}>
-                {it.times ? 'Cook it again' : 'Pick it for the envelope'}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
     </article>
   );
 }
@@ -192,6 +235,7 @@ export function BookScreen() {
   const filtered = query.text.trim() !== '' || query.cuisine !== '' || query.paws !== 'all' || query.shelf !== 'all' || query.course !== '';
   // How many of the tucked-away filters are on, for the Filters button.
   const extra = (query.cuisine ? 1 : 0) + (q.shelf === 'cooked' ? 1 : 0) + (query.paws !== 'all' && q.shelf !== 'try' ? 1 : 0) + (q.sort !== 'newest' ? 1 : 0);
+  const page = open ? book.find((b) => b.key === open) : undefined;
   const cooked = book.filter((b) => b.times > 0).length;
   const toTry = book.length - cooked;
 
@@ -348,6 +392,7 @@ export function BookScreen() {
         {filtered && <button type="button" className="linkish" onClick={() => setQ({ ...ALL_RECIPES, sort: q.sort })}>Clear filters</button>}
       </div>
 
+      {page && <RecipePage key={page.key} it={page} onClose={() => setOpen(null)} />}
       {shown.length === 0 ? (
         <div className="card center">
           <Cat role="dice" size={72} />
@@ -365,7 +410,7 @@ export function BookScreen() {
         </div>
       ) : (
         <div className="stack" style={{ gap: 10 }}>
-          {shown.map((it) => <Page key={it.key} it={it} open={open === it.key} toggle={() => setOpen(open === it.key ? null : it.key)} />)}
+          {shown.map((it) => <Row key={it.key} it={it} onOpen={() => setOpen(it.key)} />)}
         </div>
       )}
     </>

@@ -187,7 +187,8 @@ legend { font-size: 14px; font-weight: 800; padding: 0; margin-bottom: 8px; }
 .env.open .seal { opacity: 0; transform: scale(0.4); }
 .stage .guard { position: absolute; right: -10px; top: 306px; z-index: 6; pointer-events: none; }
 @keyframes wiggle { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
-.rise { animation: rise 0.5s ease-out both; }
+/* Backwards, not both: a finished animation must not keep holding fixed things inside its card. */
+.rise { animation: rise 0.5s ease-out backwards; }
 @keyframes rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .roller { display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: 10px; background: var(--surface); font-family: var(--display); font-weight: 700; font-size: 24px; text-align: center; padding: 0 8px; }
@@ -546,7 +547,9 @@ body.no-scroll { overflow: hidden; }
 .year-notes .eyebrow { font-size: 11px; }
 .year-pic { width: 100%; max-width: 360px; border-radius: 10px; border: 1.5px solid var(--line); box-shadow: 0 8px 24px var(--shadow); }
 button.linkish.start { display: inline-flex; align-items: center; gap: 4px; }
-body:has(.timer-dock) .step-view { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px + var(--dock-h, 90px)); }
+/* Full-screen views cover the tab bar, so running timers drop to the bottom edge. */
+body:has(.step-view) .timer-dock { bottom: env(safe-area-inset-bottom, 0px); }
+body:has(.timer-dock) .step-view { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px + var(--dock-h, 90px)); }
 /* Recipe book */
 .book-filters { display: flex; flex-direction: column; gap: 10px; }
 .book-selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -1093,3 +1096,52 @@ body:has(.timer-dock) .step-view { padding-bottom: calc(env(safe-area-inset-bott
 .week-actions > .btn { width: auto; white-space: nowrap; }
 .week-actions > .btn:first-child { flex: none; }
 .week-actions > .btn:last-child { flex: 1 1 auto; }
+
+/* ---------- 0.13.0: recipe pages and step by step ---------- */
+.pill-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 999px;
+  border: 1.5px solid var(--dash); background: var(--surface); color: var(--ink); font-family: var(--body); font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.step-bar { display: flex; align-items: center; gap: 8px; }
+.step-bar .icon-btn { text-decoration: none; }
+@keyframes sheet-up { from { transform: translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-up, .cook-view, .recipe-page { animation: sheet-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.cook-view, .recipe-page { overflow: hidden; }
+.step-title { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-count { font-size: 24px; line-height: 1.1; color: var(--pm-rose); }
+.cook-view .step-dots { margin-top: 4px; }
+/* The step scrolls on its own, so Exit and Next never move. Auto margins centre a short step. */
+.cook-view .step-body { min-height: 0; overflow-y: auto; justify-content: flex-start; padding-block: 4px; }
+.step-in { display: flex; flex-direction: column; gap: 18px; margin-block: auto; animation: step-in 0.28s ease-out backwards; }
+@keyframes step-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.cook-view .step-text { font-size: clamp(22px, 6vw, 32px); }
+.step-needs { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 6px; border: 1.5px dashed var(--margin-line); border-radius: 14px; background: var(--surface); }
+.step-needs ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.step-needs li + li { border-top: 1.5px solid var(--rule); }
+.need {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 0; border: none; background: none;
+  color: var(--ink); font: inherit; font-size: 17px; font-weight: 700; text-align: left; cursor: pointer;
+}
+.need-text { min-width: 0; overflow-wrap: anywhere; }
+.need-note { flex: none; font-weight: 400; max-width: 38%; text-align: right; }
+.need.on .need-text { text-decoration: line-through; color: var(--ink-2); }
+.need.on .shop-box { background: var(--accent); border-color: var(--accent); position: relative; }
+.need.on .shop-box::after { content: ""; position: absolute; left: 8px; top: 2px; width: 9px; height: 16px; border: solid var(--surface); border-width: 0 4px 4px 0; transform: rotate(45deg); }
+.step-next { margin-block: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-top: 1.5px dashed var(--line); padding-top: 10px; flex: none; }
+.ing-sheet { max-height: 82%; overflow: hidden; }
+.ing-scroll { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.checklist .mark { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 8px; }
+.mark-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.recipe-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding-right: 4px; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 14px; padding-bottom: 12px; }
+.recipe-scroll > * { flex: none; }
+.recipe-scroll h1 { overflow-wrap: anywhere; }
+.recipe-doors { display: flex; flex-wrap: wrap; gap: 8px; }
+.recipe-doors:empty { display: none; }
+.recipe-cta { border-top: 1.5px dashed var(--line); padding-top: 12px; }
+.recipe-scroll header.stack.tight { gap: 4px; }
+.recipe-scroll header h1 { margin-bottom: 8px; }
+.recipe-doors .btn.small { flex: 1 1 auto; padding: 0 10px; gap: 6px; font-size: 14px; }
+.recipe-doors .btn.small svg { width: 18px; height: 18px; }
+.checklist .mark { margin-inline: -8px; padding-inline: 8px; border-radius: 0; }
+.ing-scroll { padding-inline: 8px; margin-inline: -8px; }
+.cook-view .step-text.long { font-size: clamp(18px, 5vw, 24px); }

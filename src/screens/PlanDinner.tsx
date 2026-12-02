@@ -170,7 +170,7 @@ export function PlannedDinner({ p, label, editable = true }: { p: Plan; label: s
         {editable && <button type="button" className="linkish" onClick={() => setEditing(true)}>Change</button>}
         <button type="button" className="linkish" onClick={() => void remove()}>{confirm ? 'Tap again to remove' : 'Remove'}</button>
       </div>
-      {steps && p.card && <StepByStep id={`plan-${p.id}`} card={p.card} onClose={() => setSteps(false)} />}
+      {steps && p.card && <StepByStep id={`plan-${p.id}`} title={p.recipe} link={p.link} card={p.card} onClose={() => setSteps(false)} />}
     </article>
   );
 }

@@ -1,7 +1,7 @@
 // "Plan the week": one guided sweep, full screen. First the weeknights (tap an idea from the book
 // or search for anything), then what those dinners and this week's menus need from the shop,
 // then done. Weekends stay envelope nights.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { buildBook } from '../game/book';
 import { parseDay } from '../game/rules';
 import type { PlanCook } from '../game/types';
@@ -10,6 +10,7 @@ import { errText, useKit } from '../kit';
 import { cookLine, PlanForm, useSaveForEnvelope } from '../screens/PlanDinner';
 import { Cat } from './Cat';
 import { CartIcon, CloseIcon } from './icons';
+import { Overlay, useOverlay } from './Overlay';
 import { PawConfetti } from './PawConfetti';
 
 type Step = 'nights' | 'shop' | 'done';
@@ -38,16 +39,7 @@ export function PlanWeek({ onClose }: { onClose: () => void }) {
   const saveForEnvelope = useSaveForEnvelope();
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    closeRef.current?.focus();
-    document.body.classList.add('no-scroll');
-    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.classList.remove('no-scroll');
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
+  useOverlay(onClose, closeRef);
 
   /** Plans an idea on the open night, then moves on to the next open one. */
   async function planIdea(day: string, i: (typeof ideas)[number]) {
@@ -86,6 +78,7 @@ export function PlanWeek({ onClose }: { onClose: () => void }) {
   const at = STEPS.findIndex((s) => s.id === step);
 
   return (
+    <Overlay>
     <div className="step-view week-view" role="dialog" aria-modal="true" aria-label="Plan the week">
       <div className="step-top">
         <span className="hand">Plan the week</span>
@@ -219,5 +212,6 @@ export function PlanWeek({ onClose }: { onClose: () => void }) {
         </div>
       )}
     </div>
+    </Overlay>
   );
 }

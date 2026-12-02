@@ -106,6 +106,17 @@ export const CloseIcon = () => (
     <path d="M6 6l12 12M18 6L6 18" />
   </svg>
 );
+export const ListIcon = () => (
+  <svg aria-hidden="true" width={20} height={20} viewBox="0 0 24 24" {...line}>
+    <path d="M4 6.5l1.3 1.3L7.8 5M4 12.5l1.3 1.3 2.5-2.8M4 18.5l1.3 1.3 2.5-2.8M12 6.5h8M12 12.5h8M12 18.5h8" />
+  </svg>
+);
+export const PlayIcon = () => (
+  <svg aria-hidden="true" width={20} height={20} viewBox="0 0 24 24" {...line}>
+    <circle cx={12} cy={12} r={9} />
+    <path d="M10 8.5l6 3.5-6 3.5z" />
+  </svg>
+);
 export const NextIcon = () => (
   <svg aria-hidden="true" width={22} height={22} viewBox="0 0 24 24" {...line} strokeWidth={2.5}>
     <path d="M9 5l7 7-7 7" />

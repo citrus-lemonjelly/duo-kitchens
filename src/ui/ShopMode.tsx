@@ -6,6 +6,7 @@ import { useKit } from '../kit';
 import { Cat } from './Cat';
 import { PawConfetti } from './PawConfetti';
 import { CloseIcon } from './icons';
+import { Overlay, useOverlay } from './Overlay';
 import { useWakeLock } from './useWakeLock';
 
 const ORDER_KEY = 'duo-aisle-order';
@@ -60,16 +61,7 @@ export function ShopMode({ aisles, order, onOrder, onTick, onClose }: {
   const [ordering, setOrdering] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    closeRef.current?.focus();
-    document.body.classList.add('no-scroll');
-    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.classList.remove('no-scroll');
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
+  useOverlay(onClose, closeRef);
 
   const lines = aisles.flatMap((g) => g.lines);
   const basket = lines.filter((l) => l.done);
@@ -105,6 +97,7 @@ export function ShopMode({ aisles, order, onOrder, onTick, onClose }: {
   );
 
   return (
+    <Overlay>
     <div className="step-view shop-view" role="dialog" aria-modal="true" aria-label="Shop mode">
       <div className="step-top">
         <span className="hand">At the store</span>
@@ -141,5 +134,6 @@ export function ShopMode({ aisles, order, onOrder, onTick, onClose }: {
         </section>
       )}
     </div>
+    </Overlay>
   );
 }

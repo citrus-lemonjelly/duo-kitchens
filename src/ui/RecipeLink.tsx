@@ -1,34 +1,24 @@
 // The recipe link button. Video posts play in a panel inside the app; recipe sites and anything
 // we can't play open in the browser as before.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { isVideoLink } from '../game/caption';
 import { videoEmbed, type VideoEmbed } from '../game/video';
-import { CloseIcon, DocIcon } from './icons';
+import { CloseIcon, DocIcon, PlayIcon } from './icons';
+import { Overlay, useOverlay } from './Overlay';
 
 function VideoSheet({ link, embed, onClose }: { link: string; embed: VideoEmbed; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    document.body.classList.add('no-scroll');
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.classList.remove('no-scroll');
-      window.removeEventListener('keydown', onKey);
-      back?.focus?.();
-    };
-  }, [onClose]);
-
+  useOverlay(onClose, closeRef);
   const shape = embed.caption ? 'caption' : embed.tall ? 'tall' : 'wide';
   return (
-    <div className="video-dim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <Overlay>
+    <div className="video-dim no-swipe" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="video-sheet rise" role="dialog" aria-modal="true" aria-label="The video">
         <div className="video-top">
           <strong className="grow">The video</strong>
-          <button ref={closeRef} type="button" className="icon-btn" aria-label="Close the video" onClick={onClose}><CloseIcon /></button>
+          <button ref={closeRef} type="button" className="pill-btn" aria-label="Close the video" onClick={onClose}><CloseIcon />Close</button>
         </div>
         <div className={`video-frame ${shape}${loaded ? ' loaded' : ''}`}>
           {!loaded && <span className="hand video-wait">Rolling the tape...</span>}
@@ -44,6 +34,7 @@ function VideoSheet({ link, embed, onClose }: { link: string; embed: VideoEmbed;
         </div>
       </div>
     </div>
+    </Overlay>
   );
 }
 
@@ -56,12 +47,30 @@ export function RecipeLink({ link, small = false }: { link: string; small?: bool
   if (embed) {
     return (
       <>
-        <button type="button" className={cls} onClick={() => setOpen(true)}><DocIcon />Watch the video</button>
+        <button type="button" className={cls} onClick={() => setOpen(true)}><PlayIcon />Watch the video</button>
         {open && <VideoSheet link={link} embed={embed} onClose={close} />}
       </>
     );
   }
+  const video = isVideoLink(link);
   return (
-    <a className={cls} href={link} target="_blank" rel="noopener noreferrer"><DocIcon />{isVideoLink(link) ? 'Watch the video' : 'Open the recipe'}</a>
+    <a className={cls} href={link} target="_blank" rel="noopener noreferrer">{video ? <PlayIcon /> : <DocIcon />}{video ? 'Watch the video' : 'Open the recipe'}</a>
   );
+}
+
+/** A round "play" button for the step-by-step bar. Nothing when the recipe has no video. */
+export function VideoButton({ link }: { link: string }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const embed = videoEmbed(link);
+  if (embed) {
+    return (
+      <>
+        <button type="button" className="icon-btn" aria-label="Watch the video" onClick={() => setOpen(true)}><PlayIcon /></button>
+        {open && <VideoSheet link={link} embed={embed} onClose={close} />}
+      </>
+    );
+  }
+  if (!isVideoLink(link)) return null;
+  return <a className="icon-btn" aria-label="Watch the video" href={link} target="_blank" rel="noopener noreferrer"><PlayIcon /></a>;
 }

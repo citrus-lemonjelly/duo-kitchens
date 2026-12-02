@@ -84,6 +84,7 @@ Notifications let the cook's phone buzz when the envelope is sealed, and the pic
 | Cook-night timers, year in the kitchen | `src/game/timers.ts`, `src/timers.ts`, `src/game/year.ts` |
 | Recipe book (one page per dish, filters, Want to try shelf) | `src/game/book.ts`, `src/screens/Book.tsx`, `src/screens/SaveRecipe.tsx` |
 | Videos in the app, bringing a recipe into a stamp, step by step | `src/game/video.ts`, `src/ui/RecipeLink.tsx`, `src/ui/BringIn.tsx`, `src/ui/StepByStep.tsx` |
+| Ingredients for each step, full-screen layers | `src/game/stepIngredients.ts`, `src/ui/Overlay.tsx` |
 | Dinner calendar, month tally, On this day | `src/game/calendar.ts`, `src/screens/Calendar.tsx` |
 | Course tags in the recipe book (kept out of the envelope) | `src/game/courses.ts`, `src/screens/Book.tsx` |
 | Dinner party menus ("Shop for it" scaled to the guests) | `src/screens/Menus.tsx`, `cleanMenu` in `src/game/rules.ts` |

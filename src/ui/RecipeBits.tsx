@@ -1,6 +1,6 @@
 // Pieces of an imported recipe, shared by cook night, the shopping list and the passport:
 // the ingredient checklist (ticks saved on this phone), the numbered steps with timer buttons.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { timersIn } from '../game/timers';
 import type { RecipeCard } from '../game/types';
 import { startTimer } from '../timers';
@@ -18,22 +18,39 @@ export function useTicks(roundId: string) {
       return [];
     }
   });
-  const toggle = (i: number) => {
-    const next = ticks.includes(i) ? ticks.filter((n) => n !== i) : [...ticks, i];
+  // The recipe and step by step can both be open: a tick in one shows in the other.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ key: string; ticks: number[] }>).detail;
+      if (d.key === key) setTicks(d.ticks);
+    };
+    window.addEventListener('duo-ticks', on);
+    return () => window.removeEventListener('duo-ticks', on);
+  }, [key]);
+  const save = (next: number[]) => {
     setTicks(next);
     try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
+    window.dispatchEvent(new CustomEvent('duo-ticks', { detail: { key, ticks: next } }));
   };
-  return [ticks, toggle] as const;
+  const toggle = (i: number) => save(ticks.includes(i) ? ticks.filter((n) => n !== i) : [...ticks, i]);
+  const clear = () => save([]);
+  return [ticks, toggle, clear] as const;
 }
 
-export function Checklist({ items, ticks, toggle }: { items: string[]; ticks: number[]; toggle: (i: number) => void }) {
+export function Checklist({ items, ticks, toggle, mark = [] }: {
+  items: string[];
+  ticks: number[];
+  toggle: (i: number) => void;
+  /** Lines to point out as used in the step on screen. */
+  mark?: number[];
+}) {
   return (
     <ul className="checklist">
       {items.map((ing, i) => (
-        <li key={i}>
+        <li key={i} className={mark.includes(i) ? 'mark' : undefined}>
           <label>
             <input type="checkbox" checked={ticks.includes(i)} onChange={() => toggle(i)} />
-            <span>{ing}</span>
+            <span>{ing}{mark.includes(i) && <span className="mark-tag">this step</span>}</span>
           </label>
         </li>
       ))}

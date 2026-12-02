@@ -39,7 +39,7 @@ function useScale(roundId: string, recipe: string, card: RecipeCard) {
   return { ...v, set, known: stated != null, guessed: stated == null && guess != null };
 }
 
-function RecipeCardView({ roundId, recipe, card }: { roundId: string; recipe: string; card: RecipeCard }) {
+function RecipeCardView({ roundId, recipe, link, card }: { roundId: string; recipe: string; link: string; card: RecipeCard }) {
   const [ticks, toggle] = useTicks(roundId);
   const [focus, setFocus] = useState(false);
   const [changeMakes, setChangeMakes] = useState(false);
@@ -90,7 +90,7 @@ function RecipeCardView({ roundId, recipe, card }: { roundId: string; recipe: st
           <StepList steps={card.steps} timers />
         </div>
       )}
-      {focus && <StepByStep id={roundId} card={scaled} onClose={() => setFocus(false)} />}
+      {focus && <StepByStep id={roundId} title={recipe} link={link} card={scaled} onClose={() => setFocus(false)} />}
     </section>
   );
 }
@@ -212,7 +212,7 @@ export function CookScreen() {
           </div>
         )
       )}
-      {r.card && <RecipeCardView roundId={r.id} recipe={r.recipe} card={r.card} />}
+      {r.card && <RecipeCardView roundId={r.id} recipe={r.recipe} link={link} card={r.card} />}
       <SceneBits r={r} />
       <section className="card">
         <div className="row">

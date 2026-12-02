@@ -91,7 +91,7 @@ function Dinner({ e }: { e: Entry }) {
         <AddToGroceries title={e.recipe} cuisine={e.cuisine} card={e.card} remember={(c) => duo.setRecipe(e.id, link, c)} />
         <button type="button" className="linkish" onClick={() => { setHighlight(e.id); go('passport'); }}>Passport</button>
       </div>
-      {steps && e.card && <StepByStep id={`book-${e.id}`} card={e.card} onClose={() => setSteps(false)} />}
+      {steps && e.card && <StepByStep id={`book-${e.id}`} title={e.recipe} link={link} card={e.card} onClose={() => setSteps(false)} />}
     </article>
   );
 }
