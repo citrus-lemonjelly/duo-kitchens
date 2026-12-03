@@ -117,12 +117,18 @@ function stepUses(step: string, names: Name[]): Set<number> {
   return used;
 }
 
-/** For every step, the ingredients it uses: the ones appearing for the first time, then ones already in the pan. */
-export function stepIngredients(steps: string[], ingredients: string[]): StepIngredient[][] {
+/** For every step, the ingredients it uses: the ones appearing for the first time, then ones already in the pan. `fixed` steps are yours. */
+export function stepIngredients(steps: string[], ingredients: string[], fixed: Record<string, number[]> = {}): StepIngredient[][] {
   const names = ingredients.flatMap(namesOf);
   const real = [...new Set(names.map((n) => n.i))];
   const seen = new Set<number>();
-  const sets = steps.map((s) => {
+  const sets = steps.map((s, n) => {
+    const own = fixed[n];
+    if (own) {
+      const mine = new Set(own.filter((i) => i >= 0 && i < ingredients.length));
+      mine.forEach((i) => seen.add(i));
+      return mine;
+    }
     const used = stepUses(s, names);
     if (/\ball (?:of )?(?:the )?(?:\w+ )?ingredients\b|^\s*(?:mix|combine|whisk|blend) everything\b/i.test(s)) real.forEach((i) => used.add(i));
     if (/\b(?:remaining|rest of the|other) (?:\w+ )?ingredients\b/i.test(s)) real.filter((i) => !seen.has(i)).forEach((i) => used.add(i));

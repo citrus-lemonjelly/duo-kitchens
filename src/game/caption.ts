@@ -2,6 +2,7 @@
 // Captions are free text, so this looks for the usual shapes: an "Ingredients" heading,
 // a "Method" or "How to" heading, bullets and numbered lines. Runs on the phone; no server.
 import { LIMITS } from './rules';
+import { isChatter, tidyCard } from './tidy';
 import type { RecipeCard } from './types';
 
 export interface SortedCaption {
@@ -16,7 +17,6 @@ const LEAD = /^[\s\p{Extended_Pictographic}️‍•·▪▫◦►▶→\-*–�
 const NUMBERED = /^(?:step\s*)?\d{1,2}\s*[.):\-]\s*|^step\s*\d{1,2}\s*/i;
 const ING_HEAD = /^(?:ingredients?|you(?:'|’)?ll need|you will need|what you(?:'|’)?ll need|what you need|shopping list)$/i;
 const STEP_HEAD = /^(?:method|instructions?|directions?|steps?|preparation|prep|how to(?: make(?: it)?)?|to make|recipe)$/i;
-const PROMO = /\b(?:follow|save this|save it|link in (?:my )?bio|tag a friend|share this|comment ["“']?|subscribe|turn on notifications)\b/i;
 const QUANTITY = /^(?:\d|[½¼¾⅓⅔⅛]|a (?:pinch|handful|dash|splash|cup|can|few)|pinch|handful|dash|splash|salt|pepper)/i;
 
 function bare(line: string): string {
@@ -55,7 +55,7 @@ export function sortCaption(text: string, link = ''): SortedCaption | null {
       sawHeading = true;
       continue;
     }
-    if (PROMO.test(raw)) continue;
+    if (isChatter(bare(raw)) || isChatter(raw.trim())) continue;
     if (/^\s*(?:https?:\/\/|www\.)\S+\s*$/i.test(raw)) continue; // a link on its own line is the post, not a step
     const numbered = NUMBERED.test(bare(raw));
     const line = bare(raw).replace(NUMBERED, '').trim();
@@ -91,13 +91,13 @@ export function sortCaption(text: string, link = ''): SortedCaption | null {
 
   return {
     title,
-    card: {
+    card: tidyCard({
       ingredients: ingredients.slice(0, LIMITS.cardItems).map((s) => cap(s, LIMITS.ingredient)),
       steps: steps.slice(0, LIMITS.cardItems).map((s) => cap(s, LIMITS.step)),
       minutes: mins ? Number(mins[1]) || null : hours ? Number(hours[1]) * 60 : null,
       serves: serves ? serves[1]!.replace(/\s+/g, '') : '',
       site: cap(site, LIMITS.site),
-    },
+    }).card,
   };
 }
 

@@ -55,6 +55,24 @@ export function useTimers(): KitchenTimer[] {
 
 export const getTimers = () => timers;
 
+// Step by step shows the timers of the step you're on, so the dock leaves those out.
+let onScreen: string[] = [];
+
+export function setOnScreen(labels: string[]) {
+  onScreen = labels;
+  listeners.forEach((fn) => fn());
+}
+
+export function useOnScreen(): string[] {
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    () => onScreen,
+  );
+}
+
 // ---------- Sound ----------
 // iPhones only let a page play sound after a tap, so the context is made when a timer starts.
 let audio: AudioContext | null = null;

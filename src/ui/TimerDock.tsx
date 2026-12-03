@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { clock } from '../game/timers';
 import { useKit } from '../kit';
 import { usePrefs } from '../prefs';
-import { addMinute, anyRunning, cancelTimer, ringDue, useTimers } from '../timers';
-import { PeekCat } from './Cat';
-import { TimerIcon } from './icons';
+import { addMinute, anyRunning, cancelTimer, ringDue, useOnScreen, useTimers } from '../timers';
+import { NapCat, PeekCat } from './Cat';
 import { useWakeLock } from './useWakeLock';
 
 export function TimerDock() {
   const { say } = useKit();
   const list = useTimers();
+  const here = useOnScreen();
+  const shown = list.filter((t) => !here.includes(t.label));
   const prefs = usePrefs();
   const [now, setNow] = useState(() => Date.now());
   const running = anyRunning(list);
@@ -31,7 +32,7 @@ export function TimerDock() {
       ro.disconnect();
       root.style.removeProperty('--dock-h');
     };
-  }, [list.length > 0]);
+  }, [shown.length > 0]);
 
   useEffect(() => {
     if (!list.length) return;
@@ -50,11 +51,11 @@ export function TimerDock() {
     };
   }, [list.length, say]);
 
-  if (!list.length) return null;
+  if (!shown.length) return null;
   return (
     <section ref={ref} className="timer-dock" aria-label="Kitchen timers">
       <div className="timer-dock-in">
-        {list.map((t) => {
+        {shown.map((t) => {
           const left = (t.endsAt - now) / 1000;
           const done = t.rang || left <= 0;
           return (
@@ -62,7 +63,7 @@ export function TimerDock() {
             {/* When it rings, a cat pops up over the edge to make sure you heard. */}
             {done && <PeekCat role="chef" size={46} className="timer-peek" />}
             <div className={`timer${done ? ' done' : ''}`}>
-              <TimerIcon />
+              {!done && <NapCat role="dice" size={26} />}
               <span className="grow stack tight">
                 <strong className="time" aria-live={done ? 'assertive' : 'off'}>{done ? "Time's up!" : clock(left)}</strong>
                 <span className="small">{t.label}</span>

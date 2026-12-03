@@ -2,7 +2,7 @@
 // notes, plus recipes saved to try some day. Search it, filter by shelf, course, cuisine or paws,
 // and cook a favourite again or pick a saved one for the envelope. Course tags (appetizer,
 // entrée, dessert...) live here only; a dish tagged without "Entrée" stays out of the envelope.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ALL_RECIPES, bookCuisines, buildBook, filterBook, type BookItem, type BookQuery, type BookSort, type PawFilter, type Shelf,
 } from '../game/book';
@@ -12,13 +12,16 @@ import { errText, useKit } from '../kit';
 import { AddToGroceries } from '../ui/AddToGroceries';
 import { BookCat } from '../ui/Art';
 import { Cat } from '../ui/Cat';
-import { BackIcon, NextIcon, Paw, PlusIcon } from '../ui/icons';
+import { AddRecipe } from '../ui/AddRecipe';
+import { BackIcon, CloseIcon, DotsIcon, NextIcon, Paw, PlusIcon } from '../ui/icons';
 import { Overlay, useOverlay } from '../ui/Overlay';
+import { PawConfetti } from '../ui/PawConfetti';
+import { BringIn } from '../ui/BringIn';
 import { RecipeLink } from '../ui/RecipeLink';
+import { RecipeSections, useSections } from '../ui/RecipeSections';
 import { RecipesNav } from '../ui/RecipesNav';
 import { StepByStep } from '../ui/StepByStep';
-import { Paws, RecipeView, useCookAgain } from './Passport';
-import { SaveRecipeForm } from './SaveRecipe';
+import { Paws, useCookAgain } from './Passport';
 import { WhatCanWeMake, pantryCount } from '../ui/WhatCanWeMake';
 
 const KEY = 'duo-book-query';
@@ -78,12 +81,32 @@ function CourseTags({ it }: { it: BookItem }) {
 const coursesLine = (it: BookItem) =>
   it.courses.length > 0 && !(it.courses.length === 1 && it.courses[0] === 'entree' && it.times > 0) ? ` · ${it.courses.map(courseLabel).join(', ')}` : '';
 
+/** Everything you need now and then, so the page keeps one main button. */
+function MoreSheet({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useOverlay(onClose, closeRef);
+  return (
+    <Overlay>
+      <div className="video-dim no-swipe" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div className="video-sheet sheet-up" role="dialog" aria-modal="true" aria-label={`More for ${title}`}>
+          <div className="video-top">
+            <strong className="grow">{title}</strong>
+            <button ref={closeRef} type="button" className="pill-btn" aria-label="Close" onClick={onClose}><CloseIcon />Close</button>
+          </div>
+          {children}
+        </div>
+      </div>
+    </Overlay>
+  );
+}
+
 /** One dish, full screen: Back stays at the top, "Cook step by step" stays at the bottom. */
 function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
   const { duo, name, setHighlight, go, say } = useKit();
   const [steps, setSteps] = useState(false);
+  const [more, setMore] = useState(false);
+  const [sure, setSure] = useState(false);
   const backRef = useRef<HTMLButtonElement>(null);
-  useOverlay(onClose, backRef);
   const { can, again } = useCookAgain();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -119,15 +142,36 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
     }
   }
 
+  const st = useSections(it.card, async (c) => {
+    await view!.save(it.link, c);
+    say(`${it.recipe} is updated.`, 'chef');
+  });
+  // While a section is being edited, Back becomes Cancel, and asks twice before losing changes.
+  const back = () => {
+    if (!st.edit) return onClose();
+    if (st.dirty && !sure) return setSure(true);
+    setSure(false);
+    st.cancel();
+  };
+  useOverlay(back, backRef);
+  useEffect(() => {
+    if (!sure) return;
+    const t = window.setTimeout(() => setSure(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [sure]);
+
   const canCook = !!it.card?.steps.length && !!view;
   return (
     <Overlay>
       <div className="step-view recipe-page" role="dialog" aria-modal="true" aria-label={it.recipe}>
         <div className="step-bar">
-          <button ref={backRef} type="button" className="pill-btn" aria-label="Back to the recipe book" onClick={onClose}><BackIcon />Recipes</button>
+          {st.edit
+            ? <button ref={backRef} type="button" className="pill-btn" disabled={st.busy} onClick={back}><CloseIcon />{sure ? 'Tap again to discard' : 'Cancel'}</button>
+            : <button ref={backRef} type="button" className="pill-btn" aria-label="Back to the recipe book" onClick={back}><BackIcon />Recipes</button>}
           <span className="grow" />
           {!it.times && <span className="tag rose">Want to try</span>}
           {it.times > 0 && it.rating != null && <Paws n={Math.round(it.rating)} size={18} />}
+          {!st.edit && <button type="button" className="pill-btn" aria-haspopup="dialog" onClick={() => setMore(true)}><DotsIcon />More</button>}
         </div>
         <div className="recipe-scroll">
           <header className="stack tight">
@@ -139,42 +183,56 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
                 : `Saved by ${name(s!.addedBy)} · ${fmtDate(it.last)}`}
             </span>
           </header>
-          {s?.note && <p className="hand book-why">"{s.note}" <span className="small muted">{name(s.addedBy)}</span></p>}
           {!has && it.times > 0 && <p className="small muted">This one was stamped before recipes were kept. Paste the recipe below and it stays in the book.</p>}
-          <div className="recipe-doors">
+          {!st.edit && <div className="recipe-doors">
             {isUrl && <RecipeLink link={it.link} small />}
             <AddToGroceries title={it.recipe} cuisine={it.cuisine} card={it.card} remember={view ? (c) => view.save(it.link, c) : undefined} />
-            {can && isDinner(it.courses) && (
-              <button type="button" className="btn ghost small" onClick={() => again({ cuisine: it.cuisine, recipe: it.recipe, link: it.link, card: it.card })}>
-                {it.times ? 'Cook it again' : 'Pick it for the envelope'}
-              </button>
-            )}
-          </div>
-          {view && <RecipeView link={it.link} card={it.card} id={view.id} save={view.save} title={it.recipe} doors={false} />}
-          {it.notes.length > 0 && (
-            <ul className="book-notes">
-              {it.notes.map((n, i) => (
-                <li key={i}><span className="hand">"{n.text}"</span> <span className="small muted">{name(n.by)}, {fmtDate(n.at)}</span></li>
-              ))}
-            </ul>
+          </div>}
+          {it.link && !isUrl && <p className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{it.link}</p>}
+          {view && !it.card && !st.edit && <BringIn id={view.id} link={it.link} save={view.save} />}
+          {view && (
+            <RecipeSections
+              id={view.id} title={it.recipe} card={it.card} st={st} noteCount={it.notes.length + (s?.note ? 1 : 0)}
+              notes={(it.notes.length > 0 || s?.note) && (
+                <ul className="book-notes">
+                  {s?.note && <li><span className="hand">"{s.note}"</span> <span className="small muted">{name(s.addedBy)}</span></li>}
+                  {it.notes.map((n, i) => (
+                    <li key={i}><span className="hand">"{n.text}"</span> <span className="small muted">{name(n.by)}, {fmtDate(n.at)}</span></li>
+                  ))}
+                </ul>
+              )}
+            />
           )}
-          <CourseTags it={it} />
-          <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
-            {latest && <button type="button" className="linkish" onClick={() => { setHighlight(latest.id); go('passport'); }}>See it in the passport</button>}
-            {!it.times && s && (
-              <button type="button" className="linkish" disabled={busy} onClick={() => void remove()}>
-                {confirm ? 'Tap again to remove it' : 'Remove from the book'}
-              </button>
-            )}
-          </div>
         </div>
-        {canCook && (
+        {st.edit ? (
+          <div className="recipe-cta">
+            <button type="button" className="btn" disabled={st.busy} onClick={() => { setSure(false); void st.commit(); }}>{st.busy ? 'Saving...' : st.dirty ? 'Save' : 'Done'}</button>
+          </div>
+        ) : canCook && (
           <div className="recipe-cta">
             <button type="button" className="btn" onClick={() => setSteps(true)}>Cook step by step<NextIcon /></button>
           </div>
         )}
       </div>
-      {steps && it.card && view && <StepByStep id={view.id} title={it.recipe} link={isUrl ? it.link : ''} card={it.card} onClose={() => setSteps(false)} />}
+      {steps && it.card && view && <StepByStep id={view.id} title={it.recipe} link={isUrl ? it.link : ''} card={it.card} onFix={(uses) => view.save(it.link, { ...it.card!, uses })} onClose={() => setSteps(false)} />}
+      {more && (
+        <MoreSheet title={it.recipe} onClose={() => setMore(false)}>
+          <div className="more-list">
+            {can && isDinner(it.courses) && (
+              <button type="button" onClick={() => again({ cuisine: it.cuisine, recipe: it.recipe, link: it.link, card: it.card })}>
+                <span className="grow">{it.times ? 'Cook it again' : 'Pick it for the envelope'}</span><NextIcon />
+              </button>
+            )}
+            {latest && <button type="button" onClick={() => { setHighlight(latest.id); go('passport'); }}><span className="grow">See it in the passport</span><NextIcon /></button>}
+            {!it.times && s && (
+              <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>
+                <span className="grow">{confirm ? 'Tap again to remove it' : 'Remove from the book'}</span>
+              </button>
+            )}
+          </div>
+          <CourseTags it={it} />
+        </MoreSheet>
+      )}
     </Overlay>
   );
 }
@@ -224,8 +282,16 @@ export function BookScreen() {
   }, []);
   const [open, setOpen] = useState<string | null>(focus);
   const [adding, setAdding] = useState(!!shared);
+  const [firstLink, setFirstLink] = useState(shared ?? undefined);
   const [more, setMore] = useState(false);
   const [making, setMaking] = useState(false);
+  // Paws fly when a new recipe lands.
+  const [cheer, setCheer] = useState(0);
+  useEffect(() => {
+    if (!cheer) return;
+    const t = window.setTimeout(() => setCheer(0), 2800);
+    return () => window.clearTimeout(t);
+  }, [cheer]);
   const book = useMemo(() => buildBook(snap.entries, snap.saved, snap.tags), [snap.entries, snap.saved, snap.tags]);
   const cuisines = useMemo(() => bookCuisines(book), [book]);
   // A remembered cuisine that's no longer in the book (its stamp was removed) shouldn't hide everything.
@@ -274,23 +340,25 @@ export function BookScreen() {
     </header>
   );
   const nav = <RecipesNav on="book" />;
-  const form = adding
-    ? <SaveRecipeForm cuisines={cuisines.map((c) => c.label)} onDone={saved} initial={shared ?? undefined} />
-    : <button type="button" className="btn ghost small save-btn" onClick={() => setAdding(true)}><PlusIcon />Save a recipe to try</button>;
+  const adder = adding && (
+    <AddRecipe
+      book={book} cuisines={cuisines.map((c) => c.label)} initial={firstLink} onClose={() => { setAdding(false); setFirstLink(undefined); }}
+      onDone={(key, isNew) => { setFirstLink(undefined); if (isNew) setCheer(Date.now()); if (book.some((b) => b.key === key)) { setAdding(false); setOpen(key); } else saved(key); }}
+    />
+  );
 
   if (!book.length) {
     return (
       <>
         {head}
         {nav}
-        {form}
-        {!adding && (
+        {adder}
           <div className="card center">
             <Cat role="chef" size={84} hat />
             <h2>The book is empty</h2>
             <p className="muted">Every dinner you stamp lands here with its recipe and its paws. Found something you'd like to try? Save it here too.</p>
+            <button type="button" className="btn small" onClick={() => setAdding(true)}><PlusIcon />Add a recipe</button>
           </div>
-        )}
       </>
     );
   }
@@ -355,8 +423,8 @@ export function BookScreen() {
         </div>
         )}
         <div className="book-doors">
-          <button type="button" className="btn ghost small" aria-expanded={adding} onClick={() => { setAdding(!adding); setMaking(false); }}>
-            <PlusIcon />Save a recipe
+          <button type="button" className="btn small" aria-haspopup="dialog" onClick={() => { setAdding(true); setMaking(false); }}>
+            <PlusIcon />Add a recipe
           </button>
           <button type="button" className="btn ghost small" aria-expanded={making} onClick={() => { setMaking(!making); setAdding(false); }}>
             What can we make?{pantryCount() > 0 && <span className="nav-count">{pantryCount()}</span>}
@@ -364,7 +432,7 @@ export function BookScreen() {
         </div>
       </section>
 
-      {adding && <SaveRecipeForm cuisines={cuisines.map((c) => c.label)} onDone={saved} initial={shared ?? undefined} />}
+      {adder}
       {making && <WhatCanWeMake book={book} onOpen={jump} onClose={() => setMaking(false)} />}
 
       <div className="course-row" role="group" aria-label="Shelf and course">
@@ -393,13 +461,14 @@ export function BookScreen() {
       </div>
 
       {page && <RecipePage key={page.key} it={page} onClose={() => setOpen(null)} />}
+      {cheer > 0 && <Overlay><PawConfetti key={cheer} /></Overlay>}
       {shown.length === 0 ? (
         <div className="card center">
           <Cat role="dice" size={72} />
           {q.shelf === 'try' && !toTry ? (
             <>
               <h2>Nothing to try yet</h2>
-              <p className="muted">Saw a recipe you'd like to make some day? Tap "Save a recipe" and it waits here.</p>
+              <p className="muted">Saw a recipe you'd like to make some day? Tap "Add a recipe" and it waits here.</p>
             </>
           ) : (
             <>

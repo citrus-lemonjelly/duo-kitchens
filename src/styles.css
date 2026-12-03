@@ -479,7 +479,6 @@ h1 {
   background: var(--surface); color: var(--ink); font-family: var(--body); font-size: 14px; font-weight: 800; cursor: pointer;
 }
 .t-start svg { color: var(--caramel); }
-.step-timers.big .t-start { min-height: 52px; padding: 0 20px; font-size: 18px; }
 .timer-dock {
   position: fixed; left: 0; right: 0; z-index: 46; pointer-events: none;
   bottom: calc(72px + env(safe-area-inset-bottom, 0px));
@@ -1145,3 +1144,152 @@ body:has(.timer-dock) .step-view { padding-bottom: calc(env(safe-area-inset-bott
 .checklist .mark { margin-inline: -8px; padding-inline: 8px; border-radius: 0; }
 .ing-scroll { padding-inline: 8px; margin-inline: -8px; }
 .cook-view .step-text.long { font-size: clamp(18px, 5vw, 24px); }
+
+/* ---------- 0.14.0: add, find, edit, More ---------- */
+.lab-note { font-weight: 400; }
+.find-box { position: relative; }
+.find-box > svg { position: absolute; left: 14px; top: 50%; translate: 0 -50%; color: var(--ink-2); pointer-events: none; }
+.find-box .field { width: 100%; padding-left: 44px; min-height: 54px; font-size: 18px; }
+.find-mine {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 12px;
+  background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.find-mine .t { font-family: var(--display); font-size: 17px; font-weight: 700; }
+.more-list { display: flex; flex-direction: column; }
+.more-list button {
+  display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 2px; border: none; border-bottom: 1.5px solid var(--line); background: none;
+  color: var(--ink); font: inherit; font-size: 17px; font-weight: 700; text-align: left; cursor: pointer;
+}
+.more-list .danger { color: var(--accent); }
+.needs-top { gap: 10px; min-height: 32px; }
+.fix-btn { font-size: 14px; }
+.fix-list .checklist input:checked + span { text-decoration: none; color: var(--ink); font-weight: 800; }
+.ing-sheet .cook-scale { margin-bottom: 8px; }
+.recipe-page .save-form { margin-bottom: 8px; }
+.find-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.find-chips .chip { width: auto; min-height: 40px; padding: 0 14px; border-radius: 999px; font-family: var(--body); font-size: 14px; font-weight: 800; }
+
+/* ---------- 0.14.0: small sections, one line at a time, and the cats ---------- */
+.peek-head { display: block; transform-origin: 50% 100%; transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.peek-head.low { transform: translateY(8px); }
+.recipe-page .seg { flex: none; }
+
+.recipe-page .recipe-scroll { gap: 10px; scrollbar-width: none; padding-right: 0; }
+.recipe-page .recipe-scroll::-webkit-scrollbar { display: none; }
+
+/* Find one */
+.recipe-scroll .find-box { margin-top: 74px; }
+.find-box .find-cat { position: absolute; right: 18px; bottom: calc(100% - 10px); height: 76px !important; }
+.find-box .find-cat .pw { bottom: -5px; z-index: 2; }
+.find-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.find-chips::-webkit-scrollbar { display: none; }
+.find-chips .chip { flex: none; min-height: 44px; }
+.find-empty { text-align: center; margin: 72px 0 0; color: var(--pm-rose); font-size: 26px; }
+.spot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.spot {
+  display: flex; align-items: center; justify-content: center; text-align: center; min-height: 56px; padding: 4px 6px; border-radius: 14px;
+  border: 1.5px solid var(--dash); background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 800; line-height: 1.15; text-decoration: none;
+}
+.found { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border: 1.5px dashed var(--dash); border-radius: 16px; background: var(--bg); position: sticky; bottom: 0; }
+.found.back { border: 2px solid var(--accent); background: var(--surface); }
+
+/* Cooking for, in bowls */
+.scale-top { gap: 8px; flex-wrap: wrap; row-gap: 0; }
+.bowls { display: inline-flex; align-items: center; gap: 2px; }
+.bowls svg { animation: bowl-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+.bowls .hand { font-size: 18px; }
+@keyframes bowl-in { from { transform: translateY(8px) scale(0.4); opacity: 0; } }
+
+/* A recipe in four sections */
+.fold { border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
+.fold.editing { border-color: var(--accent); }
+.fold-head { display: flex; align-items: center; padding-right: 4px; }
+.fold-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 4px 0 12px; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.fold-open svg { width: 18px; height: 18px; flex: none; color: var(--ink-2); transition: transform 0.2s; }
+.fold.open .fold-open svg { transform: rotate(90deg); }
+.fold-open .t { font-family: var(--display); font-size: 18px; font-weight: 700; }
+.fold-pen { flex: none; width: 46px; height: 46px; border: none; border-radius: 50%; background: none; color: var(--accent); display: grid; place-items: center; cursor: pointer; }
+.fold-body { border-top: 1.5px dashed var(--line); padding: 4px 14px 12px; }
+.fold-body > p { margin: 8px 0 0; }
+.fold-list { margin: 0; padding: 0; list-style: none; }
+.fold-list li { padding: 3px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.fold-list li:last-child { border-bottom: none; }
+.fold-body .steps { margin-top: 8px; }
+.fold-body .book-notes { padding-top: 8px; }
+.fold-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 6px; }
+
+/* One line at a time */
+.lines { position: relative; }
+.line-list { margin: 0; padding: 0; list-style: none; }
+.line { border-bottom: 1px solid var(--rule); }
+.line.on { border-bottom: none; border-radius: 12px; background: var(--latte); padding: 6px; margin: 2px -8px; }
+.line.on .field { width: 100%; min-height: 46px; resize: none; line-height: 1.4; field-sizing: content; }
+.line-text { width: 100%; min-height: 46px; display: flex; align-items: center; gap: 8px; padding: 6px 0; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.line-text svg { flex: none; width: 16px; height: 16px; color: var(--dash); }
+.line-n { flex: none; width: 20px; font-family: var(--display); font-weight: 700; color: var(--pm-rose); align-self: flex-start; padding-top: 1px; }
+.line-tools { display: flex; align-items: center; padding-top: 4px; }
+.line-btn { width: 46px; height: 46px; border: none; border-radius: 50%; background: none; color: var(--accent); display: grid; place-items: center; cursor: pointer; }
+.line-btn:disabled { opacity: 0.3; cursor: default; }
+.line-acts { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; }
+.line-acts .btn { padding: 0 13px; gap: 6px; white-space: nowrap; }
+.line-msg { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 0; }
+.line-quick { display: flex; gap: 8px; margin-bottom: 6px; }
+.line-quick .btn { flex: none; }
+.lines.swatting { overflow: hidden; }
+.lines.swatting .line.fly { animation: line-fly 0.5s cubic-bezier(0.5, -0.3, 0.8, 0.5) calc(0.4s + var(--n) * 0.22s) forwards; }
+@keyframes line-fly { to { transform: translateX(120%) rotate(14deg); opacity: 0; } }
+.swat { position: absolute; right: -14px; top: 50%; z-index: 3; pointer-events: none; animation: swat-in 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) backwards; }
+@keyframes swat-in { from { transform: translateX(120%); } }
+.swat-arm { position: absolute; left: -40px; top: 60px; width: 66px; height: 25px; border-radius: 13px; border: 3px solid #4A2C22; background: var(--fur); transform-origin: 100% 50%; animation: swat-bat 0.26s ease-in-out infinite alternate; }
+.swat-arm::before { content: ""; position: absolute; left: -5px; top: -5px; width: 28px; height: 29px; border-radius: 50%; border: 3px solid #4A2C22; background: var(--paw); box-sizing: border-box; }
+.swat .cat { position: relative; }
+@keyframes swat-bat { from { transform: rotate(46deg); } to { transform: rotate(-24deg); } }
+
+/* Type it in */
+.paw-trail { display: flex; justify-content: center; gap: 12px; color: var(--line); padding-top: 4px; }
+.paw-trail span { display: inline-flex; transition: color 0.3s, transform 0.3s; }
+.paw-trail .on { color: var(--accent); }
+.paw-trail .now { transform: scale(1.3) rotate(-8deg); }
+.type-ask { display: flex; align-items: flex-end; gap: 12px; }
+.type-ask h2 { padding-bottom: 6px; }
+.hop-in { animation: cat-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+.recipe-cta .err { margin: 0 0 8px; }
+
+/* Step by step: the cat walks the bar, and the timers have cats */
+.step-head { gap: 8px; align-items: baseline; }
+.cat-track { position: relative; height: 72px; }
+.cat-track-cat { position: absolute; bottom: 10px; transition: left 0.9s ease-in-out; }
+.cat-track-bar { position: absolute; left: 0; right: 0; bottom: 3px; height: 9px; border-radius: 9px; overflow: hidden; background: var(--line); }
+.cat-track-bar span { display: block; height: 100%; border-radius: 9px; background: var(--accent); transition: width 0.9s ease-in-out; }
+.walk-cat { display: block; overflow: visible; }
+.walk-cat.back { transform: scaleX(-1); }
+.walk-leg { transform-box: fill-box; transform-origin: 50% 8%; }
+.walk-cat.go .walk-leg.a { animation: walk-leg 0.3s ease-in-out infinite alternate; }
+.walk-cat.go .walk-leg.b { animation: walk-leg 0.3s ease-in-out infinite alternate-reverse; }
+@keyframes walk-leg { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+.walk-cat.go .walk-all { animation: walk-bob 0.3s ease-in-out infinite alternate; }
+@keyframes walk-bob { to { transform: translateY(-5px); } }
+.walk-tail { transform-box: fill-box; transform-origin: 100% 100%; animation: walk-tail 2.4s ease-in-out infinite alternate; }
+@keyframes walk-tail { from { transform: rotate(-7deg); } to { transform: rotate(10deg); } }
+.cook-view .step-in { margin-block: 0 auto; gap: 14px; }
+.step-needs { padding: 4px 8px 4px 14px; gap: 0; }
+.needs-top { min-height: 44px; }
+.need { min-height: 46px; }
+.timer-cards { display: flex; flex-direction: column; gap: 8px; }
+.tcard { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 6px 12px; border: none; border-radius: 18px; background: var(--latte); color: var(--ink); font: inherit; text-align: left; }
+button.tcard { cursor: pointer; }
+.tcard .time { font-family: var(--display); font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tcard.done { background: var(--accent); color: var(--accent-ink); }
+.tcard .zz { font-size: 18px; }
+.tcard-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.tcard .t-btn { min-height: 44px; }
+.jump { animation: cat-jump 0.5s ease-in-out 8 alternate; }
+@keyframes cat-jump { to { transform: translateY(-8px) rotate(5deg); } }
+.cooked { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+.cooked-cats { display: flex; justify-content: center; gap: 4px; }
+.cooked-cats svg:nth-child(2) { animation-delay: 0.2s; }
+.cooked-cats svg:nth-child(3) { animation-delay: 0.35s; }
+.cooked .hand { margin: 0; font-size: 24px; color: var(--pm-rose); }
+.cooked .btn { max-width: 300px; }
+.timer .nap { margin: 4px 8px; border-radius: 10px; background: var(--kraft); box-shadow: 0 0 0 6px var(--kraft); }
+.timer .nap .zz { color: var(--ink); }

@@ -19,6 +19,7 @@ import { usePhoto } from '../ui/usePhoto';
 import { Paws, useCookAgain } from './Passport';
 import { cookLine } from './PlanDinner';
 import { StepByStep } from '../ui/StepByStep';
+import { useStepFix } from '../ui/useStepFix';
 import { PlanWeek } from '../ui/PlanWeek';
 import { openNights, weekNights } from '../game/week';
 
@@ -265,6 +266,7 @@ const planWhen = (p: Plan) => (p.day === dayKey(new Date()) ? 'Tonight' : parseD
 function NextUp({ p }: { p: Plan }) {
   const { name, me, go } = useKit();
   const [steps, setSteps] = useState(false);
+  const fixed = useStepFix(p.recipe, p.card);
   const when = planWhen(p);
   return (
     <section className="card next-up" aria-label={`${when}'s dinner`}>
@@ -278,7 +280,7 @@ function NextUp({ p }: { p: Plan }) {
         <AddToGroceries title={p.recipe} cuisine={p.cuisine} card={p.card} />
         <button type="button" className="linkish" onClick={() => go('calendar')}>Calendar</button>
       </div>
-      {steps && p.card && <StepByStep id={`plan-${p.id}`} title={p.recipe} link={p.link} card={p.card} onClose={() => setSteps(false)} />}
+      {steps && fixed.card && <StepByStep id={`plan-${p.id}`} title={p.recipe} link={p.link} card={fixed.card} onFix={fixed.onFix} onClose={() => setSteps(false)} />}
     </section>
   );
 }

@@ -14,7 +14,7 @@ export const TASKS = ['Chopping', 'Stirring', 'Plating', 'Taste test'] as const;
 
 export const LIMITS = {
   name: 24, cuisine: 30, recipe: 120, link: 600, scene: 120, customCount: 60,
-  cardItems: 40, ingredient: 200, step: 600, serves: 40, site: 80, note: 200,
+  cardItems: 40, ingredient: 200, step: 600, serves: 40, site: 80, note: 200, cardNotes: 12,
 } as const;
 
 export class RuleError extends Error {}
@@ -96,13 +96,36 @@ export function cleanCard(raw: unknown): RecipeCard | null {
   const steps = list(c.steps, LIMITS.step);
   if (!ingredients.length && !steps.length) return null;
   const m = Number(c.minutes);
+  const uses = cleanUses(c.uses, ingredients.length, steps.length);
+  const notes = list(c.notes, LIMITS.note).slice(0, LIMITS.cardNotes);
   return {
     ingredients,
     steps,
     minutes: Number.isFinite(m) && m > 0 && m < 60 * 24 * 14 ? Math.round(m) : null,
     serves: cleanLine(c.serves, LIMITS.serves),
     site: cleanLine(c.site, LIMITS.site),
+    ...(uses ? { uses } : {}),
+    ...(notes.length ? { notes } : {}),
   };
+}
+
+/** The hand-fixed step ingredients, with anything out of range dropped. Undefined when there are none. */
+function cleanUses(raw: unknown, ingredients: number, steps: number): Record<string, number[]> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, number[]> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const n = Number(k);
+    if (!/^\d{1,2}$/.test(k) || n >= steps || !Array.isArray(v)) continue;
+    out[n] = [...new Set(v.filter((x): x is number => Number.isInteger(x) && x >= 0 && x < ingredients))].sort((a, b) => a - b);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Cook night: fixes which ingredients a step uses, on the recipe in the opened envelope. */
+export function setRoundUses(g: GameState, roundId: string, uses: RecipeCard['uses']): GameState {
+  const r = g.round;
+  if (!r || r.id !== roundId || r.status !== 'opened' || !r.card) throw new RuleError('That dinner is already stamped.');
+  return { ...g, round: { ...r, card: cleanCard({ ...r.card, uses }) } };
 }
 
 function normalizeRound(raw: unknown): Round | null {

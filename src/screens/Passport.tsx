@@ -10,6 +10,7 @@ import { Cat, PeekCat, useCats } from '../ui/Cat';
 import { CameraIcon, Paw } from '../ui/icons';
 import { BringIn } from '../ui/BringIn';
 import { RecipeLink } from '../ui/RecipeLink';
+import { ScaleRow, useScale } from '../ui/Scale';
 import { StepByStep } from '../ui/StepByStep';
 import { cardMeta, StepList } from '../ui/RecipeBits';
 import { recapYear } from '../game/year';
@@ -114,48 +115,70 @@ export function useCookAgain() {
   return { can, again };
 }
 
-/**
- * A saved recipe: the link (or pasted text) and the imported card. With `id` and `save`, a recipe that
- * only kept its link can be brought into the app, and the card opens step by step (`id` keeps your place).
- * `doors` is false where the screen has its own buttons for the link and for cooking.
- */
-export function RecipeView({ link, card, id, save, title = '', doors = true }: {
+/** The card itself: servings, ingredients scaled to them, and the steps. */
+function CardBody({ id, title, link, card, save }: {
+  id: string;
+  title: string;
   link: string;
-  card: RecipeCard | null;
-  id?: string;
+  card: RecipeCard;
   save?: (link: string, card: RecipeCard) => Promise<void>;
-  title?: string;
-  doors?: boolean;
 }) {
   const [steps, setSteps] = useState(false);
+  const sc = useScale(id, title, card);
+  return (
+    <div className="ruled recipe-card">
+      {cardMeta(card) && <span className="hand" style={{ fontSize: 18 }}>{cardMeta(card)}</span>}
+      {card.ingredients.length > 0 && (
+        <>
+          <ScaleRow sc={sc} />
+          <h3>Ingredients</h3>
+          <ul className="plain-list">{sc.ingredients.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </>
+      )}
+      {card.steps.length > 0 && (
+        <>
+          <div className="row" style={{ gap: 8 }}>
+            <h3 className="grow">Steps</h3>
+            <button type="button" className="btn small" onClick={() => setSteps(true)}>Cook it step by step</button>
+          </div>
+          <StepList steps={card.steps} timers />
+        </>
+      )}
+      {card.notes && (
+        <>
+          <h3>Notes</h3>
+          <ul className="plain-list">{card.notes.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </>
+      )}
+      {steps && (
+        <StepByStep
+          id={id} title={title} link={link} card={card} onClose={() => setSteps(false)}
+          onFix={save && ((uses) => save(link, { ...card, uses }))}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * A saved recipe: the link (or pasted text) and the imported card. `id` keeps your place and servings
+ * on this phone. A recipe that only kept its link can be brought into the app.
+ */
+function RecipeView({ link, card, id, save, title }: {
+  link: string;
+  card: RecipeCard | null;
+  id: string;
+  save: (link: string, card: RecipeCard) => Promise<void>;
+  title: string;
+}) {
   const isUrl = /^https?:\/\/\S+$/.test(link);
   return (
     <div className="stack rise" style={{ gap: 10 }}>
-      {isUrl ? doors && <RecipeLink link={link} small /> : (
+      {isUrl ? <RecipeLink link={link} small /> : (
         link && <p className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{link}</p>
       )}
-      {!card && id && save && <BringIn id={id} link={link} save={save} />}
-      {card && (
-        <div className="ruled recipe-card">
-          {cardMeta(card) && <span className="hand" style={{ fontSize: 18 }}>{cardMeta(card)}</span>}
-          {card.ingredients.length > 0 && (
-            <>
-              <h3>Ingredients</h3>
-              <ul className="plain-list">{card.ingredients.map((x, i) => <li key={i}>{x}</li>)}</ul>
-            </>
-          )}
-          {card.steps.length > 0 && (
-            <>
-              <div className="row" style={{ gap: 8 }}>
-                <h3 className="grow">Steps</h3>
-                {id && doors && <button type="button" className="btn small" onClick={() => setSteps(true)}>Cook it step by step</button>}
-              </div>
-              <StepList steps={card.steps} timers={!!id} />
-            </>
-          )}
-        </div>
-      )}
-      {steps && card && id && <StepByStep id={id} title={title} link={isUrl ? link : ''} card={card} onClose={() => setSteps(false)} />}
+      {!card && <BringIn id={id} link={link} save={save} />}
+      {card && <CardBody id={id} title={title} link={link} card={card} save={save} />}
     </div>
   );
 }

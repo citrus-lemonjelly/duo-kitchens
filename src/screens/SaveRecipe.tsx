@@ -8,18 +8,31 @@ import { CAPTION_MAX, CaptionOnly, isVideoLink, readsCaption, sortCaption } from
 import { linkIn } from '../game/finders';
 import { allCuisines, LIMITS } from '../game/rules';
 import type { RecipeCard } from '../game/types';
+import { patchCard } from '../game/tidy';
 import { errText, useKit } from '../kit';
+import { LineEditor } from '../ui/LineEditor';
 
 const withScheme = (s: string) => (/^https?:\/\//i.test(s) ? s : `https://${s}`);
 
-export function SaveRecipeForm({ cuisines, onDone, initial }: { cuisines: string[]; onDone: (key: string | null) => void; initial?: string }) {
+export function SaveRecipeForm({ cuisines, onDone, initial }: {
+  cuisines: string[];
+  onDone: (key: string | null) => void;
+  initial?: string;
+}) {
   const { duo, game, say } = useKit();
   const [text, setText] = useState('');
   const [recipe, setRecipe] = useState('');
   const [cuisine, setCuisine] = useState('');
   const [note, setNote] = useState('');
   const [link, setLink] = useState('');
-  const [card, setCard] = useState<RecipeCard | null>(null);
+  const [card, setBase] = useState<RecipeCard | null>(null);
+  const [lists, setLists] = useState<{ ingredients: string[]; steps: string[] }>({ ingredients: [], steps: [] });
+  const [check, setCheck] = useState(false);
+  const setCard = (c: RecipeCard | null) => {
+    setBase(c);
+    setLists({ ingredients: c?.ingredients ?? [], steps: c?.steps ?? [] });
+    setCheck(false);
+  };
   const [courses, setCourses] = useState<Course[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -112,7 +125,7 @@ export function SaveRecipeForm({ cuisines, onDone, initial }: { cuisines: string
     setErr('');
     setBusy(true);
     try {
-      await duo.saveRecipe({ recipe, cuisine, link, card, note });
+      await duo.saveRecipe({ recipe, cuisine, link, card: card && patchCard(card, lists), note });
       // The tag is a nice-to-have: a failed one doesn't undo the save.
       if (courses.length) await duo.tagDish(dishKey(cuisine, recipe), courses).catch(() => undefined);
       say(`${recipe.trim()} is on the Want to try shelf.`, 'chef');
@@ -125,7 +138,6 @@ export function SaveRecipeForm({ cuisines, onDone, initial }: { cuisines: string
 
   return (
     <section className="ruled save-form rise" aria-label="Save a recipe">
-      <span className="hand">Save a recipe to try</span>
       <label className="lab" htmlFor="save-paste">Recipe link or caption</label>
       <textarea
         id="save-paste" className="field caption-box" style={{ minHeight: 84 }} maxLength={CAPTION_MAX} value={text}
@@ -138,9 +150,20 @@ export function SaveRecipeForm({ cuisines, onDone, initial }: { cuisines: string
       {hint && <p className="small muted">{hint}</p>}
       {(card || link) && (
         <div className="soft" style={{ gap: 4 }}>
-          {card && <strong className="small">{card.ingredients.length} ingredients · {card.steps.length} steps</strong>}
+          {card && <strong className="small">{lists.ingredients.length} ingredients · {lists.steps.length} steps</strong>}
           {link && <span className="small muted" style={{ overflowWrap: 'anywhere' }}>{link}</span>}
-          <button type="button" className="linkish start" onClick={() => { setCard(null); setLink(''); setHint(''); }}>Clear</button>
+          <div className="row" style={{ gap: 16 }}>
+            {card && <button type="button" className="linkish" aria-expanded={check} onClick={() => setCheck(!check)}>{check ? 'Done checking' : 'Check it over'}</button>}
+            <button type="button" className="linkish" onClick={() => { setCard(null); setLink(''); setHint(''); }}>Clear</button>
+          </div>
+          {card && check && (
+            <>
+              <span className="lab">Ingredients</span>
+              <LineEditor kind="ingredients" lines={lists.ingredients} onChange={(l) => setLists((x) => ({ ...x, ingredients: l }))} />
+              <span className="lab">Steps</span>
+              <LineEditor kind="steps" lines={lists.steps} onChange={(l) => setLists((x) => ({ ...x, steps: l }))} />
+            </>
+          )}
         </div>
       )}
       <label className="lab" htmlFor="save-name">Name</label>

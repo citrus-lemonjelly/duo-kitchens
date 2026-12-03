@@ -1,10 +1,7 @@
 // Cook night: the recipe (with timers and a step-by-step view), the scene, the one lifeline,
 // and stamping the passport. The screen stays on while you cook, if you like.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { guessServes, parseServes, scaleIngredient } from '../game/grocery';
-import { COOKING_FOR } from '../ui/AddToGroceries';
-import { Stepper } from '../ui/RecipesNav';
-import { callLifeline, TASKS } from '../game/rules';
+import { useEffect, useRef, useState } from 'react';
+import { callLifeline, setRoundUses, TASKS } from '../game/rules';
 import { errText, useKit } from '../kit';
 import { Cat, useCats } from '../ui/Cat';
 import { BulbIcon } from '../ui/icons';
@@ -13,72 +10,25 @@ import type { RecipeCard } from '../game/types';
 import { setPrefs, usePrefs } from '../prefs';
 import { cardMeta, Checklist, StepList, useTicks } from '../ui/RecipeBits';
 import { RecipeLink } from '../ui/RecipeLink';
+import { ScaleRow, useScale } from '../ui/Scale';
 import { StepByStep } from '../ui/StepByStep';
 import { canWakeLock, useWakeLock } from '../ui/useWakeLock';
 
-/** How many you're cooking for tonight and how many the recipe makes, kept per round on this phone. */
-function useScale(roundId: string, recipe: string, card: RecipeCard) {
-  const { snap } = useKit();
-  const key = `duo-scale-${roundId}`;
-  const row = snap.groceries.find((g) => g.kind === 'recipe' && g.text.toLowerCase() === recipe.toLowerCase());
-  const stated = parseServes(card.serves) ?? row?.makes ?? null;
-  const guess = guessServes(card.ingredients);
-  const [v, setV] = useState<{ cooking: number; makes: number }>(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(key) ?? 'null') as { cooking?: unknown; makes?: unknown } | null;
-      if (raw && Number.isInteger(raw.cooking) && Number.isInteger(raw.makes)) return { cooking: raw.cooking as number, makes: raw.makes as number };
-    } catch { /* private mode */ }
-    const makes = stated ?? guess ?? COOKING_FOR;
-    return { cooking: row?.servings ?? COOKING_FOR, makes };
-  });
-  const set = (patch: Partial<typeof v>) => {
-    const next = { ...v, ...patch };
-    setV(next);
-    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
-  };
-  return { ...v, set, known: stated != null, guessed: stated == null && guess != null };
-}
-
 function RecipeCardView({ roundId, recipe, link, card }: { roundId: string; recipe: string; link: string; card: RecipeCard }) {
+  const { duo } = useKit();
+  const onFix = async (uses: RecipeCard['uses']) => { await duo.update((g) => setRoundUses(g, roundId, uses)); };
   const [ticks, toggle] = useTicks(roundId);
   const [focus, setFocus] = useState(false);
-  const [changeMakes, setChangeMakes] = useState(false);
   const sc = useScale(roundId, recipe, card);
-  const factor = sc.cooking / sc.makes;
-  const scaled = useMemo<RecipeCard>(
-    () => (factor === 1 ? card : { ...card, ingredients: card.ingredients.map((l) => scaleIngredient(l, factor)) }),
-    [card, factor],
-  );
   const meta = cardMeta(card);
   return (
     <section className="ruled recipe-card" aria-label="The recipe">
       {meta && <span className="hand" style={{ fontSize: 19 }}>{meta}</span>}
-      {card.ingredients.length > 0 && (
-        <div className="cook-scale">
-          <div className="row" style={{ gap: 10 }}>
-            <span className="stack tight grow">
-              <span className="lab">Cooking for</span>
-              <span className="small muted">
-                {sc.known ? `Recipe makes ${sc.makes}` : sc.guessed ? `Looks like it makes about ${sc.makes}` : `Makes ${sc.makes}?`}
-                {' · '}
-                <button type="button" className="linkish inline" aria-expanded={changeMakes} onClick={() => setChangeMakes(!changeMakes)}>{changeMakes ? 'Done' : 'Change'}</button>
-              </span>
-            </span>
-            <Stepper value={sc.cooking} label="Cooking for" onChange={(n) => sc.set({ cooking: n })} />
-          </div>
-          {changeMakes && (
-            <div className="row rise" style={{ gap: 10 }}>
-              <span className="small grow">How many the recipe makes as written</span>
-              <Stepper value={sc.makes} label="The recipe makes" onChange={(n) => sc.set({ makes: n })} />
-            </div>
-          )}
-          {factor !== 1 && <span className="small cook-scaled">Amounts are {factor > 1 ? 'scaled up' : 'scaled down'} ×{Number(factor.toFixed(2))}. Check spices and salt by taste.</span>}
-        </div>
-      )}
+      {card.ingredients.length > 0 && <ScaleRow sc={sc} />}
       {card.ingredients.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <h3>Ingredients <span className="small muted" style={{ fontWeight: 400 }}>{ticks.length}/{card.ingredients.length} ready</span></h3>
-          <Checklist items={scaled.ingredients} ticks={ticks} toggle={toggle} />
+          <Checklist items={sc.ingredients} ticks={ticks} toggle={toggle} />
         </div>
       )}
       {card.steps.length > 0 && (
@@ -90,7 +40,13 @@ function RecipeCardView({ roundId, recipe, link, card }: { roundId: string; reci
           <StepList steps={card.steps} timers />
         </div>
       )}
-      {focus && <StepByStep id={roundId} title={recipe} link={link} card={scaled} onClose={() => setFocus(false)} />}
+      {card.notes && (
+        <div className="stack" style={{ gap: 4 }}>
+          <h3>Notes</h3>
+          <ul className="plain-list">{card.notes.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </div>
+      )}
+      {focus && <StepByStep id={roundId} title={recipe} link={link} card={card} onFix={onFix} onClose={() => setFocus(false)} />}
     </section>
   );
 }

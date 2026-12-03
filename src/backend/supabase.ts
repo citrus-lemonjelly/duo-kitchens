@@ -6,6 +6,7 @@ import { DEFAULT_CATS } from '../game/cats';
 import { cleanCourses } from '../game/courses';
 import { cleanCard, cleanGrocery, cleanGroceryPatch, cleanLine, cleanPlan, cleanRecipe, cleanReview, cleanSaved, cleanMenu, finishRound, normalizeGame, normalizeGrocery, normalizeMenu, normalizePlan } from '../game/rules';
 import { dayKey } from '../game/calendar';
+import { tidyCard } from '../game/tidy';
 import { applyQueue, isNetworkError, localMarkId, parseQueue, queueOp, type QueuedOp } from '../game/offline';
 import type { Entry, GameState, GroceryRow, Menu, Plan, SavedRecipe, Slot } from '../game/types';
 import { byNewest, emptySnapshot, groceryOldest, menuOrder, planByDay, savedNewest, type Duo, type DuoSnapshot, type ImportedRecipe, type PingKind, type PushState } from './types';
@@ -839,7 +840,8 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
         return { title: sorted.title, ...sorted.card };
       }
       if (!res?.recipe) throw new Error(IMPORT_ERRORS[res?.error ?? 'failed'] ?? IMPORT_ERRORS.failed);
-      return res.recipe;
+      const { title, ...card } = res.recipe;
+      return { title, ...tidyCard(card).card };
     },
 
     async ping(kind: PingKind, entryId?: string) {

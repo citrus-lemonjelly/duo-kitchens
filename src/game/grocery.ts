@@ -294,9 +294,9 @@ export function scaleIngredient(line: string, factor: number): string {
   // Fix the name's number when it changes ("1 avocado" → "2 avocados", "2 eggs" → "1 egg") when there's no unit.
   if (!unit) {
     const [head, ...tail] = rest.split(',');
-    const name = head!.trim();
+    const [, name = '', note = ''] = head!.trim().match(/^(.*?)(\s*\([^)]*\))?$/) ?? [];
     const fixed = scaled > 1 && qty <= 1 ? pluralize(name) : scaled <= 1 && qty > 1 ? name.replace(/([A-Za-z]+)$/, (w) => singular(w)) : name;
-    rest = [fixed, ...tail].join(',');
+    rest = [fixed + note, ...tail].join(',');
   }
   const unitText = !unit ? '' : scaled > 1 && PLURAL[unit] ? PLURAL[unit]! : unit;
   return [fmtQty(scaled), size.trim(), unitText, rest].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();

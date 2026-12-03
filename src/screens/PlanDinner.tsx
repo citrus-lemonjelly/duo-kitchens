@@ -8,6 +8,7 @@ import type { Plan, PlanCook } from '../game/types';
 import { errText, useKit } from '../kit';
 import { AddToGroceries } from '../ui/AddToGroceries';
 import { StepByStep } from '../ui/StepByStep';
+import { useStepFix } from '../ui/useStepFix';
 
 export function cookLine(cook: PlanCook, name: (s: 'a' | 'b') => string, me: 'a' | 'b'): string {
   if (cook === 'both') return 'Cooking together';
@@ -136,6 +137,7 @@ export function PlannedDinner({ p, label, editable = true }: { p: Plan; label: s
   const { duo, me, name, say } = useKit();
   const [editing, setEditing] = useState(false);
   const [steps, setSteps] = useState(false);
+  const fixed = useStepFix(p.recipe, p.card);
   const [confirm, setConfirm] = useState(false);
 
   useEffect(() => {
@@ -170,7 +172,7 @@ export function PlannedDinner({ p, label, editable = true }: { p: Plan; label: s
         {editable && <button type="button" className="linkish" onClick={() => setEditing(true)}>Change</button>}
         <button type="button" className="linkish" onClick={() => void remove()}>{confirm ? 'Tap again to remove' : 'Remove'}</button>
       </div>
-      {steps && p.card && <StepByStep id={`plan-${p.id}`} title={p.recipe} link={p.link} card={p.card} onClose={() => setSteps(false)} />}
+      {steps && fixed.card && <StepByStep id={`plan-${p.id}`} title={p.recipe} link={p.link} card={fixed.card} onFix={fixed.onFix} onClose={() => setSteps(false)} />}
     </article>
   );
 }

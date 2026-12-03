@@ -117,6 +117,17 @@ export const PlayIcon = () => (
     <path d="M10 8.5l6 3.5-6 3.5z" />
   </svg>
 );
+export const SearchIcon = () => (
+  <svg aria-hidden="true" width={20} height={20} viewBox="0 0 24 24" {...line}>
+    <circle cx={11} cy={11} r={7} />
+    <path d="M16 16l5 5" />
+  </svg>
+);
+export const DotsIcon = () => (
+  <svg aria-hidden="true" width={20} height={20} viewBox="0 0 24 24" fill="currentColor">
+    <circle cx={5} cy={12} r={2.2} /><circle cx={12} cy={12} r={2.2} /><circle cx={19} cy={12} r={2.2} />
+  </svg>
+);
 export const NextIcon = () => (
   <svg aria-hidden="true" width={22} height={22} viewBox="0 0 24 24" {...line} strokeWidth={2.5}>
     <path d="M9 5l7 7-7 7" />
@@ -139,5 +150,25 @@ export const BulbIcon = () => (
   <svg aria-hidden="true" width={20} height={20} viewBox="0 0 24 24" {...line}>
     <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" />
     <path d="M9.5 19h5M10.5 21.5h3" />
+  </svg>
+);
+export const PenIcon = () => (
+  <svg aria-hidden="true" width={20} height={20} viewBox="0 0 24 24" {...line}>
+    <path d="M4 20l1-5L16 4l4 4L9 19z" />
+  </svg>
+);
+export const UpIcon = () => (
+  <svg aria-hidden="true" width={20} height={20} viewBox="0 0 24 24" {...line}>
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </svg>
+);
+export const DownIcon = () => (
+  <svg aria-hidden="true" width={20} height={20} viewBox="0 0 24 24" {...line}>
+    <path d="M12 5v14M6 13l6 6 6-6" />
+  </svg>
+);
+export const BinIcon = () => (
+  <svg aria-hidden="true" width={20} height={20} viewBox="0 0 24 24" {...line}>
+    <path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13" />
   </svg>
 );

@@ -7,6 +7,21 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.14.0',
+    date: 'December 2026',
+    notes: [
+      'Add a recipe: one button to find a recipe, paste a link, or type it in.',
+      'Find one: search once, then look on recipe sites and video apps with one tap. It also shows matches already in your book.',
+      'Cooking for: change the servings on any recipe. The ingredients and step by step follow.',
+      'Step by step: tap "Not right?" to fix a step’s ingredients. Both phones remember.',
+      'Recipe pages are four small sections: Ingredients, Steps, Time and Notes. Each has its own pencil.',
+      'Edit one line at a time, or paste a whole list. Tidy up sends a cat to bat away ads, hashtags and filler.',
+      'Type it in is three short pages, and keeps what you typed until you save.',
+      'Your cats walk the step by step bar, nap during timers, and lean over the search box as you type.',
+      'Recipe pages keep one main button. The rest are under More.',
+    ],
+  },
+  {
     version: '0.13.0',
     date: 'December 2026',
     notes: [

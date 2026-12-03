@@ -473,13 +473,21 @@ export function CatRow({ size = 44, hat = false }: { size?: number; hat?: boolea
 const coatBase = (cat: HouseCat) => (COATS[cat.coat] ?? COATS['orange-tabby']).base;
 
 /** A cat hanging over the top edge of a card, paws first. */
-export function PeekCat({ role, size = 64, hat = false, className }: { role: Role; size?: number; hat?: boolean; className?: string }) {
+export function PeekCat({ role, size = 64, hat = false, sleepy = false, className, lean }: {
+  role: Role;
+  size?: number;
+  hat?: boolean;
+  sleepy?: boolean;
+  className?: string;
+  /** Degrees to lean the head. The paws stay put. */
+  lean?: number;
+}) {
   const cats = useContext(CatsContext);
   const cat = catForRole(cats, role);
   const base = coatBase(cat);
   return (
     <span className={`peek${className ? ` ${className}` : ''}`} style={{ width: size, height: Math.round(size * 1.08) }}>
-      <CatFace cat={cat} size={size} hat={hat} />
+      <span className={`peek-head${sleepy ? ' low' : ''}`} style={lean ? { transform: `rotate(${lean}deg)` } : undefined}><CatFace cat={cat} size={size} hat={hat} sleepy={sleepy} /></span>
       <span className="pw l" style={{ background: base }} />
       <span className="pw r" style={{ background: base }} />
     </span>
@@ -578,5 +586,53 @@ export function CatFigure({ cat, pose = 'sit', hat = false, sleepy = false }: { 
       <Paw x={136} y={288} fill={paw} />
       <g transform="translate(20 4)"><g className={`cat-head${sleepy ? ' asleep' : ''}`}><CatFace cat={cat} size={200} hat={hat} sleepy={sleepy} /></g></g>
     </g>
+  );
+}
+
+/** A whole cat on its own: sitting up, or curled in a loaf. */
+export function FullCat({ cat, size = 96, pose = 'sit', hat = false, className }: { cat: HouseCat; size?: number; pose?: 'sit' | 'loaf'; hat?: boolean; className?: string }) {
+  const box = pose === 'loaf' ? [0, 40, 240, 262] : [0, -10, 240, 312];
+  return (
+    <svg className={className} aria-hidden="true" viewBox={box.join(' ')} width={size} height={Math.round((size * box[3]!) / 240)} style={{ overflow: 'visible', display: 'block', flex: 'none' }}>
+      <CatFigure cat={cat} pose={pose} hat={hat} sleepy={pose === 'loaf'} />
+    </svg>
+  );
+}
+
+/** A cat from the side, walking along. It faces right; `back` turns it round. */
+export function WalkCat({ cat, size = 86, walking, back = false }: { cat: HouseCat; size?: number; walking: boolean; back?: boolean }) {
+  const c = COATS[cat.coat] ?? COATS['orange-tabby'];
+  const { chest, paw, tail } = bodyColours(c);
+  const clip = `walk-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  return (
+    <svg className={`walk-cat${walking ? ' go' : ''}${back ? ' back' : ''}`} aria-hidden="true" viewBox="0 0 232 172" width={size} height={Math.round((size * 172) / 232)}>
+      <defs><clipPath id={clip}><rect x={42} y={66} width={142} height={72} rx={36} /></clipPath></defs>
+      <g className="walk-all">
+        <g className="walk-tail" fill="none" strokeLinecap="round">
+          <path d="M52 92 C18 86 8 52 24 24" stroke={OL} strokeWidth={21} />
+          <path d="M52 92 C18 86 8 52 24 24" stroke={tail} strokeWidth={12} />
+          {c.pattern === 'tabby' && <path d="M52 92 C18 86 8 52 24 24" stroke={c.stripe} strokeWidth={12} strokeDasharray="6 13" strokeLinecap="butt" opacity={0.75} />}
+        </g>
+        {([[58, 'a'], [86, 'b'], [132, 'a'], [156, 'b']] as const).map(([x, leg]) => (
+          <g key={x} className={`walk-leg ${leg}`}>
+            <rect x={x} y={112} width={20} height={54} rx={10} fill={c.base} stroke={OL} strokeWidth={4.5} />
+            {paw !== c.base && <path d={`M${x + 2.5} 150 h15 v5 a7.5 9 0 0 1 -15 0 z`} fill={paw} />}
+          </g>
+        ))}
+        <rect x={42} y={66} width={142} height={72} rx={36} fill={c.base} />
+        <g clipPath={`url(#${clip})`}>
+          {c.pattern === 'patches' && (
+            <>
+              <ellipse cx={82} cy={76} rx={26} ry={22} fill={c.patchA} />
+              <ellipse cx={122} cy={118} rx={24} ry={20} fill={c.patchB} />
+            </>
+          )}
+          {c.pattern === 'tabby' && <path d="M80 66 q8 14 2 30 M102 66 q8 14 2 30 M124 66 q7 12 2 28" stroke={c.stripe} strokeWidth={6} fill="none" strokeLinecap="round" opacity={0.85} />}
+          {chest && <ellipse cx={172} cy={128} rx={30} ry={22} fill={chest} />}
+        </g>
+        <rect x={42} y={66} width={142} height={72} rx={36} fill="none" stroke={OL} strokeWidth={5} />
+        <svg x={116} y={-2} width={112} height={112} viewBox="0 0 200 200" overflow="visible"><CatFace cat={cat} size={200} /></svg>
+      </g>
+    </svg>
   );
 }

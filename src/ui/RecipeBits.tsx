@@ -59,18 +59,18 @@ export function Checklist({ items, ticks, toggle, mark = [] }: {
 }
 
 /** Timer buttons for the times in one step. */
-export function StepTimers({ step, n, big = false }: { step: string; n: number; big?: boolean }) {
+export function StepTimers({ step, n }: { step: string; n: number }) {
   const found = timersIn(step);
   if (!found.length) return null;
   return (
-    <span className={`step-timers${big ? ' big' : ''}`}>
+    <span className="step-timers">
       {found.map((t) => (
         <button
           key={t.seconds} type="button" className="t-start"
           aria-label={`Start a ${t.label} timer for step ${n}`}
           onClick={() => startTimer(`Step ${n} · ${t.label}`, t.seconds)}
         >
-          <TimerIcon size={big ? 22 : 16} />{t.label}
+          <TimerIcon size={16} />{t.label}
         </button>
       ))}
     </span>

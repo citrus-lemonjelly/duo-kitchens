@@ -31,6 +31,10 @@ export interface RecipeCard {
   serves: string;
   /** The site it came from, like "example.com". */
   site: string;
+  /** Steps whose ingredients you fixed by hand: step number (from 0) to ingredient numbers. */
+  uses?: Record<string, number[]>;
+  /** Your own notes on the recipe, like "half the salt". */
+  notes?: string[];
 }
 
 /** This weekend's envelope. Sealed by the picker, opened by the cook. */
