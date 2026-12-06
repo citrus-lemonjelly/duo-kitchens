@@ -1,7 +1,7 @@
 // The shared kitchen: Supabase auth, one game document per kitchen (version-checked),
 // passport rows, private photo storage, realtime updates, and web push.
 import { createClient, type RealtimeChannel, type Session, type SupabaseClient } from '@supabase/supabase-js';
-import { CaptionOnly, sortCaption } from '../game/caption';
+import { CaptionOnly, sortCaption, splitLongStep } from '../game/caption';
 import { DEFAULT_CATS } from '../game/cats';
 import { cleanCourses } from '../game/courses';
 import { cleanCard, cleanGrocery, cleanGroceryPatch, cleanLine, cleanPlan, cleanRecipe, cleanReview, cleanSaved, cleanMenu, finishRound, normalizeGame, normalizeGrocery, normalizeMenu, normalizePlan } from '../game/rules';
@@ -841,7 +841,7 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       }
       if (!res?.recipe) throw new Error(IMPORT_ERRORS[res?.error ?? 'failed'] ?? IMPORT_ERRORS.failed);
       const { title, ...card } = res.recipe;
-      return { title, ...tidyCard(card).card };
+      return { title, ...tidyCard({ ...card, steps: card.steps.flatMap(splitLongStep) }).card };
     },
 
     async ping(kind: PingKind, entryId?: string) {

@@ -7,6 +7,17 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.14.1',
+    date: 'December 2026',
+    notes: [
+      'Instagram and TikTok captions sort much better: headings with emoji or extra words, lists on one line, and steps with no "Method" heading.',
+      'Fixed: amounts like "1.5 cups" and "2-3 cloves" lost their first number.',
+      'Ingredient groups like "Sauce ingredients" become "For the sauce:", and 1️⃣ 2️⃣ 3️⃣ count as step numbers.',
+      'Tips from a caption go into the recipe’s Notes. Sign-offs, credits and hashtags are left out.',
+      'A method written as one paragraph, in a caption or on a recipe site, is split into steps.',
+    ],
+  },
+  {
     version: '0.14.0',
     date: 'December 2026',
     notes: [
