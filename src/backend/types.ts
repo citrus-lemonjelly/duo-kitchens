@@ -27,7 +27,8 @@ export interface DuoSnapshot {
   queued?: number;
 }
 
-export type ImportedRecipe = RecipeCard & { title: string };
+/** `unsure`: the caption had no clear Ingredients or Method headings, so where some lines went is a guess. */
+export type ImportedRecipe = RecipeCard & { title: string; unsure?: boolean };
 
 export type PingKind = 'sealed' | 'opened' | 'lifeline' | 'done' | 'nudge' | 'rated';
 

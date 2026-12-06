@@ -5,6 +5,7 @@ import { timersIn } from '../game/timers';
 import type { RecipeCard } from '../game/types';
 import { startLabel, startTimer } from '../timers';
 import { TimerIcon } from './icons';
+import { isGroupLine } from '../game/grocery';
 
 // Ticked ingredients stay ticked on this phone for the round, so a reload doesn't lose your place
 // and what you bought from the shopping list shows as ready on cook night.
@@ -46,7 +47,9 @@ export function Checklist({ items, ticks, toggle, mark = [] }: {
 }) {
   return (
     <ul className="checklist">
-      {items.map((ing, i) => (
+      {items.map((ing, i) => isGroupLine(ing) ? (
+        <li key={i} className="group">{ing.replace(/\s*:\s*$/, '')}</li>
+      ) : (
         <li key={i} className={mark.includes(i) ? 'mark' : undefined}>
           <label>
             <input type="checkbox" checked={ticks.includes(i)} onChange={() => toggle(i)} />

@@ -2,7 +2,9 @@
 // Pure functions with no Deno or browser APIs, so the app's tests can run them too.
 //
 // Most recipe sites publish the recipe for search engines as schema.org "Recipe" JSON-LD
-// (<script type="application/ld+json">). That is all we read: no scraping of the page's own layout.
+// (<script type="application/ld+json">). That is what we read. The one thing it leaves out is how the
+// ingredients are grouped ("For the sauce"), so for the three common recipe-card plugins the group
+// names are read from the page too, and only kept when the page's list matches the JSON-LD's exactly.
 
 export interface ParsedRecipe {
   title: string;
@@ -143,6 +145,68 @@ function servesOf(v: unknown): string {
   return /^\d+$/.test(t) ? t : t.replace(/^(serves|servings?|yield)\s*:?\s*/i, '');
 }
 
+// The ingredient block of each recipe-card plugin, and where its steps start (the block's end).
+// The page's own markup (class="..."), not its stylesheet, which names the same classes.
+const cls = (name: string) => new RegExp(String.raw`class\s*=\s*["'][^"']*\b${name}(?![\w-])`, 'i');
+const CARDS: Array<[RegExp, RegExp]> = [
+  [cls('wprm-recipe-ingredients-container'), cls('wprm-recipe-(?:instructions|equipment)-container')], // WP Recipe Maker
+  [cls('tasty-recipes-ingredients'), cls('tasty-recipes-instructions')], // Tasty Recipes
+  [cls('mv-create-ingredients'), cls('mv-create-instructions')], // Mediavine Create
+];
+const GROUP_TOKEN = new RegExp(
+  [
+    '<h[2-6]\\b[^>]*>([\\s\\S]*?)<\\/h[2-6]>', // <h4>For the sauce</h4>
+    '<(?:span|div|p)\\b[^>]*class\\s*=\\s*["\'][^"\']*group-(?:name|title)[^"\']*["\'][^>]*>([\\s\\S]*?)<\\/(?:span|div|p)>',
+    '<p\\b[^>]*>\\s*<(?:strong|b)\\b[^>]*>([\\s\\S]*?)<\\/(?:strong|b)>\\s*<\\/p>', // <p><strong>For the sauce</strong></p>
+    '<li\\b',
+  ].join('|'),
+  'gi',
+);
+
+/**
+ * The page's own ingredient groups: where each starts in the list and its name. Empty unless the page's
+ * list has exactly `count` lines (so the names line up with the JSON-LD's) and there's a group to name.
+ */
+export function ingredientGroups(html: string, count: number): Array<{ at: number; name: string }> {
+  for (const [start, end] of CARDS) {
+    const s = html.search(start);
+    if (s < 0) continue;
+    const rest = html.slice(s, s + 120_000);
+    const e = rest.search(end);
+    const block = e > 0 ? rest.slice(0, e) : rest;
+    const groups: Array<{ at: number; name: string }> = [];
+    let n = 0;
+    for (const m of block.matchAll(GROUP_TOKEN)) {
+      if (/^<li/i.test(m[0])) {
+        n++;
+        continue;
+      }
+      const name = cleanText(m[1] ?? m[2] ?? m[3], 60).replace(/[:.\s]+$/, '');
+      if (!name || /^(?:ingredients?|equipment|you(?:'|’)?ll need)$/i.test(name) || /^\d/.test(name)) continue;
+      const last = groups[groups.length - 1];
+      if (last && last.at === n) last.name = name; // two headings in a row: the nearer one names the group
+      else groups.push({ at: n, name });
+    }
+    if (n !== count) return [];
+    const named = groups.filter((g) => g.at < count);
+    return named.length >= 2 || (named.length === 1 && named[0]!.at > 0) ? named : [];
+  }
+  return [];
+}
+
+/** The ingredients with a "Sauce:" line where each group starts, if they still fit. */
+function withGroups(ingredients: string[], html: string): string[] {
+  const groups = ingredientGroups(html, ingredients.length);
+  if (!groups.length || ingredients.length + groups.length > RECIPE_LIMITS.items) return ingredients;
+  const out: string[] = [];
+  ingredients.forEach((line, i) => {
+    const g = groups.find((x) => x.at === i);
+    if (g) out.push(`${g.name}:`);
+    out.push(line);
+  });
+  return out;
+}
+
 /** The recipe a page publishes for search engines, or null if it doesn't publish one. */
 export function parseRecipeHtml(html: string): ParsedRecipe | null {
   const re = /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi;
@@ -156,7 +220,7 @@ export function parseRecipeHtml(html: string): ParsedRecipe | null {
     const parts = (isoMinutes(r.prepTime) ?? 0) + (isoMinutes(r.cookTime) ?? 0);
     return {
       title,
-      ingredients: listOfText(r.recipeIngredient ?? r.ingredients, RECIPE_LIMITS.ingredient),
+      ingredients: withGroups(listOfText(r.recipeIngredient ?? r.ingredients, RECIPE_LIMITS.ingredient), html),
       steps: withSections(r.recipeInstructions),
       minutes: total ?? (parts > 0 ? parts : null),
       serves: servesOf(r.recipeYield),

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { dishKey } from '../game/book';
 import { COURSES, isCourse, type Course } from '../game/courses';
 import { allCuisines, LIMITS } from '../game/rules';
-import { patchCard } from '../game/tidy';
+import { moveLine, patchCard } from '../game/tidy';
 import { errText, useKit } from '../kit';
 import { CatFace, FullCat, useCats } from './Cat';
 import { Paw } from './icons';
@@ -125,7 +125,14 @@ export function TypeRecipe({ cuisines, onDone }: { cuisines: string[]; onDone: (
             </div>
           </>
         ) : (
-          <LineEditor key={which} kind={which} lines={d[which]} onChange={(l) => set({ [which]: l })} quick={{ text: quick, setText: setQuick }} />
+          <LineEditor
+            key={which} kind={which} lines={d[which]} onChange={(l) => set({ [which]: l })} quick={{ text: quick, setText: setQuick }}
+            moveTo={{
+              to: which === 'ingredients' ? 'steps' : 'ingredients',
+              full: d[which === 'ingredients' ? 'steps' : 'ingredients'].length >= LIMITS.cardItems,
+              go: (line, rest) => set(moveLine(d, which, line, rest)),
+            }}
+          />
         )}
         {d.page === 2 && (
           <label className="stack tight"><span className="lab">Why it looks good <span className="small muted lab-note">(optional)</span></span>

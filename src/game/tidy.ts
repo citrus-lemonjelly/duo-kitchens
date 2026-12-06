@@ -112,6 +112,7 @@ export function reimportCard(old: RecipeCard, fresh: RecipeCard): RecipeCard | n
     minutes: fresh.minutes ?? old.minutes,
     serves: fresh.serves || old.serves,
     site: fresh.site || old.site,
+    source: fresh.source || old.source,
     notes,
     uses: undefined,
   });
@@ -123,6 +124,20 @@ export function reimportCard(old: RecipeCard, fresh: RecipeCard): RecipeCard | n
     if (at >= 0 && picks.length) uses[at] = picks;
   }
   return Object.keys(uses).length ? { ...next, uses } : next;
+}
+
+export type ListKind = 'ingredients' | 'steps';
+export interface Lists { ingredients: string[]; steps: string[] }
+
+/**
+ * A line moved to the other list: a step that landed in the ingredients goes to the top of the steps (it's
+ * usually the first thing to do), and an ingredient found among the steps goes to the end of the ingredients.
+ * `rest` is the list it came from, without it.
+ */
+export function moveLine(lists: Lists, from: ListKind, line: string, rest: string[]): Lists {
+  return from === 'ingredients'
+    ? { ingredients: rest, steps: [line, ...lists.steps] }
+    : { ingredients: [...lists.ingredients, line], steps: rest };
 }
 
 /** Moves the step fixes onto a changed recipe: a fix stays with its step, and follows its ingredients. */

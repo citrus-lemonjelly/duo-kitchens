@@ -7,11 +7,12 @@ import {
   ALL_RECIPES, bookCuisines, buildBook, filterBook, type BookItem, type BookQuery, type BookSort, type PawFilter, type Shelf,
 } from '../game/book';
 import { COURSES, courseLabel, isCourse, isDinner, type Course } from '../game/courses';
-import { CaptionOnly, isVideoLink, readsCaption } from '../game/caption';
-import { reimportCard } from '../game/tidy';
+import { CaptionOnly } from '../game/caption';
+import { ingredientCount } from '../game/grocery';
 import type { RecipeCard } from '../game/types';
 import { clearFocusDish, peekFocusDish, peekSharedLink, takeSharedLink } from '../handoff';
 import { errText, useKit } from '../kit';
+import { bookHome, canSortAgain, sortAgain } from '../resort';
 import { AddToGroceries } from '../ui/AddToGroceries';
 import { BookCat } from '../ui/Art';
 import { Cat } from '../ui/Cat';
@@ -23,6 +24,7 @@ import { BringIn } from '../ui/BringIn';
 import { RecipeLink } from '../ui/RecipeLink';
 import { RecipeSections, useSections } from '../ui/RecipeSections';
 import { RecipesNav } from '../ui/RecipesNav';
+import { ResortSheet, sortable } from '../ui/Resort';
 import { StepByStep } from '../ui/StepByStep';
 import { Paws, useCookAgain } from './Passport';
 import { WhatCanWeMake, pantryCount } from '../ui/WhatCanWeMake';
@@ -117,8 +119,8 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
   const latest = it.entries[0];
   const s = it.saved;
   const isUrl = /^https?:\/\/\S+$/.test(it.link);
-  // Instagram, TikTok and recipe pages can be read again; other videos (YouTube...) have nothing to read.
-  const canReread = isUrl && !!it.card && (readsCaption(it.link) || !isVideoLink(it.link));
+  // A caption it kept, Instagram, TikTok and recipe pages can be sorted again; other videos (YouTube...) have nothing to read.
+  const canReread = canSortAgain(it.card, it.link);
   const [redone, setRedone] = useState<{ before: RecipeCard; ing: number; steps: number } | null>(null);
 
   useEffect(() => {
@@ -128,10 +130,7 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
   }, [confirm]);
 
   // Where a brought-in recipe is kept: the newest stamp with a recipe (or the newest stamp), else the save.
-  const home = it.entries.find((e) => e.card) ?? latest;
-  const view = home
-    ? { id: `book-${home.id}`, save: (l: string, c: NonNullable<BookItem['card']>) => duo.setRecipe(home.id, l, c) }
-    : s ? { id: `saved-${s.id}`, save: (l: string, c: NonNullable<BookItem['card']>) => duo.updateSaved(s.id, l, c) } : null;
+  const view = bookHome(it, duo);
 
   async function remove() {
     if (!s) return;
@@ -148,17 +147,16 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
     }
   }
 
-  /** Reads the link again with today's sorting, and keeps the old version for Undo. */
+  /** Sorts it again with today's sorting (from the caption it kept, or its link), and keeps the old version for Undo. */
   async function reread() {
     if (!view || !it.card) return;
     setMore(false);
     setBusy(true);
     try {
-      const { title: _t, ...fresh } = await duo.importRecipe(it.link);
-      const next = reimportCard(it.card, fresh);
-      if (!next) throw new Error('The link came back without any ingredients or steps, so the recipe stays as it was.');
+      const next = await sortAgain(duo, it.link, it.card);
+      if (!next) throw new Error('That came back without any ingredients or steps, so the recipe stays as it was.');
       await view.save(it.link, next);
-      setRedone({ before: it.card, ing: next.ingredients.length, steps: next.steps.length });
+      setRedone({ before: it.card, ing: ingredientCount(next.ingredients), steps: next.steps.length });
     } catch (e) {
       say(e instanceof CaptionOnly ? 'The post’s caption has no ingredients or steps to sort, so the recipe stays as it was.' : errText(e), 'dice');
     }
@@ -226,7 +224,7 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
           </div>}
           {it.link && !isUrl && <p className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{it.link}</p>}
           {view && !it.card && !st.edit && <BringIn id={view.id} link={it.link} save={view.save} />}
-          {busy && !more && <p className="small muted" role="status">Reading the link again...</p>}
+          {busy && !more && <p className="small muted" role="status">Sorting it again...</p>}
           {redone && !st.edit && (
             <div className="reread-note row" role="status">
               <span className="grow small">Brought in again: {redone.ing} ingredients, {redone.steps} steps. Your notes stayed.</span>
@@ -270,7 +268,7 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
             {latest && <button type="button" onClick={() => { setHighlight(latest.id); go('passport'); }}><span className="grow">See it in the passport</span><NextIcon /></button>}
             {canReread && view && (
               <button type="button" disabled={busy} onClick={() => void reread()}>
-                <span className="grow">Bring it in again<span className="sub">Reads the link again and re-sorts the ingredients and steps. Your notes stay.</span></span><NextIcon />
+                <span className="grow">Bring it in again<span className="sub">{it.card?.source ? 'Sorts the caption it came with again' : 'Reads the link again and re-sorts it'}, with the newest sorting. Your notes stay.</span></span><NextIcon />
               </button>
             )}
             {!it.times && s && (
@@ -320,7 +318,7 @@ function Row({ it, onOpen }: { it: BookItem; onOpen: () => void }) {
 }
 
 export function BookScreen() {
-  const { snap, name, me, them } = useKit();
+  const { snap, name, me, them, duo } = useKit();
   const [q, setQ] = useState<BookQuery>(loadQuery);
   // A dish handed over from a menu or "What can we make?", and a link shared in from another app.
   const [focus] = useState(peekFocusDish);
@@ -334,6 +332,7 @@ export function BookScreen() {
   const [firstLink, setFirstLink] = useState(shared ?? undefined);
   const [more, setMore] = useState(false);
   const [making, setMaking] = useState(false);
+  const [resort, setResort] = useState(false);
   // Paws fly when a new recipe lands.
   const [cheer, setCheer] = useState(0);
   useEffect(() => {
@@ -352,6 +351,7 @@ export function BookScreen() {
   const extra = (query.cuisine ? 1 : 0) + (q.shelf === 'cooked' ? 1 : 0) + (query.paws !== 'all' && q.shelf !== 'try' ? 1 : 0) + (q.sort !== 'newest' ? 1 : 0);
   const page = open ? book.find((b) => b.key === open) : undefined;
   const cooked = book.filter((b) => b.times > 0).length;
+  const canResort = useMemo(() => sortable(book, duo).length > 0, [book, duo]);
   const toTry = book.length - cooked;
 
   useEffect(() => {
@@ -469,8 +469,14 @@ export function BookScreen() {
             </div>
           </div>
         )}
+        {canResort && (
+          <button type="button" className="linkish start resort-door" aria-haspopup="dialog" onClick={() => setResort(true)}>
+            Sort imported recipes again
+          </button>
+        )}
         </div>
         )}
+        {resort && <ResortSheet book={book} onClose={() => setResort(false)} />}
         <div className="book-doors">
           <button type="button" className="btn small" aria-haspopup="dialog" onClick={() => { setAdding(true); setMaking(false); }}>
             <PlusIcon />Add a recipe

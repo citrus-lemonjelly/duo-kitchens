@@ -837,7 +837,7 @@ export function createSupabaseDuo(url: string, anonKey: string, vapidPublic: str
       if (typeof res?.caption === 'string' && res.caption.trim()) {
         const sorted = sortCaption(res.caption, url);
         if (!sorted) throw new CaptionOnly(res.caption);
-        return { title: sorted.title, ...sorted.card };
+        return { title: sorted.title, unsure: sorted.unsure, ...sorted.card };
       }
       if (!res?.recipe) throw new Error(IMPORT_ERRORS[res?.error ?? 'failed'] ?? IMPORT_ERRORS.failed);
       const { title, ...card } = res.recipe;

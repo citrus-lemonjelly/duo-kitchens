@@ -10,6 +10,8 @@ import type { RecipeCard } from './types';
 export interface SortedCaption {
   title: string;
   card: RecipeCard;
+  /** Some lines were placed by how they read, with no heading to go by: worth a look. */
+  unsure: boolean;
 }
 
 export const CAPTION_MAX = 5000;
@@ -291,6 +293,7 @@ export function sortCaption(text: string, link = ''): SortedCaption | null {
   let gap = false;
   let numberedSteps = 0;
   let numberedIng = 0;
+  let guessed = 0;
   const addIng = (s: string) => {
     ingredients.push(s);
     last = 'ing';
@@ -363,6 +366,7 @@ export function sortCaption(text: string, link = ''): SortedCaption | null {
       // a stray instruction ("Soak the noodles first") is a step, and the list carries on.
       if (ingredients.length && ((numbered && !numberedIng && !ingLike(line)) || stepLike(line))) {
         if (!heads.slice(i + 1).some((h) => h?.kind === 'steps')) mode = 'steps';
+        if (!numbered) guessed++;
         return addStep(line, numbered);
       }
       if (numbered) numberedIng++;
@@ -384,9 +388,9 @@ export function sortCaption(text: string, link = ''): SortedCaption | null {
     const guessSteps = mode === 'auto' || (!hasIng && !hasSteps);
     if (numbered && guessSteps) return ingLike(line) && !VERB.test(line) ? addIng(line) : addStep(line, true);
     if (guessIng && ingLike(line)) return listOf(line, false).forEach(addIng);
-    if (guessSteps && any && stepLike(line)) return addStep(line);
-    if (guessIng && last === 'ing' && !afterGap && weakIng(line)) return addIng(line);
-    if (guessSteps && last === 'steps' && words(line) >= 4) return addStep(line);
+    if (guessSteps && any && stepLike(line)) return void (guessed++, addStep(line));
+    if (guessIng && last === 'ing' && !afterGap && weakIng(line)) return void (guessed++, addIng(line));
+    if (guessSteps && last === 'steps' && words(line) >= 4) return void (guessed++, addStep(line));
     intro.push(line);
   });
 
@@ -411,7 +415,9 @@ export function sortCaption(text: string, link = ''): SortedCaption | null {
       serves: servesOf(text),
       site: cap(site, LIMITS.site),
       ...(keptNotes.length ? { notes: keptNotes } : {}),
+      source: text.trim().slice(0, CAPTION_MAX),
     }).card,
+    unsure: guessed > 0 || !ingredients.length || !steps.length,
   };
 }
 

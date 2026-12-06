@@ -35,6 +35,8 @@ export interface RecipeCard {
   uses?: Record<string, number[]>;
   /** Your own notes on the recipe, like "half the salt". */
   notes?: string[];
+  /** The caption or pasted text it was sorted from, kept so it can be sorted again without the post. */
+  source?: string;
 }
 
 /** This weekend's envelope. Sealed by the picker, opened by the cook. */

@@ -9,6 +9,7 @@ import { DiceIcon, Paw, PlusIcon } from '../ui/icons';
 import { Notation } from '../ui/Notation';
 import { Postmark } from '../ui/Postmark';
 import { RecipeImport } from './RecipeImport';
+import { ingredientCount } from '../game/grocery';
 
 function NotYourTurn({ cat, title, body }: { cat: Role; title: string; body: string }) {
   const { go } = useKit();
@@ -226,7 +227,7 @@ export function SealScreen() {
             <label className="switch-row">
               <span className="grow stack tight">
                 <strong>Share the shopping list</strong>
-                <span className="small muted">From Friday, {name(other(me))} sees the {seal.card.ingredients.length} ingredients (not the recipe) so they can shop ahead.</span>
+                <span className="small muted">From Friday, {name(other(me))} sees the {ingredientCount(seal.card.ingredients)} ingredients (not the recipe) so they can shop ahead.</span>
               </span>
               <input type="checkbox" role="switch" className="switch" checked={seal.shareList} onChange={(e) => setSeal({ ...seal, shareList: e.target.checked })} />
             </label>

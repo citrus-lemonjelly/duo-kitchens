@@ -17,6 +17,7 @@ import { recapYear } from '../game/year';
 import { Notation } from '../ui/Notation';
 import { Postmark } from '../ui/Postmark';
 import { usePhoto } from '../ui/usePhoto';
+import { isGroupLine } from '../game/grocery';
 
 const fmtDate = (iso: string) => {
   try {
@@ -132,7 +133,7 @@ function CardBody({ id, title, link, card, save }: {
         <>
           <ScaleRow sc={sc} />
           <h3>Ingredients</h3>
-          <ul className="plain-list">{sc.ingredients.map((x, i) => <li key={i}>{x}</li>)}</ul>
+          <ul className="plain-list">{sc.ingredients.map((x, i) => <li key={i} className={isGroupLine(x) ? 'group' : undefined}>{x}</li>)}</ul>
         </>
       )}
       {card.steps.length > 0 && (

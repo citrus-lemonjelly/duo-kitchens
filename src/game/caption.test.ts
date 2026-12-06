@@ -261,6 +261,23 @@ Toss with the pasta and a splash of pasta water.`;
     expect(r.card.steps).toEqual(['Soak the noodles first', 'Scramble the eggs.', 'Toss everything together.']);
   });
 
+  it('keeps the caption it sorted, and is sure when the headings say where things go', () => {
+    const text = 'Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic\nMethod:\nBoil the noodles.\nFry the garlic and toss.';
+    const r = sortCaption(text)!;
+    expect(r.card.source).toBe(text);
+    expect(r.unsure).toBe(false);
+  });
+
+  it('is unsure when it had to guess which lines are steps', () => {
+    const r = sortCaption('Garlic noodles\n200g noodles\n4 cloves garlic\nBoil the noodles until soft\nFry the garlic in butter and toss it all')!;
+    expect(r.card.ingredients).toEqual(['200g noodles', '4 cloves garlic']);
+    expect(r.unsure).toBe(true);
+  });
+
+  it('is unsure when a list came out empty', () => {
+    expect(sortCaption('Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic')!.unsure).toBe(true);
+  });
+
   it('leaves "Mix the dry ingredients:" as a step', () => {
     const r = sortCaption('Cake\nIngredients:\n2 cups flour\n1 cup sugar\nMethod:\nMix the dry ingredients: flour and sugar.\nBake 30 min.')!;
     expect(r.card.steps).toEqual(['Mix the dry ingredients: flour and sugar.', 'Bake 30 min.']);

@@ -80,6 +80,12 @@ export function ingredientKey(name: string): string {
 /** Reads "1 1/2 lb chicken thighs, diced" into an amount, a unit and the ingredient. */
 const QTY_RE = new RegExp(`^(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?\\s*${FRAC}?|${FRAC})(?:\\s*(?:-|–|to)\\s*(?:\\d+(?:\\.\\d+)?(?:/\\d+)?|${FRAC}))?\\s*`);
 
+/** A group's name in an ingredient list ("For the sauce:"), not something to buy. */
+export const isGroupLine = (line: string) => /:\s*$/.test(line) && !/\d/.test(line) && line.split(/\s+/).length <= 7;
+
+/** How many ingredients, leaving out the group names. */
+export const ingredientCount = (lines: string[]) => lines.filter((l) => !isGroupLine(l)).length;
+
 export function parseIngredient(line: string): Parsed {
   let s = line.replace(/\s+/g, ' ').trim();
   let qty: number | null = null;
@@ -319,6 +325,7 @@ export function buildList(recipes: ListRecipe[], marks: Marks = noMarks(), stapl
   for (const r of recipes) {
     const factor = r.makes ? r.servings / r.makes : 1;
     for (const line of r.ingredients) {
+      if (isGroupLine(line)) continue;
       const p = parseIngredient(line);
       if (!p.key || /^water$/.test(p.key)) continue;
       const spice = p.qty == null || (p.unit != null && SPICE_UNITS.has(p.unit));

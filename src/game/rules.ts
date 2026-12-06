@@ -14,7 +14,7 @@ export const TASKS = ['Chopping', 'Stirring', 'Plating', 'Taste test'] as const;
 
 export const LIMITS = {
   name: 24, cuisine: 30, recipe: 120, link: 600, scene: 120, customCount: 60,
-  cardItems: 40, ingredient: 200, step: 600, serves: 40, site: 80, note: 200, cardNotes: 12,
+  cardItems: 40, ingredient: 200, step: 600, serves: 40, site: 80, note: 200, cardNotes: 12, source: 5000,
 } as const;
 
 export class RuleError extends Error {}
@@ -98,6 +98,7 @@ export function cleanCard(raw: unknown): RecipeCard | null {
   const m = Number(c.minutes);
   const uses = cleanUses(c.uses, ingredients.length, steps.length);
   const notes = list(c.notes, LIMITS.note).slice(0, LIMITS.cardNotes);
+  const source = cleanBlock(c.source, LIMITS.source);
   return {
     ingredients,
     steps,
@@ -106,6 +107,7 @@ export function cleanCard(raw: unknown): RecipeCard | null {
     site: cleanLine(c.site, LIMITS.site),
     ...(uses ? { uses } : {}),
     ...(notes.length ? { notes } : {}),
+    ...(source ? { source } : {}),
   };
 }
 

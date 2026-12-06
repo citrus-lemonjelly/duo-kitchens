@@ -1,6 +1,6 @@
 // The recipe reader the import function uses, run against the shapes recipe sites actually publish.
 import { describe, expect, it } from 'vitest';
-import { instagramEmbedUrl, isPrivateIp, isoMinutes, isTikTok, parseInstagramCaption, parseRecipeHtml, parseTikTokCaption, safeRecipeUrl } from '../supabase/functions/_shared/recipe';
+import { ingredientGroups, instagramEmbedUrl, isPrivateIp, isoMinutes, isTikTok, parseInstagramCaption, parseRecipeHtml, parseTikTokCaption, safeRecipeUrl } from '../supabase/functions/_shared/recipe';
 
 const page = (...blocks: string[]) =>
   `<!doctype html><html><head><title>Blog</title>${blocks.map((b) => `<script type="application/ld+json">${b}</script>`).join('')}</head><body><p>Long story about autumn.</p></body></html>`;
@@ -44,6 +44,32 @@ describe('reading a recipe page', () => {
     expect(r.steps).toEqual(['Sauce: Whisk.', 'Noodles: Fry.']);
     expect(r.minutes).toBe(65);
     expect(r.serves).toBe('4');
+  });
+
+  it("names the ingredient groups from a WP Recipe Maker card when its list matches", () => {
+    const ld = page(JSON.stringify({ '@type': 'Recipe', name: 'Bao', recipeIngredient: ['2 cups flour', '1 tsp yeast', '2 tbsp hoisin', '1 tbsp soy'], recipeInstructions: ['Mix.'] }));
+    const card = `<style>.wprm-recipe-ingredients-container li { margin: 0 } .wprm-recipe-instructions-container { }</style>
+      <div class="wprm-recipe-ingredients-container wprm-block-text-normal"><h3 class="wprm-recipe-header">Ingredients</h3>
+      <div class="wprm-recipe-ingredient-group"><h4 class="wprm-recipe-group-name">For the dough</h4><ul>
+      <li class="wprm-recipe-ingredient">2 cups flour</li><li class="wprm-recipe-ingredient">1 tsp yeast</li></ul></div>
+      <div class="wprm-recipe-ingredient-group"><h4 class="wprm-recipe-group-name">Sauce:</h4><ul>
+      <li class="wprm-recipe-ingredient">2 tbsp hoisin</li><li class="wprm-recipe-ingredient">1 tbsp soy</li></ul></div></div>
+      <div class="wprm-recipe-instructions-container"><h4>Notes</h4><ul><li>Mix.</li></ul></div>`;
+    expect(parseRecipeHtml(ld + card)!.ingredients).toEqual(['For the dough:', '2 cups flour', '1 tsp yeast', 'Sauce:', '2 tbsp hoisin', '1 tbsp soy']);
+  });
+
+  it('reads Tasty Recipes groups written as bold lines, with the first group unnamed', () => {
+    const html = `<div class="tasty-recipes-ingredients"><h3>Ingredients</h3><ul><li>1 lb pork</li></ul>
+      <p><strong>For the glaze</strong></p><ul><li>honey</li><li>soy</li></ul></div><div class="tasty-recipes-instructions"></div>`;
+    expect(ingredientGroups(html, 3)).toEqual([{ at: 1, name: 'For the glaze' }]);
+  });
+
+  it('leaves the ingredients alone when the page list and the JSON-LD disagree, or there are no groups', () => {
+    const html = `<div class="mv-create-ingredients"><h4>Dough</h4><ul><li>flour</li></ul><h4>Filling</h4><ul><li>pork</li><li>leek</li></ul></div>`;
+    expect(ingredientGroups(html, 3)).toEqual([{ at: 0, name: 'Dough' }, { at: 1, name: 'Filling' }]);
+    expect(ingredientGroups(html, 4)).toEqual([]);
+    expect(ingredientGroups('<div class="mv-create-ingredients"><ul><li>a</li><li>b</li></ul></div>', 2)).toEqual([]);
+    expect(ingredientGroups('<ul><li>a</li></ul>', 1)).toEqual([]);
   });
 
   it('splits instructions written as one block of text', () => {

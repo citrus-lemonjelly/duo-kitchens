@@ -25,12 +25,17 @@ function SwatCat() {
   );
 }
 
-export function LineEditor({ kind, lines, onChange, quick }: {
+/** Moving a line to the other list: `go` gets the line and this list without it. */
+export interface MoveTo { to: 'ingredients' | 'steps'; full: boolean; go: (line: string, rest: string[]) => void }
+
+export function LineEditor({ kind, lines, onChange, quick, moveTo }: {
   kind: Kind;
   lines: string[];
   onChange: (lines: string[]) => void;
   /** Typing in a new recipe: a box on top that adds a line each time you press Enter. */
   quick?: { text: string; setText: (t: string) => void };
+  /** A button on the open line that sends it to the other list, for one that was sorted wrong. */
+  moveTo?: MoveTo;
 }) {
   const [sel, setSel] = useState<number | null>(null);
   const [paste, setPaste] = useState<string | null>(null);
@@ -77,6 +82,16 @@ export function LineEditor({ kind, lines, onChange, quick }: {
     onChange(lines.filter((_, k) => k !== i));
     setSel(null);
     setUndo({ was: lines[i]?.trim() ? was : null, msg: 'Removed.' });
+  };
+  const send = (i: number) => {
+    const line = lines[i]?.trim();
+    if (!moveTo || !line) return;
+    setSel(null);
+    setPaste(null);
+    moveTo.go(line, clean(lines.filter((_, k) => k !== i)));
+    const msg = moveTo.to === 'steps' ? 'Moved to the top of the steps.' : 'Moved to the end of the ingredients.';
+    setUndo({ was: null, msg });
+    window.setTimeout(() => setUndo((u) => (u?.msg === msg ? null : u)), 4000);
   };
   /** Pasting several lines into one makes several lines. */
   const spread = (e: ClipboardEvent, put: (found: string[]) => void) => {
@@ -146,6 +161,11 @@ export function LineEditor({ kind, lines, onChange, quick }: {
               <button type="button" className="line-btn" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><UpIcon /></button>
               <button type="button" className="line-btn" aria-label="Move down" disabled={i === lines.length - 1} onClick={() => move(i, 1)}><DownIcon /></button>
               <button type="button" className="line-btn" aria-label="Remove this line" onClick={() => remove(i)}><BinIcon /></button>
+              {moveTo && (
+                <button type="button" className="linkish line-move" disabled={moveTo.full || !l.trim()} aria-label={`Move to the ${moveTo.to}`} onClick={() => send(i)}>
+                  To {moveTo.to}
+                </button>
+              )}
               <span className="grow" />
               <button type="button" className="btn small" onClick={close}>OK</button>
             </span>

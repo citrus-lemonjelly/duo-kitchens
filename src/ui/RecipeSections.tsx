@@ -2,13 +2,14 @@
 // has a pencil that edits only that part. The screen around them holds Save and Cancel.
 import { useState, type ReactNode } from 'react';
 import { LIMITS } from '../game/rules';
-import { patchCard, type CardPatch } from '../game/tidy';
+import { moveLine, patchCard, type CardPatch } from '../game/tidy';
 import type { RecipeCard } from '../game/types';
 import { errText } from '../kit';
 import { LineEditor } from './LineEditor';
 import { NextIcon, PenIcon } from './icons';
 import { StepList } from './RecipeBits';
 import { ScaleRow, useScale } from './Scale';
+import { ingredientCount, isGroupLine } from '../game/grocery';
 
 export type Section = 'ingredients' | 'steps' | 'time' | 'notes';
 const NAMES: Record<Section, string> = { ingredients: 'Ingredients', steps: 'Steps', time: 'Time', notes: 'Notes' };
@@ -64,6 +65,17 @@ export function useSections(card: RecipeCard | null, save: (card: RecipeCard) =>
   };
 }
 
+/** In a section being edited, a line can go to the other list; both are saved together. */
+function moveFor(s: 'ingredients' | 'steps', c: RecipeCard, ed: CardPatch, change: (p: CardPatch) => void) {
+  const to = s === 'ingredients' ? 'steps' : 'ingredients';
+  const other = ed[to] ?? c[to];
+  return {
+    to,
+    full: other.length >= LIMITS.cardItems,
+    go: (line: string, rest: string[]) => change(moveLine({ ingredients: c.ingredients, steps: c.steps, [to]: other }, s, line, rest)),
+  } as const;
+}
+
 export function RecipeSections({ id, title, card, st, notes, noteCount }: {
   id: string;
   title: string;
@@ -78,13 +90,13 @@ export function RecipeSections({ id, title, card, st, notes, noteCount }: {
   const own = c.notes ?? [];
   const count = own.length + noteCount;
   const sum: Record<Section, string> = {
-    ingredients: c.ingredients.length ? `${c.ingredients.length}` : 'none yet',
+    ingredients: c.ingredients.length ? `${ingredientCount(c.ingredients)}` : 'none yet',
     steps: c.steps.length ? `${c.steps.length}` : 'none yet',
     time: [c.minutes ? `${c.minutes} min` : '', c.serves ? `makes ${c.serves}` : ''].filter(Boolean).join(' · ') || 'not set',
     notes: count ? `${count}` : 'none yet',
   };
   const view: Record<Section, () => ReactNode> = {
-    ingredients: () => (c.ingredients.length ? <ul className="fold-list">{sc.ingredients.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="muted">Tap the pencil to add them.</p>),
+    ingredients: () => (c.ingredients.length ? <ul className="fold-list">{sc.ingredients.map((x, i) => <li key={i} className={isGroupLine(x) ? 'group' : undefined}>{x}</li>)}</ul> : <p className="muted">Tap the pencil to add them.</p>),
     steps: () => (c.steps.length ? <StepList steps={c.steps} timers /> : <p className="muted">Tap the pencil to add them.</p>),
     time: () => (
       <ul className="fold-list">
@@ -129,7 +141,10 @@ export function RecipeSections({ id, title, card, st, notes, noteCount }: {
                     </label>
                   </div>
                 ) : (
-                  <LineEditor kind={s} lines={ed[s] ?? []} onChange={(l) => st.change({ [s]: l })} />
+                  <LineEditor
+                    kind={s} lines={ed[s] ?? []} onChange={(l) => st.change({ [s]: l })}
+                    moveTo={s === 'notes' ? undefined : moveFor(s, c, ed, st.change)}
+                  />
                 )}
               </div>
             )}

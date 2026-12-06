@@ -13,6 +13,7 @@ import { RecipeLink } from '../ui/RecipeLink';
 import { ScaleRow, useScale } from '../ui/Scale';
 import { StepByStep } from '../ui/StepByStep';
 import { canWakeLock, useWakeLock } from '../ui/useWakeLock';
+import { ingredientCount } from '../game/grocery';
 
 function RecipeCardView({ roundId, recipe, link, card }: { roundId: string; recipe: string; link: string; card: RecipeCard }) {
   const { duo } = useKit();
@@ -27,7 +28,7 @@ function RecipeCardView({ roundId, recipe, link, card }: { roundId: string; reci
       {card.ingredients.length > 0 && <ScaleRow sc={sc} />}
       {card.ingredients.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
-          <h3>Ingredients <span className="small muted" style={{ fontWeight: 400 }}>{ticks.length}/{card.ingredients.length} ready</span></h3>
+          <h3>Ingredients <span className="small muted" style={{ fontWeight: 400 }}>{ticks.length}/{ingredientCount(card.ingredients)} ready</span></h3>
           <Checklist items={sc.ingredients} ticks={ticks} toggle={toggle} />
         </div>
       )}

@@ -7,6 +7,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.15.0',
+    date: 'December 2026',
+    notes: [
+      'One box for bringing a recipe in, in the book and in the envelope: paste a recipe page link, an Instagram or TikTok link, or a caption, and tap Read it.',
+      'When a caption has no clear Ingredients and Method headings, Check it over opens by itself so you can give the guess a look.',
+      'Tap a line while checking or editing a recipe and "To steps" or "To ingredients" moves it to the other list in one tap.',
+      'A recipe from a caption keeps the caption, so Bring it in again works straight away, with no trip to the post.',
+      'Sort imported recipes again (under Filters in the book) re-sorts them all in one go, with a list of what changed and Undo. Untick any you fixed by hand.',
+      'Recipes from many food blogs keep their ingredient groups, like "For the glaze:".',
+      'Ingredient group names show as small headings: no checkbox, and they stay off the grocery list.',
+    ],
+  },
+  {
     version: '0.14.2',
     date: 'December 2026',
     notes: [
