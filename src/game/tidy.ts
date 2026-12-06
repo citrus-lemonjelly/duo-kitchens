@@ -100,6 +100,31 @@ export function patchCard(old: RecipeCard | null, patch: CardPatch): RecipeCard 
   return next && old ? carryUses(old, next) : next;
 }
 
+/**
+ * A recipe brought in again from its link: the fresh ingredients and steps, your own notes kept (plus any new
+ * tips), and a step's hand-picked ingredients kept only where both lines are still word for word the same.
+ */
+export function reimportCard(old: RecipeCard, fresh: RecipeCard): RecipeCard | null {
+  const mine = old.notes ?? [];
+  const notes = [...mine, ...(fresh.notes ?? []).filter((n) => !mine.some((o) => o.toLowerCase() === n.toLowerCase()))];
+  const next = cleanCard({
+    ...fresh,
+    minutes: fresh.minutes ?? old.minutes,
+    serves: fresh.serves || old.serves,
+    site: fresh.site || old.site,
+    notes,
+    uses: undefined,
+  });
+  if (!next || !old.uses) return next;
+  const uses: Record<string, number[]> = {};
+  for (const [k, list] of Object.entries(old.uses)) {
+    const at = next.steps.indexOf(old.steps[Number(k)] ?? '\u0000');
+    const picks = list.map((i) => next.ingredients.indexOf(old.ingredients[i] ?? '\u0000')).filter((i) => i >= 0);
+    if (at >= 0 && picks.length) uses[at] = picks;
+  }
+  return Object.keys(uses).length ? { ...next, uses } : next;
+}
+
 /** Moves the step fixes onto a changed recipe: a fix stays with its step, and follows its ingredients. */
 export function carryUses(old: RecipeCard, next: RecipeCard): RecipeCard {
   const { uses: _drop, ...rest } = next;

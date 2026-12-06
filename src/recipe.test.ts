@@ -41,7 +41,7 @@ describe('reading a recipe page', () => {
       ],
     }]));
     const r = parseRecipeHtml(html)!;
-    expect(r.steps).toEqual(['Whisk.', 'Fry.']);
+    expect(r.steps).toEqual(['Sauce: Whisk.', 'Noodles: Fry.']);
     expect(r.minutes).toBe(65);
     expect(r.serves).toBe('4');
   });

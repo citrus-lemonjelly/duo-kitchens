@@ -255,6 +255,12 @@ Toss with the pasta and a splash of pasta water.`;
     expect(r.card.ingredients).toEqual(['1 cup peanut butter', '1 egg']);
   });
 
+  it('keeps the ingredient list going past a stray instruction when a Method heading is still to come', () => {
+    const r = sortCaption('Easy pad thai\nINGREDIENTS\n200g rice noodles\nSoak the noodles first\n3 tbsp tamarind\nMETHOD\n1. Scramble the eggs.\n2. Toss everything together.')!;
+    expect(r.card.ingredients).toEqual(['200g rice noodles', '3 tbsp tamarind']);
+    expect(r.card.steps).toEqual(['Soak the noodles first', 'Scramble the eggs.', 'Toss everything together.']);
+  });
+
   it('leaves "Mix the dry ingredients:" as a step', () => {
     const r = sortCaption('Cake\nIngredients:\n2 cups flour\n1 cup sugar\nMethod:\nMix the dry ingredients: flour and sugar.\nBake 30 min.')!;
     expect(r.card.steps).toEqual(['Mix the dry ingredients: flour and sugar.', 'Bake 30 min.']);
@@ -275,6 +281,15 @@ describe('captions written in a rush', () => {
     expect(r.card.steps).toEqual(['Cook noodles.', 'Melt butter, fry garlic till golden.', 'Add sauces + noodles, toss well.', 'Top with green onion']);
     expect(r.card.serves).toBe('2');
     expect(r.card.minutes).toBe(10);
+  });
+});
+
+describe('a paragraph method with times in it', () => {
+  it('ends a sentence at "mins."', () => {
+    const r = sortCaption('EASY BAKED FETA PASTA 🍅\n-\nYou need:\n-cherry tomatoes (2 punnets)\n-1 block feta\n-olive oil\n-\nPut tomatoes in a dish with oil, feta in the middle. Bake at 200 for 30 mins. Add garlic, mash it all up, stir through the pasta. Done!!')!;
+    expect(r.title).toBe('Easy Baked Feta Pasta');
+    expect(r.card.ingredients).toEqual(['cherry tomatoes (2 punnets)', '1 block feta', 'olive oil']);
+    expect(r.card.steps).toEqual(['Put tomatoes in a dish with oil, feta in the middle.', 'Bake at 200 for 30 mins.', 'Add garlic, mash it all up, stir through the pasta. Done!!']);
   });
 });
 
@@ -321,5 +336,35 @@ describe('reading a caption from a link', () => {
     expect(readsCaption('https://www.tiktok.com/@somecook')).toBe(false);
     expect(readsCaption('https://www.youtube.com/watch?v=abcdefghijk')).toBe(false);
     expect(readsCaption('not a link')).toBe(false);
+  });
+});
+
+describe('bringing a recipe in again', () => {
+  it('takes the fresh lists, keeps your notes and only the step fixes that still match', async () => {
+    const { reimportCard } = await import('./tidy');
+    const old = {
+      ingredients: ['5 cups orzo', '2 tbsp butter'],
+      steps: ['Boil the orzo', 'Melt the butter'],
+      minutes: 30,
+      serves: '4',
+      site: 'instagram.com',
+      notes: ['Half the salt'],
+      uses: { '0': [0], '1': [1] },
+    };
+    const fresh = {
+      ingredients: ['1.5 cups orzo', '2 tbsp butter'],
+      steps: ['Toast the orzo', 'Melt the butter'],
+      minutes: null,
+      serves: '',
+      site: 'instagram.com',
+      notes: ['Keeps 2 days', 'half the salt'],
+    };
+    const r = reimportCard(old, fresh)!;
+    expect(r.ingredients).toEqual(['1.5 cups orzo', '2 tbsp butter']);
+    expect(r.steps).toEqual(['Toast the orzo', 'Melt the butter']);
+    expect(r.notes).toEqual(['Half the salt', 'Keeps 2 days']);
+    expect(r.minutes).toBe(30);
+    expect(r.serves).toBe('4');
+    expect(r.uses).toEqual({ '1': [1] });
   });
 });

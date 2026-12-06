@@ -301,9 +301,8 @@ export function PassportScreen() {
 
   useEffect(() => {
     if (!highlight) return;
-    // A review prompt from Home can point at an older stamp further down.
-    const el = document.getElementById(`entry-${highlight}`);
-    if (el && el !== document.querySelector('.entry')) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // A review prompt from Home, or "See it in the passport", points at a dinner below the stamps and stickers.
+    document.getElementById(`entry-${highlight}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const t = window.setTimeout(() => setHighlight(null), 2500);
     return () => window.clearTimeout(t);
   }, [highlight, setHighlight]);

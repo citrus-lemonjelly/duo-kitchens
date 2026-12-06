@@ -55,6 +55,9 @@ export function useTimers(): KitchenTimer[] {
 
 export const getTimers = () => timers;
 
+/** "Start an 8 min timer for step 1", "Start a 2 min timer for step 3". */
+export const startLabel = (label: string, step: number) => `Start ${/^(?:8|11|18)\b|^8\d\b/.test(label) ? 'an' : 'a'} ${label} timer for step ${step}`;
+
 // Step by step shows the timers of the step you're on, so the dock leaves those out.
 let onScreen: string[] = [];
 

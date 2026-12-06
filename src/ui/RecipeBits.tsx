@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { timersIn } from '../game/timers';
 import type { RecipeCard } from '../game/types';
-import { startTimer } from '../timers';
+import { startLabel, startTimer } from '../timers';
 import { TimerIcon } from './icons';
 
 // Ticked ingredients stay ticked on this phone for the round, so a reload doesn't lose your place
@@ -67,7 +67,7 @@ export function StepTimers({ step, n }: { step: string; n: number }) {
       {found.map((t) => (
         <button
           key={t.seconds} type="button" className="t-start"
-          aria-label={`Start a ${t.label} timer for step ${n}`}
+          aria-label={startLabel(t.label, n)}
           onClick={() => startTimer(`Step ${n} · ${t.label}`, t.seconds)}
         >
           <TimerIcon size={16} />{t.label}

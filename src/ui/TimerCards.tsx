@@ -2,7 +2,7 @@
 // chef hat when time's up. The dock leaves these out while they're showing here.
 import { useEffect, useState } from 'react';
 import { clock, timersIn } from '../game/timers';
-import { addMinute, cancelTimer, setOnScreen, startTimer, useTimers } from '../timers';
+import { addMinute, cancelTimer, setOnScreen, startLabel, startTimer, useTimers } from '../timers';
 import { FullCat, useCats } from './Cat';
 import { TimerIcon } from './icons';
 
@@ -34,7 +34,7 @@ export function TimerCards({ step, n }: { step: string; n: number }) {
         const run = mine.find((x) => x.label === label);
         if (!run) {
           return (
-            <button key={label} type="button" className="tcard" aria-label={`Start a ${t.label} timer for step ${n}`} onClick={() => startTimer(label, t.seconds)}>
+            <button key={label} type="button" className="tcard" aria-label={startLabel(t.label, n)} onClick={() => startTimer(label, t.seconds)}>
               <FullCat cat={dice} size={44} />
               <span className="grow stack tight"><strong className="time">{t.label}</strong><span className="small">Start the timer</span></span>
               <TimerIcon size={24} />

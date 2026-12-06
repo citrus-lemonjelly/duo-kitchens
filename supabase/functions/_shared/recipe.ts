@@ -98,7 +98,7 @@ function listOfText(v: unknown, max: number): string[] {
 }
 
 /** Steps can be a string, a list of strings, HowToStep objects, or HowToSections of steps. */
-function stepsOf(v: unknown, out: string[] = [], depth = 0): string[] {
+function stepsOf(v: unknown, out: string[] = [], depth = 0, sections: Array<{ at: number; name: string }> = []): string[] {
   if (depth > 5 || out.length >= RECIPE_LIMITS.items) return out;
   if (typeof v === 'string') {
     const parts = /<li[\s>]/i.test(v) ? v.split(/<\/?li[^>]*>/i) : v.split(/\r?\n+/);
@@ -107,13 +107,32 @@ function stepsOf(v: unknown, out: string[] = [], depth = 0): string[] {
       if (t && out.length < RECIPE_LIMITS.items) out.push(t);
     }
   } else if (Array.isArray(v)) {
-    for (const x of v) stepsOf(x, out, depth + 1);
+    for (const x of v) stepsOf(x, out, depth + 1, sections);
   } else if (isObj(v)) {
-    if (v.itemListElement) stepsOf(v.itemListElement, out, depth + 1);
-    else {
+    if (v.itemListElement) {
+      const at = out.length;
+      stepsOf(v.itemListElement, out, depth + 1, sections);
+      const name = cleanText(v.name, 60).replace(/[:.\s]+$/, '');
+      if (name && out.length > at) sections.push({ at, name });
+    } else {
       const t = cleanText(v.text ?? v.name ?? v.description, RECIPE_LIMITS.step);
       if (t && out.length < RECIPE_LIMITS.items) out.push(t);
     }
+  }
+  return out;
+}
+
+/**
+ * The steps, with each part's name on its first step when the recipe comes in parts:
+ * "Sauce: Whisk the soy and honey." A single part's name ("Instructions") adds nothing, so it's left off.
+ */
+function withSections(v: unknown): string[] {
+  const sections: Array<{ at: number; name: string }> = [];
+  const out = stepsOf(v, [], 0, sections);
+  if (sections.length < 2) return out;
+  for (const { at, name } of sections) {
+    const step = out[at]!;
+    if (!step.toLowerCase().startsWith(name.toLowerCase())) out[at] = cleanText(`${name}: ${step}`, RECIPE_LIMITS.step);
   }
   return out;
 }
@@ -138,7 +157,7 @@ export function parseRecipeHtml(html: string): ParsedRecipe | null {
     return {
       title,
       ingredients: listOfText(r.recipeIngredient ?? r.ingredients, RECIPE_LIMITS.ingredient),
-      steps: stepsOf(r.recipeInstructions),
+      steps: withSections(r.recipeInstructions),
       minutes: total ?? (parts > 0 ? parts : null),
       serves: servesOf(r.recipeYield),
     };

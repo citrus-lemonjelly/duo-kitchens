@@ -139,7 +139,7 @@ function listOf(text: string, always: boolean): string[] {
   return out.map((p) => p.replace(/\.$/, ''));
 }
 
-const ABBR = /\b(?:approx|tsp|tbsp|tbs|oz|lbs?|mins?|hrs?|e\.g|i\.e|vs|no|pkg|qt|pt|fl)\.$/i;
+const ABBR = /\b(?:approx|tsp|tbsp|tbs|oz|lbs?|e\.g|i\.e|vs|no|pkg|qt|pt|fl)\.$/i;
 
 /** Sentences, with very short ones ("Set aside.") kept with the one before. */
 function sentencesOf(text: string): string[] {
@@ -359,9 +359,10 @@ export function sortCaption(text: string, link = ''): SortedCaption | null {
 
     if (mode === 'notes') return void notes.push(line);
     if (mode === 'ing') {
-      // The list ends where the cooking starts, heading or not.
+      // The list ends where the cooking starts, heading or not. With a Method heading still to come,
+      // a stray instruction ("Soak the noodles first") is a step, and the list carries on.
       if (ingredients.length && ((numbered && !numberedIng && !ingLike(line)) || stepLike(line))) {
-        mode = 'steps';
+        if (!heads.slice(i + 1).some((h) => h?.kind === 'steps')) mode = 'steps';
         return addStep(line, numbered);
       }
       if (numbered) numberedIng++;

@@ -1293,3 +1293,12 @@ button.tcard { cursor: pointer; }
 .cooked .btn { max-width: 300px; }
 .timer .nap { margin: 4px 8px; border-radius: 10px; background: var(--kraft); box-shadow: 0 0 0 6px var(--kraft); }
 .timer .nap .zz { color: var(--ink); }
+
+/* ---------- 0.14.2: bring a recipe in again, and the easy-to-miss bits ---------- */
+/* Thumb-sized taps: the week chip on Home, the Cattery's choices, and "Change" beside the servings. */
+.week-chip, .room-choice button { min-height: 40px; align-items: center; }
+.import-check > .lab:not(:first-child) { margin-top: 12px; }
+.cook-scale .small .linkish.inline { display: inline-block; padding: 10px 4px; margin: -10px -4px; }
+.more-list .sub { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.more-list button:has(.sub) { padding-block: 10px; }
+.reread-note { gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1.5px dashed var(--line); }

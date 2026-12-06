@@ -150,7 +150,7 @@ export function SaveRecipeForm({ cuisines, onDone, initial }: {
       {hint && <p className="small muted">{hint}</p>}
       {(card || link) && (
         <div className="soft" style={{ gap: 4 }}>
-          {card && <strong className="small">{lists.ingredients.length} ingredients · {lists.steps.length} steps</strong>}
+          {card && <strong className="small">{lists.ingredients.length} ingredients · {lists.steps.length} steps{card.notes?.length ? ` · ${card.notes.length} ${card.notes.length === 1 ? 'tip' : 'tips'} in the notes` : ''}</strong>}
           {link && <span className="small muted" style={{ overflowWrap: 'anywhere' }}>{link}</span>}
           <div className="row" style={{ gap: 16 }}>
             {card && <button type="button" className="linkish" aria-expanded={check} onClick={() => setCheck(!check)}>{check ? 'Done checking' : 'Check it over'}</button>}

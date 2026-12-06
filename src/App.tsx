@@ -128,7 +128,10 @@ export function App({ duo }: { duo: Duo }) {
     const a = PAGE_ORDER.indexOf(from);
     const b = PAGE_ORDER.indexOf(v);
     root.dataset.nav = a >= 0 && b >= 0 ? (b > a ? 'on' : 'back') : 'fade';
-    doc.startViewTransition(() => flushSync(apply));
+    // A quick second tap cuts the slide short; that's fine, so its promises mustn't show up as errors.
+    const t = doc.startViewTransition(() => flushSync(apply)) as { ready?: Promise<void>; finished?: Promise<void> } | undefined;
+    t?.ready?.catch(() => {});
+    t?.finished?.catch(() => {});
   }, []);
 
   const game = snap.game;

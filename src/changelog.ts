@@ -7,6 +7,20 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.14.2',
+    date: 'December 2026',
+    notes: [
+      'Bring it in again: under More on a recipe page, read an Instagram, TikTok or recipe-site link again with the newer sorting. Your notes stay, and Undo puts it back.',
+      'Pasting a caption says how many tips went into the notes.',
+      'A method written as one paragraph splits at "30 mins." too.',
+      'Filling the envelope: Check it over shows an imported recipe line by line, to fix anything sorted wrong before sealing.',
+      'A stray instruction inside a caption’s ingredient list no longer drags the rest of the list into the steps.',
+      'Fixed: "Review it" on Home now scrolls straight to the dinner in the passport.',
+      'Recipes from sites that split their steps into parts keep the part names, like "Sauce: whisk...".',
+      'Bigger buttons for the week planner on Home, the Cattery choices and "Change" beside the servings.',
+    ],
+  },
+  {
     version: '0.14.1',
     date: 'December 2026',
     notes: [

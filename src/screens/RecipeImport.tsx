@@ -7,9 +7,11 @@ import { CAPTION_MAX, CaptionOnly, readsCaption, sortCaption } from '../game/cap
 import { coursesOf, isDinner } from '../game/courses';
 import { findersFor, linkIn } from '../game/finders';
 import { LIMITS, other } from '../game/rules';
+import { patchCard, type CardPatch } from '../game/tidy';
 import { errText, useKit } from '../kit';
 import type { Entry } from '../game/types';
 import { Paw } from '../ui/icons';
+import { LineEditor } from '../ui/LineEditor';
 
 type Mode = 'link' | 'caption';
 
@@ -41,7 +43,10 @@ export function RecipeImport() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [help, setHelp] = useState(false);
+  const [check, setCheck] = useState(false);
   const card = seal.card;
+  /** A fix made while checking it over. Emptying both lists takes the recipe out. */
+  const fix = (patch: CardPatch) => setSeal({ ...seal, card: patchCard(card, patch) });
   const finders = findersFor(draft.cuisine ?? '');
   const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
   const before = madeBefore(snap.entries, draft.cuisine ?? '');
@@ -155,6 +160,7 @@ export function RecipeImport() {
         card.serves ? `serves ${card.serves}` : '',
         `${card.ingredients.length} ingredients`,
         `${card.steps.length} steps`,
+        card.notes?.length ? `${card.notes.length} ${card.notes.length === 1 ? 'tip' : 'tips'} in the notes` : '',
       ].filter(Boolean).join(' · ')
     : '';
 
@@ -179,12 +185,29 @@ export function RecipeImport() {
         </div>
       )}
       {card ? (
-        <div className="imported rise">
-          <span className="grow stack tight">
-            <strong>Imported{card.site ? ` from ${card.site}` : ''}</strong>
-            <span className="small muted">{facts}</span>
-          </span>
-          <button type="button" className="linkish" onClick={() => setSeal({ ...seal, card: null })}>Remove</button>
+        <div className="stack" style={{ gap: 8 }}>
+          <div className="imported rise">
+            <span className="grow stack tight">
+              <strong>Imported{card.site ? ` from ${card.site}` : ''}</strong>
+              <span className="small muted">{facts}</span>
+              <button type="button" className="linkish start" aria-expanded={check} onClick={() => setCheck(!check)}>{check ? 'Done checking' : 'Check it over'}</button>
+            </span>
+            <button type="button" className="linkish" onClick={() => { setCheck(false); setSeal({ ...seal, card: null }); }}>Remove</button>
+          </div>
+          {check && (
+            <div className="stack tight import-check">
+              <span className="lab">Ingredients</span>
+              <LineEditor kind="ingredients" lines={card.ingredients} onChange={(l) => fix({ ingredients: l })} />
+              <span className="lab">Steps</span>
+              <LineEditor kind="steps" lines={card.steps} onChange={(l) => fix({ steps: l })} />
+              {!!card.notes?.length && (
+                <>
+                  <span className="lab">Notes</span>
+                  <LineEditor kind="notes" lines={card.notes} onChange={(l) => fix({ notes: l })} />
+                </>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <>

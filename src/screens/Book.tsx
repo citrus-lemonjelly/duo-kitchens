@@ -7,6 +7,9 @@ import {
   ALL_RECIPES, bookCuisines, buildBook, filterBook, type BookItem, type BookQuery, type BookSort, type PawFilter, type Shelf,
 } from '../game/book';
 import { COURSES, courseLabel, isCourse, isDinner, type Course } from '../game/courses';
+import { CaptionOnly, isVideoLink, readsCaption } from '../game/caption';
+import { reimportCard } from '../game/tidy';
+import type { RecipeCard } from '../game/types';
 import { clearFocusDish, peekFocusDish, peekSharedLink, takeSharedLink } from '../handoff';
 import { errText, useKit } from '../kit';
 import { AddToGroceries } from '../ui/AddToGroceries';
@@ -114,6 +117,9 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
   const latest = it.entries[0];
   const s = it.saved;
   const isUrl = /^https?:\/\/\S+$/.test(it.link);
+  // Instagram, TikTok and recipe pages can be read again; other videos (YouTube...) have nothing to read.
+  const canReread = isUrl && !!it.card && (readsCaption(it.link) || !isVideoLink(it.link));
+  const [redone, setRedone] = useState<{ before: RecipeCard; ing: number; steps: number } | null>(null);
 
   useEffect(() => {
     if (!confirm) return;
@@ -140,6 +146,36 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
       setBusy(false);
       setConfirm(false);
     }
+  }
+
+  /** Reads the link again with today's sorting, and keeps the old version for Undo. */
+  async function reread() {
+    if (!view || !it.card) return;
+    setMore(false);
+    setBusy(true);
+    try {
+      const { title: _t, ...fresh } = await duo.importRecipe(it.link);
+      const next = reimportCard(it.card, fresh);
+      if (!next) throw new Error('The link came back without any ingredients or steps, so the recipe stays as it was.');
+      await view.save(it.link, next);
+      setRedone({ before: it.card, ing: next.ingredients.length, steps: next.steps.length });
+    } catch (e) {
+      say(e instanceof CaptionOnly ? 'The post’s caption has no ingredients or steps to sort, so the recipe stays as it was.' : errText(e), 'dice');
+    }
+    setBusy(false);
+  }
+
+  async function undoRedo() {
+    if (!view || !redone) return;
+    setBusy(true);
+    try {
+      await view.save(it.link, redone.before);
+      setRedone(null);
+      say('Back the way it was.', 'chef');
+    } catch (e) {
+      say(errText(e), 'dice');
+    }
+    setBusy(false);
   }
 
   const st = useSections(it.card, async (c) => {
@@ -190,6 +226,14 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
           </div>}
           {it.link && !isUrl && <p className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{it.link}</p>}
           {view && !it.card && !st.edit && <BringIn id={view.id} link={it.link} save={view.save} />}
+          {busy && !more && <p className="small muted" role="status">Reading the link again...</p>}
+          {redone && !st.edit && (
+            <div className="reread-note row" role="status">
+              <span className="grow small">Brought in again: {redone.ing} ingredients, {redone.steps} steps. Your notes stayed.</span>
+              <button type="button" className="btn small ghost" disabled={busy} onClick={() => void undoRedo()}>Undo</button>
+              <button type="button" className="pill-btn" aria-label="Dismiss" onClick={() => setRedone(null)}><CloseIcon /></button>
+            </div>
+          )}
           {view && (
             <RecipeSections
               id={view.id} title={it.recipe} card={it.card} st={st} noteCount={it.notes.length + (s?.note ? 1 : 0)}
@@ -224,6 +268,11 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
               </button>
             )}
             {latest && <button type="button" onClick={() => { setHighlight(latest.id); go('passport'); }}><span className="grow">See it in the passport</span><NextIcon /></button>}
+            {canReread && view && (
+              <button type="button" disabled={busy} onClick={() => void reread()}>
+                <span className="grow">Bring it in again<span className="sub">Reads the link again and re-sorts the ingredients and steps. Your notes stay.</span></span><NextIcon />
+              </button>
+            )}
             {!it.times && s && (
               <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>
                 <span className="grow">{confirm ? 'Tap again to remove it' : 'Remove from the book'}</span>
