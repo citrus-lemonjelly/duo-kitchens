@@ -92,8 +92,9 @@ function Appearance() {
       <p className="small muted">Just for this phone.</p>
       <Seg<Theme>
         label="Theme" value={prefs.theme} onChange={(theme) => setPrefs({ theme })}
-        options={[['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]}
+        options={[['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['evening', 'Evenings']]}
       />
+      {prefs.theme === 'evening' && <p className="small muted" style={{ marginTop: -4 }}>Light by day, dark from about sunset to sunrise. It's {dark ? 'dark' : 'light'} now.</p>}
       <div className="stack">
         <span className="lab">Accent colour</span>
         <div className="swatches" role="group" aria-label="Accent colour">

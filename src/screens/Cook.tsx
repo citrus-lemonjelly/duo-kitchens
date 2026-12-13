@@ -29,7 +29,7 @@ function RecipeCardView({ roundId, recipe, link, card }: { roundId: string; reci
       {card.ingredients.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <h3>Ingredients <span className="small muted" style={{ fontWeight: 400 }}>{ticks.length}/{ingredientCount(card.ingredients)} ready</span></h3>
-          <Checklist items={sc.ingredients} ticks={ticks} toggle={toggle} />
+          <Checklist items={sc.ingredients} ticks={ticks} toggle={toggle} swaps />
         </div>
       )}
       {card.steps.length > 0 && (

@@ -7,6 +7,21 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.16.0',
+    date: 'December 2026',
+    notes: [
+      'The recipe book is a bookshelf now: every recipe is a little cover, three to a shelf. Each cover has a drawing of the dish made from its name (noodles, tacos, pie, about 25 kinds), and the cats aren’t the only ones with faces any more. A dinner you took a photo of shows the photo.',
+      'A recipe’s page has the same cover at the top.',
+      'A new theme, Evenings: light by day, then dark from about sunset to sunrise on its own. Pick it in Settings.',
+      'Out of something? Tap "Swap?" beside buttermilk, eggs, heavy cream, wine, fish sauce and other common ingredients for what to use instead. It’s on recipe pages, the ingredient checklists and the grocery list.',
+      'Send this recipe: under More on a recipe page, send the ingredients, steps and notes to a message or Notes.',
+      'Saving a recipe that’s already in the book (the same link or name) says so, with a button to open the one you have.',
+      'Filling the envelope with a recipe that’s in the book offers your book’s copy, which may have your fixes.',
+      'A caption shared with its link no longer puts the link in the recipe’s name.',
+      'Fixed: halving a recipe put "1 eggs" on the grocery list. Now it says "1 egg".',
+    ],
+  },
+  {
     version: '0.15.0',
     date: 'December 2026',
     notes: [

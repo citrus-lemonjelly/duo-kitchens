@@ -8,6 +8,7 @@ import { errText } from '../kit';
 import { LineEditor } from './LineEditor';
 import { NextIcon, PenIcon } from './icons';
 import { StepList } from './RecipeBits';
+import { SwapTip } from './SwapTip';
 import { ScaleRow, useScale } from './Scale';
 import { ingredientCount, isGroupLine } from '../game/grocery';
 
@@ -96,7 +97,7 @@ export function RecipeSections({ id, title, card, st, notes, noteCount }: {
     notes: count ? `${count}` : 'none yet',
   };
   const view: Record<Section, () => ReactNode> = {
-    ingredients: () => (c.ingredients.length ? <ul className="fold-list">{sc.ingredients.map((x, i) => <li key={i} className={isGroupLine(x) ? 'group' : undefined}>{x}</li>)}</ul> : <p className="muted">Tap the pencil to add them.</p>),
+    ingredients: () => (c.ingredients.length ? <ul className="fold-list">{sc.ingredients.map((x, i) => <li key={i} className={isGroupLine(x) ? 'group' : undefined}>{x}{!isGroupLine(x) && <SwapTip line={x} />}</li>)}</ul> : <p className="muted">Tap the pencil to add them.</p>),
     steps: () => (c.steps.length ? <StepList steps={c.steps} timers /> : <p className="muted">Tap the pencil to add them.</p>),
     time: () => (
       <ul className="fold-list">

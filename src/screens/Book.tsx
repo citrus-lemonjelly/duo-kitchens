@@ -23,6 +23,10 @@ import { PawConfetti } from '../ui/PawConfetti';
 import { BringIn } from '../ui/BringIn';
 import { RecipeLink } from '../ui/RecipeLink';
 import { RecipeSections, useSections } from '../ui/RecipeSections';
+import { DishArt } from '../ui/DishArt';
+import { usePhoto } from '../ui/usePhoto';
+import { coverTint } from '../game/dishArt';
+import { recipeText } from '../game/sendRecipe';
 import { RecipesNav } from '../ui/RecipesNav';
 import { ResortSheet, sortable } from '../ui/Resort';
 import { StepByStep } from '../ui/StepByStep';
@@ -105,6 +109,17 @@ function MoreSheet({ title, children, onClose }: { title: string; children: Reac
   );
 }
 
+/** The recipe page's cover: the same picture as on the shelf, bigger. */
+function PageCover({ it }: { it: BookItem }) {
+  const { duo } = useKit();
+  const photo = usePhoto(duo, it.entries.find((e) => e.photoPath)?.photoPath ?? null);
+  return (
+    <div className={`page-cover cover-${coverTint(it.cuisine)}${photo ? ' has-photo' : ''}`} aria-hidden="true">
+      {photo ? <img src={photo} alt="" /> : <DishArt title={it.recipe} courses={it.courses} />}
+    </div>
+  );
+}
+
 /** One dish, full screen: Back stays at the top, "Cook step by step" stays at the bottom. */
 function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
   const { duo, name, setHighlight, go, say } = useKit();
@@ -163,6 +178,22 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
     setBusy(false);
   }
 
+  /** The recipe as text, to the share sheet (or copied, where there's no share sheet). */
+  async function send() {
+    setMore(false);
+    const text = recipeText(it.recipe, it.cuisine, it.card, it.link);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: it.recipe, text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      say('The recipe is copied. Paste it into a message or Notes.', 'chef');
+    } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') say("Couldn't send the recipe from this phone.", 'dice');
+    }
+  }
+
   async function undoRedo() {
     if (!view || !redone) return;
     setBusy(true);
@@ -209,6 +240,7 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
         </div>
         <div className="recipe-scroll">
           <header className="stack tight">
+            {!st.edit && <PageCover it={it} />}
             <span className="eyebrow">{it.cuisine}{coursesLine(it)}</span>
             <h1>{it.recipe}</h1>
             <span className="small muted">
@@ -266,6 +298,11 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
               </button>
             )}
             {latest && <button type="button" onClick={() => { setHighlight(latest.id); go('passport'); }}><span className="grow">See it in the passport</span><NextIcon /></button>}
+            {has && (
+              <button type="button" onClick={() => void send()}>
+                <span className="grow">Send this recipe<span className="sub">To a message or Notes: the ingredients, steps and your notes{isUrl ? ', with the link' : ''}.</span></span><NextIcon />
+              </button>
+            )}
             {canReread && view && (
               <button type="button" disabled={busy} onClick={() => void reread()}>
                 <span className="grow">Bring it in again<span className="sub">{it.card?.source ? 'Sorts the caption it came with again' : 'Reads the link again and re-sorts it'}, with the newest sorting. Your notes stay.</span></span><NextIcon />
@@ -284,36 +321,45 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
   );
 }
 
-/** A dish in the list. Tap it and its page opens. */
-function Row({ it, onOpen }: { it: BookItem; onOpen: () => void }) {
-  const { name } = useKit();
+/** A dish on the shelf: its plate photo if one was taken, otherwise a drawing made from its name. */
+function Cover({ it, onOpen }: { it: BookItem; onOpen: () => void }) {
+  const { duo } = useKit();
+  const photo = usePhoto(duo, it.entries.find((e) => e.photoPath)?.photoPath ?? null);
+  const rated = it.times > 0 && it.rating != null;
+  const label = [
+    it.recipe,
+    it.cuisine,
+    !it.times ? 'want to try' : rated ? `${it.rating} ${it.rating === 1 ? 'paw' : 'paws'}` : it.times === 1 ? 'made once' : `made ${it.times} times`,
+  ].filter(Boolean).join(', ');
   return (
-    <article className={`book-page${it.times ? '' : ' to-try'}`} id={`page-${it.key}`}>
-      <button type="button" className="book-head" aria-haspopup="dialog" onClick={onOpen}>
-        <span className="grow stack tight">
-          <span className="eyebrow">{it.cuisine}{coursesLine(it)}</span>
-          <span className="t">{it.recipe}</span>
-          <span className="small muted">
-            {it.times
-              ? `${it.times === 1 ? 'Made once' : `Made ${it.times} times`} · last ${fmtDate(it.last)}`
-              : `Saved by ${name(it.saved!.addedBy)} · ${fmtDate(it.last)}`}
-          </span>
-        </span>
-        <span className="stack tight book-score">
-          {!it.times ? (
-            <span className="tag rose">Want to try</span>
-          ) : it.rating != null ? (
-            <>
-              <Paws n={Math.round(it.rating)} size={15} />
-              <span className="small muted">{it.rating} {it.rating === 1 ? 'paw' : 'paws'}</span>
-            </>
-          ) : (
-            <span className="small muted">No review yet</span>
-          )}
-          {!it.card && !it.link && <span className="small muted">Name only</span>}
-        </span>
-      </button>
-    </article>
+    <button
+      type="button" id={`page-${it.key}`} className={`cover cover-${coverTint(it.cuisine)}${it.times ? '' : ' to-try'}`}
+      aria-haspopup="dialog" aria-label={label} onClick={onOpen}
+    >
+      {!it.times && <span className="ribbon" aria-hidden="true" />}
+      <span className="cover-art">{photo ? <img src={photo} alt="" /> : <DishArt title={it.recipe} courses={it.courses} />}</span>
+      <span className="cover-name">{it.recipe}</span>
+      <span className="cover-meta" aria-hidden="true">
+        <span className="cuis">{it.cuisine}</span>
+        {rated && <span className="pw"><Paw size={11} color="currentColor" />{it.rating}</span>}
+      </span>
+    </button>
+  );
+}
+
+/** Three to a shelf, each shelf with its plank underneath. */
+function Shelves({ items, onOpen }: { items: BookItem[]; onOpen: (key: string) => void }) {
+  const rows: BookItem[][] = [];
+  for (let i = 0; i < items.length; i += 3) rows.push(items.slice(i, i + 3));
+  return (
+    <div className="shelves">
+      {rows.map((row) => (
+        <div key={row[0]!.key} className="shelf-row">
+          <div className="shelf">{row.map((it) => <Cover key={it.key} it={it} onOpen={() => onOpen(it.key)} />)}</div>
+          <div className="plank" aria-hidden="true" />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -533,9 +579,7 @@ export function BookScreen() {
           )}
         </div>
       ) : (
-        <div className="stack" style={{ gap: 10 }}>
-          {shown.map((it) => <Row key={it.key} it={it} onOpen={() => setOpen(it.key)} />)}
-        </div>
+        <Shelves items={shown} onOpen={setOpen} />
       )}
     </>
   );

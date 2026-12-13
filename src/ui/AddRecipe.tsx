@@ -129,7 +129,7 @@ export function AddRecipe({ book, cuisines, initial, onDone, onClose }: {
           <div className="recipe-scroll">
             {way === 'find'
               ? <Find book={book} onOpen={(k) => onDone(k, false)} onPaste={() => setWay('paste')} />
-              : <SaveRecipeForm cuisines={cuisines} initial={initial} onDone={(k) => (k ? onDone(k, true) : onClose())} />}
+              : <SaveRecipeForm book={book} cuisines={cuisines} initial={initial} onDone={(k) => (k ? onDone(k, true) : onClose())} onOpen={(k) => onDone(k, false)} />}
           </div>
         )}
       </div>

@@ -352,7 +352,10 @@ export function buildList(recipes: ListRecipe[], marks: Marks = noMarks(), stapl
     const many = a.qty != null && roundFor(a.qty, a.unit) > 1;
     const plural = many ? a.names.find(([, q]) => q != null && q > 1)?.[0] : undefined;
     // "1 avocado" scaled up to two becomes "2 avocados"; with a unit ("2 cans beans") the name stays.
-    const name = plural ?? (many && !a.unit ? pluralize(a.names[0]![0]) : a.names[0]![0]);
+    // And "2 eggs" scaled down to one becomes "1 egg".
+    const [first, firstQty] = a.names[0]!;
+    const one = a.qty != null && !many && !a.unit && (firstQty ?? 0) > 1;
+    const name = plural ?? (many && !a.unit ? pluralize(first) : one ? first.replace(/([A-Za-z]+)$/, (w) => singular(w)) : first);
     let text = name;
     let was: string | null = null;
     if (a.qty != null && a.qty > 0) {

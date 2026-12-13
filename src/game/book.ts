@@ -128,3 +128,29 @@ export function filterBook(items: BookItem[], q: BookQuery): BookItem[] {
   };
   return out.sort(sorts[q.sort]);
 }
+
+/**
+ * A link reduced to what names the page: no https or www, no tracking bits after "?", no trailing
+ * slash. Instagram's /reel/ and /p/ (and TikTok's video pages) name a post by its id alone.
+ */
+export function linkKey(link: string): string {
+  const s = link.trim().toLowerCase();
+  if (!/^(?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}(?:\/|$)/.test(s)) return '';
+  const ig = s.match(/instagram\.com\/(?:[\w.]+\/)?(?:p|reels?|tv)\/([\w-]+)/);
+  if (ig) return `instagram:${ig[1]}`;
+  const tt = s.match(/tiktok\.com\/.*?\/(?:video|photo)\/(\d+)/);
+  if (tt) return `tiktok:${tt[1]}`;
+  return s.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
+}
+
+/** The dish already in the book with this link, or failing that this name. Null when it's new. */
+export function findTwin(book: BookItem[], link: string, recipe: string): BookItem | null {
+  const k = linkKey(link);
+  if (k) {
+    const byLink = book.find((b) => linkKey(b.link) === k);
+    if (byLink) return byLink;
+  }
+  const n = norm(recipe);
+  if (n.length < 4) return null;
+  return book.find((b) => norm(b.recipe) === n) ?? null;
+}

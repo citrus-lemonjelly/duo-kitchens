@@ -1,12 +1,13 @@
 // "Import a recipe" on the Seal screen: one box for a recipe website's link, an Instagram or TikTok
 // link, or a pasted caption. The "?" explains how each one works. Dinners of this cuisine
 // from the passport are offered first, best rated first, to cook again.
-import { useState } from 'react';
-import { dishKey } from '../game/book';
+import { useMemo, useState } from 'react';
+import { buildBook, dishKey, findTwin } from '../game/book';
 import { coursesOf, isDinner } from '../game/courses';
 import { findersFor } from '../game/finders';
 import { LIMITS, other } from '../game/rules';
 import { useKit } from '../kit';
+import { sameRecipe } from '../resort';
 import type { Entry } from '../game/types';
 import { Paw } from '../ui/icons';
 import { ImportBox, type Brought } from '../ui/ImportBox';
@@ -43,6 +44,11 @@ export function RecipeImport() {
       .filter((r) => !snap.entries.some((e) => e.cuisine.trim().toLowerCase() === cuisineKey && e.recipe.trim().toLowerCase() === r.recipe.trim().toLowerCase()))
       .slice(0, 4)
     : [];
+
+  // A recipe brought in that's already in the book, maybe with your fixes: offer the book's copy.
+  const book = useMemo(() => buildBook(snap.entries, snap.saved, snap.tags), [snap.entries, snap.saved, snap.tags]);
+  const twin = card ? findTwin(book, seal.link, seal.recipe) : null;
+  const useTwin = !!twin?.card && !sameRecipe(twin.card, card!);
 
   function again(e: Pick<Entry, 'recipe' | 'link' | 'card'>) {
     setSeal({ ...seal, recipe: e.recipe, link: e.link || seal.link, card: e.card, shareList: false });
@@ -98,6 +104,14 @@ export function RecipeImport() {
               <button key={r.id} type="button" className="finder again" onClick={() => again(r)}>{r.recipe}</button>
             ))}
           </div>
+        </div>
+      )}
+      {twin && useTwin && (
+        <div className="soft twin row" role="status">
+          <span className="grow small">
+            <strong>{twin.recipe}</strong> is in your book{twin.times ? `, made ${twin.times === 1 ? 'once' : `${twin.times} times`}` : ''}, and that copy is a little different. It may have your fixes.
+          </span>
+          <button type="button" className="btn ghost small" onClick={() => setSeal({ ...seal, recipe: twin.recipe, link: twin.link || seal.link, card: twin.card })}>Use that copy</button>
         </div>
       )}
       <ImportBox

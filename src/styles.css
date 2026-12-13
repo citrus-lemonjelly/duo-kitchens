@@ -30,6 +30,8 @@
   --display: "Fraunces", Georgia, "Times New Roman", serif;
   --hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
   --body: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --cover-0: #FBE3E8; --cover-1: #FCE6D4; --cover-2: #F8EBC8; --cover-3: #EADFF5; --cover-4: #F1E0D2; --cover-5: #F7D9E3; --cover-6: #FBDCC8; --cover-7: #EEDCEB;
+  --plank: #C08A5E; --plank-edge: #9A6640;
   color-scheme: light;
 }
 /* Dark follows the phone unless a theme is chosen in Settings (data-theme on <html>). */
@@ -41,6 +43,8 @@
     --kraft: #5E4336; --kraft-flap: #523A2F; --kraft-line: #7E5E4C; --rule: #45322B; --margin-line: #8E4A5C;
     --pm-rose: #F08AA4; --pm-caramel: #E0A57C; --pm-plum: #D4A8DE; --pm-sky: #9CC0E2;
     --env-back: #6E5040; --env-front: #8A6552; --env-flap: #765545; --seal: #C85A76;
+    --cover-0: #4A2D33; --cover-1: #4C3428; --cover-2: #483C26; --cover-3: #3B3149; --cover-4: #45332B; --cover-5: #4D2C3A; --cover-6: #4E3326; --cover-7: #432C40;
+    --plank: #6E4A36; --plank-edge: #4F3324;
     --shadow: rgba(0, 0, 0, 0.4);
     color-scheme: dark;
   }
@@ -52,6 +56,8 @@
   --kraft: #5E4336; --kraft-flap: #523A2F; --kraft-line: #7E5E4C; --rule: #45322B; --margin-line: #8E4A5C;
   --pm-rose: #F08AA4; --pm-caramel: #E0A57C; --pm-plum: #D4A8DE; --pm-sky: #9CC0E2;
   --env-back: #6E5040; --env-front: #8A6552; --env-flap: #765545; --seal: #C85A76;
+  --cover-0: #4A2D33; --cover-1: #4C3428; --cover-2: #483C26; --cover-3: #3B3149; --cover-4: #45332B; --cover-5: #4D2C3A; --cover-6: #4E3326; --cover-7: #432C40;
+  --plank: #6E4A36; --plank-edge: #4F3324;
   --shadow: rgba(0, 0, 0, 0.4);
   color-scheme: dark;
 }
@@ -1315,3 +1321,53 @@ button.tcard { cursor: pointer; }
 .more-list .sub { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .more-list button:has(.sub) { padding-block: 10px; }
 .reread-note { gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1.5px dashed var(--line); }
+
+/* 0.16.0: swaps beside ingredients, and "already in your book" */
+.swap-btn {
+  flex: none; margin-left: 6px; min-height: 32px; padding: 4px 11px; border: none; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 800; color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent);
+  vertical-align: middle;
+}
+.swap-note {
+  order: 9; flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; margin: 2px 0 8px; padding: 10px 12px;
+  border-radius: 10px; background: var(--latte); color: var(--ink); font-size: 14px; line-height: 1.4;
+}
+.checklist li:has(.swap-btn) { display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px dashed var(--line); }
+.checklist li:has(.swap-btn) > label { flex: 1; min-width: 0; border-bottom: none; }
+.g-line { flex-wrap: wrap; }
+.twin { border: 1.5px dashed var(--dash); }
+
+/* 0.16.0: the recipe book as a bookshelf. Covers sit three to a shelf with a wooden plank under each. */
+.shelves { display: flex; flex-direction: column; gap: 6px; }
+.shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 0 6px; }
+.plank { height: 10px; margin: 0 0 12px; border-radius: 3px; background: var(--plank); border-bottom: 4px solid var(--plank-edge); box-shadow: 0 3px 6px var(--shadow); }
+.cover {
+  position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 6px 6px 7px; margin: 0;
+  border: 1.5px solid var(--line); border-radius: 10px 10px 4px 4px; background: var(--cover-0); color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer; box-shadow: 0 2px 0 var(--line);
+  transition: transform 0.15s ease;
+}
+.cover:active { transform: translateY(1px) scale(0.98); }
+.cover:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.cover.to-try { border-style: dashed; border-color: var(--dash); }
+.cover-art { display: block; aspect-ratio: 5 / 4; border-radius: 7px; overflow: hidden; }
+.cover-art svg, .cover-art img, .page-cover svg, .page-cover img { display: block; width: 100%; height: 100%; }
+.cover-art img, .page-cover img { object-fit: cover; }
+.cover-name {
+  font-family: var(--display); font-weight: 700; font-size: 13px; line-height: 1.2; min-height: 2.4em; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.cover-meta { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--off-ink); min-width: 0; }
+.cover-meta .cuis { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cover-meta .pw { display: inline-flex; align-items: center; gap: 2px; flex: none; color: var(--accent); font-weight: 800; }
+.ribbon { position: absolute; top: -2px; right: 8px; width: 12px; height: 22px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); z-index: 1; }
+.page-cover { width: 148px; aspect-ratio: 5 / 4; border-radius: 14px; overflow: hidden; border: 1.5px solid var(--line); margin-bottom: 6px; padding: 6px; }
+.page-cover.has-photo { padding: 0; width: 100%; aspect-ratio: 16 / 10; }
+.cover-0 { background: var(--cover-0); }
+.cover-1 { background: var(--cover-1); }
+.cover-2 { background: var(--cover-2); }
+.cover-3 { background: var(--cover-3); }
+.cover-4 { background: var(--cover-4); }
+.cover-5 { background: var(--cover-5); }
+.cover-6 { background: var(--cover-6); }
+.cover-7 { background: var(--cover-7); }

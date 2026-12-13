@@ -5,7 +5,8 @@ import { normalizeCats } from './game/cats';
 import type { HouseCat } from './game/types';
 import { FLOORS, SOFT_IDS, VIEWS, WALLS, type FloorId, type SoftId, type ViewId, type WallId } from './game/cattery';
 
-export type Theme = 'system' | 'light' | 'dark';
+/** "evening" is light by day and dark from about sunset to sunrise, whatever the phone is set to. */
+export type Theme = 'system' | 'light' | 'dark' | 'evening';
 export type Accent = 'rose' | 'plum' | 'terracotta' | 'lavender' | 'sky';
 export type Motion = 'full' | 'reduced';
 
@@ -64,7 +65,7 @@ function load(): Prefs {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Prefs> | null;
     if (!raw || typeof raw !== 'object') return DEFAULTS;
     return {
-      theme: pick(raw.theme, ['system', 'light', 'dark'] as const, 'system'),
+      theme: pick(raw.theme, ['system', 'light', 'dark', 'evening'] as const, 'system'),
       accent: pick(raw.accent, Object.keys(ACCENTS) as Accent[], 'rose'),
       motion: pick(raw.motion, ['full', 'reduced'] as const, 'full'),
       seenVersion: typeof raw.seenVersion === 'string' ? raw.seenVersion : null,
@@ -120,8 +121,21 @@ export function usePrefs(): Prefs {
   return useSyncExternalStore(subscribe, getPrefs);
 }
 
+// About when the sun sets and rises in each month, January first, in clock hours (summer time
+// included), for the middle of the US. Close enough to go dark around dinner time without asking
+// for the phone's location.
+const SUNSET = [17.1, 17.7, 19.1, 19.6, 20.1, 20.5, 20.5, 20.0, 19.3, 18.5, 16.9, 16.7];
+const SUNRISE = [7.3, 7.0, 7.2, 6.6, 6.0, 5.7, 5.9, 6.3, 6.8, 7.3, 6.9, 7.2];
+
+/** Between about sunset and sunrise. */
+export function isEvening(d: Date = new Date()): boolean {
+  const h = d.getHours() + d.getMinutes() / 60;
+  const m = d.getMonth();
+  return h >= SUNSET[m]! || h < SUNRISE[m]!;
+}
+
 export function isDark(p: Prefs = prefs): boolean {
-  return p.theme === 'dark' || (p.theme === 'system' && !!darkQuery?.matches);
+  return p.theme === 'dark' || (p.theme === 'evening' && isEvening()) || (p.theme === 'system' && !!darkQuery?.matches);
 }
 
 /** True when animations should be skipped, by this phone's setting or the system's. */
@@ -133,7 +147,7 @@ export function wantsReducedMotion(p: Prefs = prefs): boolean {
 export function applyPrefs() {
   const root = document.documentElement;
   if (prefs.theme === 'system') delete root.dataset.theme;
-  else root.dataset.theme = prefs.theme;
+  else root.dataset.theme = prefs.theme === 'evening' ? (isEvening() ? 'dark' : 'light') : prefs.theme;
   if (prefs.motion === 'reduced') root.dataset.motion = 'reduce';
   else delete root.dataset.motion;
 
@@ -156,3 +170,19 @@ export function applyPrefs() {
 }
 
 darkQuery?.addEventListener?.('change', applyPrefs);
+
+// "Evenings": check the clock every minute, and when the app comes back to the front.
+let wasEvening = isEvening();
+function checkEvening() {
+  const now = isEvening();
+  if (now === wasEvening) return;
+  wasEvening = now;
+  if (prefs.theme !== 'evening') return;
+  prefs = { ...prefs }; // a new object, so screens that read isDark() draw again
+  applyPrefs();
+  listeners.forEach((fn) => fn());
+}
+if (typeof window !== 'undefined') {
+  window.setInterval(checkEvening, 60_000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkEvening(); });
+}

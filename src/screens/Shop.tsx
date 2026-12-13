@@ -10,7 +10,7 @@ function ShopList({ roundId, items }: { roundId: string; items: string[] }) {
   return (
     <section className="ruled recipe-card" aria-label="Shopping list">
       <h3>To buy <span className="small muted" style={{ fontWeight: 400 }}>{ticks.length}/{items.length} in the basket</span></h3>
-      <Checklist items={items} ticks={ticks} toggle={toggle} />
+      <Checklist items={items} ticks={ticks} toggle={toggle} swaps />
     </section>
   );
 }

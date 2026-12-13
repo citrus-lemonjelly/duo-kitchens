@@ -40,7 +40,7 @@ function IngredientSheet({ items, sc, ticks, toggle, clear, mark, onClose }: {
           </div>
           <div className="ing-scroll">
             <ScaleRow sc={sc} />
-            <Checklist items={items} ticks={ticks} toggle={toggle} mark={mark} />
+            <Checklist items={items} ticks={ticks} toggle={toggle} mark={mark} swaps />
           </div>
           {ticks.length > 0 && <button type="button" className="linkish start" onClick={clear}>Untick all</button>}
         </div>

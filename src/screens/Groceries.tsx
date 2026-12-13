@@ -12,6 +12,7 @@ import { CartIcon, CloseIcon, PlusIcon } from '../ui/icons';
 import { COOKING_FOR } from '../ui/AddToGroceries';
 import { RecipesNav, Stepper } from '../ui/RecipesNav';
 import { loadAisleOrder, ShopMode } from '../ui/ShopMode';
+import { SwapTip } from '../ui/SwapTip';
 
 const SHARE_KEY = 'duo-share-options';
 const SHARE_DEFAULT: ShareOptions = { ticked: false, from: true, aisles: true };
@@ -76,6 +77,7 @@ function Line({ l, showFrom, onTick, side }: { l: MasterLine; showFrom: boolean;
           )}
         </span>
       </button>
+      {!l.done && <SwapTip line={l.text} />}
       {side && <button type="button" className="linkish g-side" aria-label={side.aria} onClick={side.run}>{side.label}</button>}
     </li>
   );

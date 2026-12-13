@@ -5,6 +5,7 @@ import { timersIn } from '../game/timers';
 import type { RecipeCard } from '../game/types';
 import { startLabel, startTimer } from '../timers';
 import { TimerIcon } from './icons';
+import { SwapTip } from './SwapTip';
 import { isGroupLine } from '../game/grocery';
 
 // Ticked ingredients stay ticked on this phone for the round, so a reload doesn't lose your place
@@ -38,12 +39,14 @@ export function useTicks(roundId: string) {
   return [ticks, toggle, clear] as const;
 }
 
-export function Checklist({ items, ticks, toggle, mark = [] }: {
+export function Checklist({ items, ticks, toggle, mark = [], swaps = false }: {
   items: string[];
   ticks: number[];
   toggle: (i: number) => void;
   /** Lines to point out as used in the step on screen. */
   mark?: number[];
+  /** A "Swap?" beside ingredients that have a common swap. */
+  swaps?: boolean;
 }) {
   return (
     <ul className="checklist">
@@ -55,6 +58,7 @@ export function Checklist({ items, ticks, toggle, mark = [] }: {
             <input type="checkbox" checked={ticks.includes(i)} onChange={() => toggle(i)} />
             <span>{ing}{mark.includes(i) && <span className="mark-tag">this step</span>}</span>
           </label>
+          {swaps && <SwapTip line={ing} />}
         </li>
       ))}
     </ul>

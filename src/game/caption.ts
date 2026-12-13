@@ -221,6 +221,7 @@ function linesOfCaption(text: string): string[] {
 
 const tidyTitle = (s: string) => {
   const t = s
+    .replace(/\s*(?:https?:\/\/|www\.)\S+/gi, '') // a link shared along with the caption
     .replace(/^(?:day|episode|ep|part|no\.?|#)\s*\d+\s*(?:of [^:|\-–—]{1,30})?\s*[:\-–—|]\s*/i, '')
     .replace(/^(?:pov|new recipe|recipe|easy recipe|dinner idea|recipe of the day)\s*[:\-–—]\s*/i, '')
     .replace(/\s+recipe$/i, '')
