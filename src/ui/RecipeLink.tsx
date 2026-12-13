@@ -1,25 +1,16 @@
 // The recipe link button. Video posts play in a panel inside the app; recipe sites and anything
 // we can't play open in the browser as before.
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { isVideoLink } from '../game/caption';
 import { videoEmbed, type VideoEmbed } from '../game/video';
-import { CloseIcon, DocIcon, PlayIcon } from './icons';
-import { Overlay, useOverlay } from './Overlay';
+import { DocIcon, PlayIcon } from './icons';
+import { Sheet } from './Overlay';
 
 function VideoSheet({ link, embed, onClose }: { link: string; embed: VideoEmbed; onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
   const [loaded, setLoaded] = useState(false);
-
-  useOverlay(onClose, closeRef);
   const shape = embed.caption ? 'caption' : embed.tall ? 'tall' : 'wide';
   return (
-    <Overlay>
-    <div className="video-dim no-swipe" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="video-sheet rise" role="dialog" aria-modal="true" aria-label="The video">
-        <div className="video-top">
-          <strong className="grow">The video</strong>
-          <button ref={closeRef} type="button" className="pill-btn" aria-label="Close the video" onClick={onClose}><CloseIcon />Close</button>
-        </div>
+    <Sheet label="The video" head="The video" closeLabel="Close the video" onClose={onClose}>
         <div className={`video-frame ${shape}${loaded ? ' loaded' : ''}`}>
           {!loaded && <span className="hand video-wait">Rolling the tape...</span>}
           <iframe
@@ -32,9 +23,7 @@ function VideoSheet({ link, embed, onClose }: { link: string; embed: VideoEmbed;
           <span className="small muted grow">Won't play? Some posts only open in their own app.</span>
           <a className="linkish" href={link} target="_blank" rel="noopener noreferrer">Open the original</a>
         </div>
-      </div>
-    </div>
-    </Overlay>
+    </Sheet>
   );
 }
 

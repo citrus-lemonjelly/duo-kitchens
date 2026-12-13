@@ -11,6 +11,7 @@ import type { Menu, MenuItem } from '../game/types';
 import { focusDish } from '../handoff';
 import { errText, useKit } from '../kit';
 import { MenuCat } from '../ui/Art';
+import { Cat } from '../ui/Cat';
 import { BackIcon, CartIcon, CloseIcon, PlusIcon } from '../ui/icons';
 import { Stepper } from '../ui/RecipesNav';
 
@@ -228,6 +229,7 @@ export function MenusScreen() {
       )}
       {!making && !snap.menus.length && (
         <div className="card center">
+          <Cat role="chef" size={84} hat />
           <h2>No menus yet</h2>
           <p className="muted">
             Having people over, or planning a date night? Put together an appetizer, a main, a side and a dessert from the book,

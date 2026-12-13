@@ -5,7 +5,7 @@ import { SEARCH_CHIPS, searchSpots, toggleChip } from '../game/finders';
 import { SaveRecipeForm } from '../screens/SaveRecipe';
 import { PeekCat } from './Cat';
 import { CloseIcon, NextIcon, SearchIcon } from './icons';
-import { Overlay, useOverlay } from './Overlay';
+import { Overlay, useOverlay, useSwipeAway } from './Overlay';
 import { TypeRecipe } from './TypeRecipe';
 
 type Way = 'find' | 'paste' | 'type';
@@ -114,9 +114,12 @@ export function AddRecipe({ book, cuisines, initial, onDone, onClose }: {
   const [way, setWay] = useState<Way>(initial ? 'paste' : 'find');
   const closeRef = useRef<HTMLButtonElement>(null);
   useOverlay(onClose, closeRef);
+  // Swipe in from the left edge to go back, like other iPhone apps.
+  const pageRef = useRef<HTMLDivElement>(null);
+  useSwipeAway(pageRef, onClose, 'right');
   return (
     <Overlay>
-      <div className="step-view recipe-page" role="dialog" aria-modal="true" aria-label="Add a recipe">
+      <div ref={pageRef} className="step-view recipe-page" role="dialog" aria-modal="true" aria-label="Add a recipe">
         <div className="step-bar">
           <button ref={closeRef} type="button" className="pill-btn" aria-label="Close adding a recipe" onClick={onClose}><CloseIcon />Close</button>
           <span className="grow" />

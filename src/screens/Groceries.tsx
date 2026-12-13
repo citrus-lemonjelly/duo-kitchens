@@ -8,6 +8,7 @@ import { buildList, masterList, parseServes, shareText, type ListRecipe, type Ma
 import type { GroceryRow } from '../game/types';
 import { errText, useKit } from '../kit';
 import { BasketCat } from '../ui/Art';
+import { Cat } from '../ui/Cat';
 import { CartIcon, CloseIcon, PlusIcon } from '../ui/icons';
 import { COOKING_FOR } from '../ui/AddToGroceries';
 import { Stepper } from '../ui/RecipesNav';
@@ -234,9 +235,11 @@ export function GroceriesScreen() {
         )}
 
         {empty ? (
-          <div className="g-empty">
-            <p className="muted small">Add things above, or tap "Add to groceries" on a recipe in the book or a day on the calendar. It all lands here in one list, sorted by aisle.</p>
-            <button type="button" className="linkish start" onClick={() => go('book')}>Open the recipe book</button>
+          <div className="card center">
+            <Cat role="guard" size={84} />
+            <h2>Nothing on the list</h2>
+            <p className="muted">Add things above, or tap "Add to groceries" on a recipe or a day on the calendar. It all lands here in one list, sorted by aisle.</p>
+            <button type="button" className="btn ghost small" onClick={() => go('book')}>Open the recipe book</button>
           </div>
         ) : (
           master.map((g) => (

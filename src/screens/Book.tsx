@@ -18,13 +18,13 @@ import { BookCat } from '../ui/Art';
 import { Cat } from '../ui/Cat';
 import { AddRecipe } from '../ui/AddRecipe';
 import { BackIcon, CloseIcon, DotsIcon, FilterIcon, NextIcon, Paw, PenIcon, PlusIcon } from '../ui/icons';
-import { Overlay, useOverlay } from '../ui/Overlay';
+import { Overlay, Sheet, useOverlay, useSwipeAway } from '../ui/Overlay';
 import { PawConfetti } from '../ui/PawConfetti';
 import { BringIn } from '../ui/BringIn';
 import { RecipeLink } from '../ui/RecipeLink';
 import { factsLine, RecipeSections, useSections } from '../ui/RecipeSections';
 import { DishArt } from '../ui/DishArt';
-import { usePhoto } from '../ui/usePhoto';
+import { usePhotoState } from '../ui/usePhoto';
 import { coverTint, DISHES, dishKind, type DishKind } from '../game/dishArt';
 import { setCover } from '../game/rules';
 import { recipeText } from '../game/sendRecipe';
@@ -92,30 +92,16 @@ const coursesLine = (it: BookItem) =>
 
 /** Everything you need now and then, so the page keeps one main button. */
 function MoreSheet({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useOverlay(onClose, closeRef);
-  return (
-    <Overlay>
-      <div className="video-dim no-swipe" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <div className="video-sheet sheet-up" role="dialog" aria-modal="true" aria-label={`More for ${title}`}>
-          <div className="video-top">
-            <strong className="grow">{title}</strong>
-            <button ref={closeRef} type="button" className="pill-btn" aria-label="Close" onClick={onClose}><CloseIcon />Close</button>
-          </div>
-          {children}
-        </div>
-      </div>
-    </Overlay>
-  );
+  return <Sheet label={`More for ${title}`} head={title} onClose={onClose}>{children}</Sheet>;
 }
 
 /** The recipe page's cover: the same picture as on the shelf, bigger. */
 function PageCover({ it }: { it: BookItem }) {
   const { duo, game } = useKit();
-  const photo = usePhoto(duo, it.entries.find((e) => e.photoPath)?.photoPath ?? null);
+  const { url: photo, waiting } = usePhotoState(duo, it.entries.find((e) => e.photoPath)?.photoPath ?? null);
   return (
     <div className={`page-cover cover-${coverTint(it.cuisine)}${photo ? ' has-photo' : ''}`} aria-hidden="true">
-      {photo ? <img src={photo} alt="" /> : <DishArt title={it.recipe} courses={it.courses} kind={game.covers?.[it.key]} />}
+      {photo ? <img src={photo} alt="" /> : waiting ? <span className="photo-wait" /> : <DishArt title={it.recipe} courses={it.courses} kind={game.covers?.[it.key]} />}
     </div>
   );
 }
@@ -220,6 +206,9 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
     st.cancel();
   };
   useOverlay(back, backRef);
+  // Swipe in from the left edge to go back to the shelves (not while editing, where Back means Cancel).
+  const pageRef = useRef<HTMLDivElement>(null);
+  useSwipeAway(pageRef, onClose, 'right', !st.edit);
   useEffect(() => {
     if (!sure) return;
     const t = window.setTimeout(() => setSure(false), 4000);
@@ -229,7 +218,7 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
   const canCook = !!it.card?.steps.length && !!view;
   return (
     <Overlay>
-      <div className="step-view recipe-page" role="dialog" aria-modal="true" aria-label={it.recipe}>
+      <div ref={pageRef} className="step-view recipe-page" role="dialog" aria-modal="true" aria-label={it.recipe}>
         <div className="step-bar">
           {st.edit
             ? <button ref={backRef} type="button" className="pill-btn" disabled={st.busy} onClick={back}><CloseIcon />{sure ? 'Tap again to discard' : 'Cancel'}</button>
@@ -336,7 +325,7 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
 /** A dish on the shelf: its plate photo if one was taken, otherwise a drawing made from its name. */
 function Cover({ it, onOpen }: { it: BookItem; onOpen: () => void }) {
   const { duo, game } = useKit();
-  const photo = usePhoto(duo, it.entries.find((e) => e.photoPath)?.photoPath ?? null);
+  const { url: photo, waiting } = usePhotoState(duo, it.entries.find((e) => e.photoPath)?.photoPath ?? null);
   const rated = it.times > 0 && it.rating != null;
   const label = [
     it.recipe,
@@ -351,7 +340,7 @@ function Cover({ it, onOpen }: { it: BookItem; onOpen: () => void }) {
     >
       {!it.times && <span className="ribbon" aria-hidden="true" />}
       <span className="cover-art">
-        {photo ? <img src={photo} alt="" /> : <DishArt title={it.recipe} courses={it.courses} kind={game.covers?.[it.key]} />}
+        {photo ? <img src={photo} alt="" /> : waiting ? <span className="photo-wait" /> : <DishArt title={it.recipe} courses={it.courses} kind={game.covers?.[it.key]} />}
         {it.times > 0 && <span className="made-stamp" aria-hidden="true">Made ×{it.times}</span>}
       </span>
       <span className="cover-name">{it.recipe}</span>
@@ -426,8 +415,6 @@ function Shelves({ items, by, onOpen }: { items: BookItem[]; by: ShelfGroup; onO
 /** Pick the drawing for a dish whose name the drawing guessed wrong. Both phones see the choice. */
 function CoverPicker({ it, onClose }: { it: BookItem; onClose: () => void }) {
   const { duo, game, say } = useKit();
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useOverlay(onClose, closeRef);
   const picked = game.covers?.[it.key] ?? null;
   const guess = dishKind(it.recipe, it.courses);
   async function pick(kind: DishKind | null) {
@@ -439,13 +426,7 @@ function CoverPicker({ it, onClose }: { it: BookItem; onClose: () => void }) {
     }
   }
   return (
-    <Overlay>
-      <div className="video-dim no-swipe" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <div className="video-sheet sheet-up cover-picker" role="dialog" aria-modal="true" aria-label={`Picture for ${it.recipe}`}>
-          <div className="video-top">
-            <strong className="grow">Picture for {it.recipe}</strong>
-            <button ref={closeRef} type="button" className="pill-btn" aria-label="Close" onClick={onClose}><CloseIcon />Close</button>
-          </div>
+    <Sheet label={`Picture for ${it.recipe}`} head={`Picture for ${it.recipe}`} onClose={onClose} className="cover-picker">
           <div className={`picker-grid cover-${coverTint(it.cuisine)}`} role="group" aria-label="Drawings">
             {DISHES.map(([kind, label]) => (
               <button key={kind} type="button" className="pick-dish" aria-pressed={(picked ?? guess) === kind} onClick={() => void pick(kind)}>
@@ -455,11 +436,12 @@ function CoverPicker({ it, onClose }: { it: BookItem; onClose: () => void }) {
             ))}
           </div>
           {picked && <button type="button" className="linkish start" onClick={() => void pick(null)}>Let the name choose again</button>}
-        </div>
-      </div>
-    </Overlay>
+    </Sheet>
   );
 }
+
+/** The recipe that was open, so leaving the tab (for the grocery list, say) and coming back finds it again. */
+let keptOpen: string | null = null;
 
 export function BookScreen() {
   const { snap, duo, go } = useKit();
@@ -471,7 +453,8 @@ export function BookScreen() {
     clearFocusDish();
     takeSharedLink();
   }, []);
-  const [open, setOpen] = useState<string | null>(focus);
+  const [open, setOpen] = useState<string | null>(focus ?? keptOpen);
+  useEffect(() => { keptOpen = open; }, [open]);
   const [adding, setAdding] = useState(!!shared);
   const [firstLink, setFirstLink] = useState(shared ?? undefined);
   const [more, setMore] = useState(false);

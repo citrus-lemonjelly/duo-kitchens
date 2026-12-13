@@ -6,7 +6,7 @@ import { useKit } from '../kit';
 import { Cat } from './Cat';
 import { PawConfetti } from './PawConfetti';
 import { CloseIcon } from './icons';
-import { Overlay, useOverlay } from './Overlay';
+import { Overlay, useOverlay, useSwipeAway } from './Overlay';
 import { useWakeLock } from './useWakeLock';
 
 const ORDER_KEY = 'duo-aisle-order';
@@ -62,6 +62,9 @@ export function ShopMode({ aisles, order, onOrder, onTick, onClose }: {
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useOverlay(onClose, closeRef);
+  // Swipe in from the left edge to go back, like other iPhone apps.
+  const pageRef = useRef<HTMLDivElement>(null);
+  useSwipeAway(pageRef, onClose, 'right');
 
   const lines = aisles.flatMap((g) => g.lines);
   const basket = lines.filter((l) => l.done);
@@ -98,7 +101,7 @@ export function ShopMode({ aisles, order, onOrder, onTick, onClose }: {
 
   return (
     <Overlay>
-    <div className="step-view shop-view" role="dialog" aria-modal="true" aria-label="Shop mode">
+    <div ref={pageRef} className="step-view shop-view" role="dialog" aria-modal="true" aria-label="Shop mode">
       <div className="step-top">
         <span className="hand">At the store</span>
         <button ref={closeRef} type="button" className="icon-btn" aria-label="Close shop mode" onClick={onClose}><CloseIcon /></button>

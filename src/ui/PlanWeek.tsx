@@ -10,7 +10,7 @@ import { errText, useKit } from '../kit';
 import { cookLine, PlanForm, useSaveForEnvelope } from '../screens/PlanDinner';
 import { Cat } from './Cat';
 import { CartIcon, CloseIcon } from './icons';
-import { Overlay, useOverlay } from './Overlay';
+import { Overlay, useOverlay, useSwipeAway } from './Overlay';
 import { PawConfetti } from './PawConfetti';
 
 type Step = 'nights' | 'shop' | 'done';
@@ -40,6 +40,9 @@ export function PlanWeek({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useOverlay(onClose, closeRef);
+  // Swipe in from the left edge to go back, like other iPhone apps.
+  const pageRef = useRef<HTMLDivElement>(null);
+  useSwipeAway(pageRef, onClose, 'right');
 
   /** Plans an idea on the open night, then moves on to the next open one. */
   async function planIdea(day: string, i: (typeof ideas)[number]) {
@@ -79,7 +82,7 @@ export function PlanWeek({ onClose }: { onClose: () => void }) {
 
   return (
     <Overlay>
-    <div className="step-view week-view" role="dialog" aria-modal="true" aria-label="Plan the week">
+    <div ref={pageRef} className="step-view week-view" role="dialog" aria-modal="true" aria-label="Plan the week">
       <div className="step-top">
         <span className="hand">Plan the week</span>
         <button ref={closeRef} type="button" className="icon-btn" aria-label="Close planning" onClick={onClose}><CloseIcon /></button>

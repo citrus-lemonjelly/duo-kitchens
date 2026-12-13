@@ -7,6 +7,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.19.0',
+    date: 'December 2026',
+    notes: [
+      'Every pop-up works the same way: it slides up with a little bar on top, and you can swipe it down to close it. Close is always in the top right.',
+      'On a recipe page, Add a recipe, Plan the week and Shop mode, swipe in from the left edge of the screen to go back.',
+      'Coming back to a tab puts you where you left it, and a recipe you had open is still open.',
+      'Buttons come in four kinds now, each big enough for a thumb.',
+      'Photos show a soft placeholder while they load, so nothing jumps when they arrive.',
+      'Pop-ups move up out of the way of the keyboard.',
+    ],
+  },
+  {
     version: '0.18.0',
     date: 'December 2026',
     notes: [

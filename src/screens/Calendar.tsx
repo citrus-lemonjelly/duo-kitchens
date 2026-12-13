@@ -12,7 +12,7 @@ import { BackIcon, NextIcon } from '../ui/icons';
 import { PlanWeek } from '../ui/PlanWeek';
 import { DinnersHead } from '../ui/RecipesNav';
 import { StepByStep } from '../ui/StepByStep';
-import { usePhoto } from '../ui/usePhoto';
+import { usePhoto, usePhotoState } from '../ui/usePhoto';
 import { Paws, useCookAgain } from './Passport';
 import { cookLine, EnvelopeFriday, PlanForm, PlannedDinner, useSaveForEnvelope } from './PlanDinner';
 
@@ -65,12 +65,12 @@ function DayCell({ k, day, inMonth, dinners, plan, today, future, picked, onPick
 function Dinner({ e }: { e: Entry }) {
   const { duo, name, go, setHighlight } = useKit();
   const { can, again } = useCookAgain();
-  const src = usePhoto(duo, e.photoPath);
+  const { url: src, waiting } = usePhotoState(duo, e.photoPath);
   const [steps, setSteps] = useState(false);
   const link = e.link.trim();
   return (
     <article className="cal-dinner">
-      {src && <img className="cal-photo" src={src} alt={`${e.recipe}, the plate`} />}
+      {src ? <img className="cal-photo" src={src} alt={`${e.recipe}, the plate`} /> : waiting && <span className="cal-photo photo-wait" aria-hidden="true" />}
       <div className="stack tight">
         <span className="eyebrow">{e.cuisine}{e.wild ? ' · wild card' : ''}</span>
         <h3 className="t">{e.recipe}</h3>

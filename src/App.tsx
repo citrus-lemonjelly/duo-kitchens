@@ -1,6 +1,6 @@
 // App shell: picks the screen for where you are (signed out, setting up, playing), holds the
 // shared drafts, and owns the effects every screen can call: toasts, the stamp overlay and falling leaves.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { Duo } from './backend/types';
 import { other } from './game/rules';
@@ -72,6 +72,8 @@ function Problem({ message }: { message: string | null }) {
 
 /** The order pages slide in: the tabs left to right, the Recipes pages in their own order. */
 const PAGE_ORDER: View[] = ['home', 'book', 'menus', 'groceries', 'passport', 'calendar', 'cattery'];
+/** The tabs' own pages keep where you'd scrolled to, so coming back to one puts you where you left off. */
+const KEEP_PLACE: View[] = ['home', 'book', 'groceries', 'passport', 'calendar', 'cattery'];
 
 export function App({ duo }: { duo: Duo }) {
   const snap = useSyncExternalStore(duo.subscribe, duo.snapshot);
@@ -111,15 +113,20 @@ export function App({ duo }: { duo: Duo }) {
   // Where you came from, so the kitchen page can send you back there.
   const viewRef = useRef<View>('home');
   const dinnersView = useRef<View>('passport');
+  const scrolls = useRef(new Map<View, number>());
+  const scrollTo = useRef(0);
   const prevRef = useRef<View>('home');
   const go = useCallback((v: View) => {
     const from = viewRef.current;
     if (v !== from) prevRef.current = from;
     viewRef.current = v;
     if (v === 'passport' || v === 'calendar') dinnersView.current = v;
+    scrolls.current.set(from, window.scrollY);
+    scrollTo.current = v !== from && KEEP_PLACE.includes(v) ? scrolls.current.get(v) ?? 0 : 0;
     const apply = () => {
       setView(v);
-      window.scrollTo(0, 0);
+      // The same page again (a tab tapped twice, say) still goes back to the top.
+      if (v === from) window.scrollTo(0, 0);
     };
     // Slide between pages in tab order (left to go on, right to go back), fade for everything else.
     const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
@@ -134,6 +141,40 @@ export function App({ duo }: { duo: Duo }) {
     t?.ready?.catch(() => {});
     t?.finished?.catch(() => {});
   }, []);
+
+  // The iPhone keyboard covers the bottom of the screen without shrinking it. Keep its height in --kb so bottom
+  // sheets can sit above it, and bring a text box tapped inside a pop-up into view once the keyboard is up.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const root = document.documentElement;
+    const size = () => {
+      if (!vv) return;
+      root.style.setProperty('--kb', `${Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))}px`);
+    };
+    let t: number | undefined;
+    const focus = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el?.matches?.('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea')) return;
+      if (!el.closest('.step-view, .video-sheet')) return;
+      window.clearTimeout(t);
+      t = window.setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320);
+    };
+    size();
+    vv?.addEventListener('resize', size);
+    vv?.addEventListener('scroll', size);
+    document.addEventListener('focusin', focus);
+    return () => {
+      vv?.removeEventListener('resize', size);
+      vv?.removeEventListener('scroll', size);
+      document.removeEventListener('focusin', focus);
+      window.clearTimeout(t);
+    };
+  }, []);
+
+  // Scroll once the new page is drawn: back where you were on a tab's page, or the top of anything else.
+  useLayoutEffect(() => {
+    window.scrollTo(0, scrollTo.current);
+  }, [view]);
 
   const game = snap.game;
   const me = snap.me;

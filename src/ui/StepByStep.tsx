@@ -7,7 +7,7 @@ import { errText, useKit } from '../kit';
 import { usePrefs } from '../prefs';
 import { FullCat, useCats, WalkCat } from './Cat';
 import { BackIcon, CloseIcon, ListIcon, NextIcon } from './icons';
-import { Overlay, useOverlay } from './Overlay';
+import { Overlay, Sheet, useOverlay } from './Overlay';
 import { VideoButton } from './RecipeLink';
 import { PawConfetti } from './PawConfetti';
 import { Checklist, useTicks } from './RecipeBits';
@@ -25,27 +25,14 @@ function IngredientSheet({ items, sc, ticks, toggle, clear, mark, onClose }: {
   mark: number[];
   onClose: () => void;
 }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useOverlay(onClose, closeRef);
   return (
-    <Overlay>
-      <div className="video-dim no-swipe" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <div className="video-sheet ing-sheet sheet-up" role="dialog" aria-modal="true" aria-label="All the ingredients">
-          <div className="video-top">
-            <span className="grow stack tight">
-              <strong>Ingredients</strong>
-              <span className="small muted">{ticks.length} of {items.length} ready</span>
-            </span>
-            <button ref={closeRef} type="button" className="pill-btn" aria-label="Close the ingredients" onClick={onClose}><CloseIcon />Close</button>
-          </div>
-          <div className="ing-scroll">
-            <ScaleRow sc={sc} />
-            <Checklist items={items} ticks={ticks} toggle={toggle} mark={mark} swaps />
-          </div>
-          {ticks.length > 0 && <button type="button" className="linkish start" onClick={clear}>Untick all</button>}
-        </div>
+    <Sheet label="All the ingredients" head="Ingredients" sub={`${ticks.length} of ${items.length} ready`} closeLabel="Close the ingredients" onClose={onClose} className="ing-sheet">
+      <div className="ing-scroll">
+        <ScaleRow sc={sc} />
+        <Checklist items={items} ticks={ticks} toggle={toggle} mark={mark} swaps />
       </div>
-    </Overlay>
+      {ticks.length > 0 && <button type="button" className="linkish start" onClick={clear}>Untick all</button>}
+    </Sheet>
   );
 }
 
@@ -62,8 +49,6 @@ function FixSheet({ n, items, start, own, save, onClose }: {
   const { say } = useKit();
   const [picked, setPicked] = useState(start);
   const [busy, setBusy] = useState(false);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useOverlay(onClose, closeRef);
   async function done(list: number[] | null) {
     setBusy(true);
     try {
@@ -75,27 +60,19 @@ function FixSheet({ n, items, start, own, save, onClose }: {
     }
   }
   return (
-    <Overlay>
-      <div className="video-dim no-swipe" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <div className="video-sheet ing-sheet sheet-up" role="dialog" aria-modal="true" aria-label={`Ingredients for step ${n}`}>
-          <div className="video-top">
-            <span className="grow stack tight">
-              <strong>What does step {n} use?</strong>
-              <span className="small muted">Pick them once and both phones remember.</span>
-            </span>
-            <button ref={closeRef} type="button" className="pill-btn" aria-label="Close without saving" onClick={onClose}><CloseIcon />Close</button>
-          </div>
-          <div className="ing-scroll fix-list">
-            <Checklist items={items} ticks={picked} toggle={(i) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))} />
-          </div>
-          <div className="row" style={{ gap: 12 }}>
-            {own && <button type="button" className="linkish" disabled={busy} onClick={() => void done(null)}>Work it out for me</button>}
-            <span className="grow" />
-            <button type="button" className="btn small" disabled={busy} onClick={() => void done(picked)}>{busy ? 'Saving...' : 'Save'}</button>
-          </div>
-        </div>
+    <Sheet
+      label={`Ingredients for step ${n}`} head={`What does step ${n} use?`} sub="Pick them once and both phones remember."
+      closeLabel="Close without saving" onClose={onClose} className="ing-sheet"
+    >
+      <div className="ing-scroll fix-list">
+        <Checklist items={items} ticks={picked} toggle={(i) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))} />
       </div>
-    </Overlay>
+      <div className="row" style={{ gap: 12 }}>
+        {own && <button type="button" className="linkish" disabled={busy} onClick={() => void done(null)}>Work it out for me</button>}
+        <span className="grow" />
+        <button type="button" className="btn small" disabled={busy} onClick={() => void done(picked)}>{busy ? 'Saving...' : 'Save'}</button>
+      </div>
+    </Sheet>
   );
 }
 

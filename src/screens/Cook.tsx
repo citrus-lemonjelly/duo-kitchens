@@ -193,7 +193,7 @@ export function CookScreen() {
                   <button key={t} type="button" className={`chip${task === t ? ' on' : ''}`} aria-pressed={task === t} onClick={() => setTask(t)}>{t}</button>
                 ))}
               </div>
-              <button className="btn caramel" type="button" disabled={busy} onClick={lifeline}>Call in the sous-chef</button>
+              <button className="btn ghost" type="button" disabled={busy} onClick={lifeline}>Call in the sous-chef</button>
             </>
           )
         ) : r.lifeline ? (

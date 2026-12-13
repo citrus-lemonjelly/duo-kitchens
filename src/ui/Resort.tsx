@@ -7,8 +7,7 @@ import { ingredientCount } from '../game/grocery';
 import type { RecipeCard } from '../game/types';
 import { errText, useKit } from '../kit';
 import { bookHome, canSortAgain, sameRecipe, sortAgain } from '../resort';
-import { CloseIcon } from './icons';
-import { Overlay, useOverlay } from './Overlay';
+import { Sheet } from './Overlay';
 
 interface Changed { key: string; recipe: string; was: RecipeCard; now: RecipeCard; undo: () => Promise<void> }
 interface Result { changed: Changed[]; same: number; failed: string[]; stopped: boolean }
@@ -28,10 +27,8 @@ export function ResortSheet({ book, onClose }: { book: BookItem[]; onClose: () =
   const [busy, setBusy] = useState(false);
   const stop = useRef(false);
   const running = useRef(false);
-  const closeRef = useRef<HTMLButtonElement>(null);
   // While it runs, Close stops it after the recipe it's on, so the changes can still be undone.
   const close = () => { stop.current = true; if (!running.current) onClose(); };
-  useOverlay(close, closeRef);
   const chosen = items.filter((b) => !off.includes(b.key));
 
   async function go() {
@@ -90,13 +87,7 @@ export function ResortSheet({ book, onClose }: { book: BookItem[]; onClose: () =
   const count = (c: RecipeCard) => `${ingredientCount(c.ingredients)} ingredients, ${c.steps.length} steps`;
 
   return (
-    <Overlay>
-      <div className="video-dim no-swipe" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-        <div className="video-sheet sheet-up resort" role="dialog" aria-modal="true" aria-label="Sort imported recipes again">
-          <div className="video-top">
-            <strong className="grow">Sort recipes again</strong>
-            <button ref={closeRef} type="button" className="pill-btn" aria-label="Close" onClick={close}><CloseIcon />Close</button>
-          </div>
+    <Sheet label="Sort imported recipes again" head="Sort recipes again" onClose={close} className="resort">
 
           {!run && !res && (items.length === 0 ? (
             <p className="muted">Nothing to sort again yet. Recipes brought in from a link or a caption show up here.</p>
@@ -164,8 +155,6 @@ export function ResortSheet({ book, onClose }: { book: BookItem[]; onClose: () =
               </div>
             </div>
           )}
-        </div>
-      </div>
-    </Overlay>
+    </Sheet>
   );
 }
