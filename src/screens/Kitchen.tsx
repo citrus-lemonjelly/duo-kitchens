@@ -1,15 +1,13 @@
-// The shared kitchen: invite code, your cats, names, whose turn it is, and your own cuisines.
-// Phone and account settings live behind the gear.
-import { useState, type FormEvent } from 'react';
-import { LATEST } from '../changelog';
+// The kitchen page, behind the gear on Home. The top half is shared by you both: the invite code, your cats,
+// names, whose turn it is and your own cuisines. The bottom half is this phone: looks, staples, alerts, account.
+import { useEffect, useState, type FormEvent } from 'react';
 import { ROLE_LABEL, ROLES, catForRole } from '../game/cats';
 import { cancelRound, removeCustomCuisine, renameCooks, setNextPicker } from '../game/rules';
 import type { GameState, Slot } from '../game/types';
 import { errText, useKit } from '../kit';
-import { usePrefs } from '../prefs';
 import { Cat, CatRow } from '../ui/Cat';
-import { BackIcon, GearIcon } from '../ui/icons';
 import { Notation } from '../ui/Notation';
+import { BackTo, PhoneSettings } from './Settings';
 
 function Invite() {
   const { snap, name, them, say } = useKit();
@@ -179,28 +177,28 @@ function OwnCuisines() {
   );
 }
 
-export function KitchenScreen() {
+export function KitchenScreen({ jump }: { jump?: 'staples' }) {
   const { duo, name, them, go } = useKit();
-  const prefs = usePrefs();
   const [confirmReset, setConfirmReset] = useState(false);
   const practice = duo.kind === 'practice';
-  const news = prefs.seenVersion !== LATEST;
+  // Sent here for one thing (the staples, from Groceries): go straight to it.
+  useEffect(() => {
+    if (!jump) return;
+    const t = window.setTimeout(() => document.getElementById(jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    return () => window.clearTimeout(t);
+  }, [jump]);
 
   return (
     <>
-      <button type="button" className="linkish start row" style={{ gap: 4, textDecoration: 'none' }} onClick={() => go('home')}>
-        <BackIcon />Home
-      </button>
-      <div className="page-head">
-        <div className="grow stack tight">
-          <h1>Our kitchen</h1>
-          <span style={{ marginTop: 8 }}><Notation arrow={false}>shared by you both</Notation></span>
-        </div>
-        <button type="button" className="icon-btn" aria-label={news ? 'Settings, with new updates' : 'Settings'} onClick={() => go('settings')}>
-          <GearIcon />
-          {news && <span className="dot" />}
-        </button>
+      <div className="stack tight">
+        <BackTo />
+        <h1>Kitchen &amp; settings</h1>
       </div>
+      <nav className="row jump-row" aria-label="On this page">
+        <a className="course-pick" href="#shared" onClick={(e) => { e.preventDefault(); document.getElementById('shared')?.scrollIntoView({ behavior: 'smooth' }); }}>Shared by you both</a>
+        <a className="course-pick" href="#phone" onClick={(e) => { e.preventDefault(); document.getElementById('phone')?.scrollIntoView({ behavior: 'smooth' }); }}>This phone</a>
+      </nav>
+      <span id="shared" style={{ marginTop: 4 }}><Notation arrow={false}>shared by you both</Notation></span>
       {practice ? (
         <section className="card">
           <h3>Practice mode</h3>
@@ -219,6 +217,8 @@ export function KitchenScreen() {
       <Turns />
       <OwnCuisines />
       <Names />
+      <h2 id="phone" className="kitchen-split">This phone</h2>
+      <PhoneSettings />
     </>
   );
 }

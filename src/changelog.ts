@@ -7,6 +7,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.18.0',
+    date: 'December 2026',
+    notes: [
+      'Five tabs: Home, Recipes, Groceries, Dinners and the Cattery. Groceries is one tap from anywhere, with a count of what’s left to buy.',
+      'Dinners holds the passport and the calendar, with a switch at the top, and comes back to whichever you used last.',
+      'The recipe book starts with your shelves: one search row, + to add a recipe, and What can we make? and Menus in the row of chips.',
+      'Recipe pages are calmer: ingredients, steps and notes are always open, the time and servings sit under the title, and one Edit button changes all of it, the course and cover picture too. Grams or cups moved under Change, next to how many it makes.',
+      'Kitchen and Settings are one page behind the gear on Home.',
+      'Tap the tab you’re on to jump back to the top.',
+    ],
+  },
+  {
     version: '0.17.0',
     date: 'December 2026',
     notes: [

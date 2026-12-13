@@ -1401,3 +1401,54 @@ button.tcard { cursor: pointer; }
   color: var(--ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
 }
 .unit-pick[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+
+/* 0.18.0: fewer screens and taps */
+/* Five tabs: Home, Recipes, Groceries, Dinners, Cattery */
+.tabs-in { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tab { font-size: 12px; }
+.tab-count {
+  position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--accent); color: var(--accent-ink); border: 2px solid var(--surface); font-size: 10.5px; font-weight: 800; line-height: 14px; box-sizing: border-box;
+}
+/* Recipe book: a short header, one search row, then the chips and shelves */
+.book-head { align-items: center; gap: 8px; }
+.book-head h1 { margin: 0; }
+.book-head h1 { white-space: nowrap; }
+.book-head-cat { flex: none; width: 66px; height: 58px; position: relative; }
+.book-head-cat .art { position: absolute; left: 0; bottom: 0; transform: scale(0.63); transform-origin: left bottom; }
+.round-add {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; border: none; display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink); cursor: pointer; box-shadow: 0 2px 0 var(--shadow);
+}
+.round-add svg { width: 22px; height: 22px; margin: 0; }
+.filter-btn {
+  position: relative; flex: none; width: 46px; min-height: 44px; display: grid; place-items: center; border-radius: 12px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.filter-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.filter-btn .nav-count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; padding: 0 5px; }
+.course-pick.door { border-style: solid; }
+.course-pick.door svg { width: 14px; height: 14px; margin-right: -4px; }
+.book-count:empty { display: none; }
+/* Recipe page: facts under the title, sections always open, the extras that only show while editing */
+.recipe-page .facts { color: var(--ink-2); font-weight: 700; }
+.part-head { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px 6px; font-family: var(--display); font-size: 18px; }
+.recipe-part .fold-body { border-top: none; padding-top: 0; }
+.edit-extras { gap: 10px; }
+.cook-scale .units-row { padding-top: 2px; }
+/* Dinners: one header with a Passport or Calendar switch */
+.dinners-head { align-items: flex-end; }
+.dinners-switch { flex: none; display: flex; padding: 3px; }
+.dinners-switch button { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.back-link { gap: 4px; text-decoration: none; }
+/* Kitchen & settings on one page */
+.jump-row { gap: 6px; flex-wrap: wrap; }
+.jump-row .course-pick { text-decoration: none; }
+.kitchen-split { margin-top: 14px; padding-top: 14px; border-top: 2px dashed var(--rule); }
+.pill-btn.round { width: 44px; padding: 0; justify-content: center; }
+.step-bar .pill-btn { padding-inline: 10px 13px; }
+.step-bar .pill-btn.round { padding: 0; }
+.recipe-page .step-bar { gap: 6px; }
+.recipe-page .step-bar .paws { gap: 1px; }
+.recipe-page .step-bar .paws svg { width: 14px; height: 14px; }
+.recipe-page .step-bar .grow { margin-right: -6px; }

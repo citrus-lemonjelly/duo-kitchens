@@ -14,6 +14,7 @@ import { ScaleRow, useScale } from '../ui/Scale';
 import { StepByStep } from '../ui/StepByStep';
 import { cardMeta, StepList } from '../ui/RecipeBits';
 import { recapYear } from '../game/year';
+import { DinnersHead } from '../ui/RecipesNav';
 import { Notation } from '../ui/Notation';
 import { Postmark } from '../ui/Postmark';
 import { usePhoto } from '../ui/usePhoto';
@@ -292,7 +293,7 @@ function EntryCard({ e, fresh }: { e: Entry; fresh: boolean }) {
 }
 
 export function PassportScreen() {
-  const { snap, highlight, setHighlight, name, me, them, go } = useKit();
+  const { snap, highlight, setHighlight, go } = useKit();
   const { guard } = useCats();
   const es = snap.entries;
   const distinct = new Set(es.map((e) => e.cuisine.toLowerCase())).size;
@@ -312,16 +313,7 @@ export function PassportScreen() {
 
   return (
     <>
-      <header className="page-head" style={{ alignItems: 'flex-end' }}>
-        <div className="grow stack tight">
-          <span className="hand">{name(me)} &amp; {name(them)}'s</span>
-          <h1>Passport</h1>
-        </div>
-        <div className="stack tight small muted" style={{ alignItems: 'flex-end', fontWeight: 700 }}>
-          <span>{es.length} {es.length === 1 ? 'stamp' : 'stamps'}</span>
-          <span>{distinct} {distinct === 1 ? 'cuisine' : 'cuisines'}</span>
-        </div>
-      </header>
+      <DinnersHead on="passport" sub={`${es.length} ${es.length === 1 ? 'stamp' : 'stamps'} · ${distinct} ${distinct === 1 ? 'cuisine' : 'cuisines'}`} />
       {es.length > 0 && (
         <button type="button" className="ruled row" onClick={() => go('year')}>
           <span className="grow stack tight">

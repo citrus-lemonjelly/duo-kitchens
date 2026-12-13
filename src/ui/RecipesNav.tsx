@@ -1,56 +1,31 @@
-// The Recipes tab has four pages: the book, the dinner calendar, the shared grocery list and menus.
-import { useEffect } from 'react';
+// The Dinners tab has two views of the same dinners: the passport of stamps, and the calendar.
 import { useKit, type View } from '../kit';
 
-const PAGES: Array<{ id: View; label: string }> = [
-  { id: 'book', label: 'Recipes' },
-  { id: 'calendar', label: 'Calendar' },
-  { id: 'groceries', label: 'Groceries' },
-  { id: 'menus', label: 'Menus' },
-];
-
-export function RecipesNav({ on }: { on: View }) {
-  const { go, snap } = useKit();
-  const toBuy = snap.groceries.filter((g) => g.kind === 'recipe' || (g.kind === 'extra' && !g.done)).length;
-
-  // Swipe left or right anywhere on the page to turn to the next or previous page.
-  useEffect(() => {
-    let x0 = 0;
-    let y0 = 0;
-    let ok = false;
-    const start = (e: TouchEvent) => {
-      const t = e.touches[0];
-      const el = e.target as HTMLElement | null;
-      ok = !!t && e.touches.length === 1 && !el?.closest('input, textarea, select, [role="dialog"], .course-row, .week-line, .room-choice, .make-chips, .no-swipe');
-      if (t) { x0 = t.clientX; y0 = t.clientY; }
-    };
-    const end = (e: TouchEvent) => {
-      const t = e.changedTouches[0];
-      if (!ok || !t) return;
-      const dx = t.clientX - x0;
-      const dy = t.clientY - y0;
-      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
-      const i = PAGES.findIndex((p) => p.id === on);
-      const next = PAGES[i + (dx < 0 ? 1 : -1)];
-      if (next) go(next.id);
-    };
-    document.addEventListener('touchstart', start, { passive: true });
-    document.addEventListener('touchend', end, { passive: true });
-    return () => {
-      document.removeEventListener('touchstart', start);
-      document.removeEventListener('touchend', end);
-    };
-  }, [on, go]);
-
+/** The Dinners header: the title, a line under it, and the Passport or Calendar switch. */
+export function DinnersHead({ on, sub }: { on: 'passport' | 'calendar'; sub?: string }) {
+  const { name, me, them } = useKit();
   return (
-    <nav className="seg recipes-nav" aria-label="Recipes pages">
-      {PAGES.map((p) => (
-        <button key={p.id} type="button" aria-pressed={on === p.id} onClick={() => on !== p.id && go(p.id)}>
-          {p.label}
-          {p.id === 'groceries' && toBuy > 0 && <span className="nav-count" aria-label={`${toBuy} on the list`}>{toBuy}</span>}
-        </button>
+    <header className="page-head dinners-head">
+      <div className="grow stack tight">
+        <span className="hand">{name(me)} &amp; {name(them)}'s</span>
+        <h1>Dinners</h1>
+        {sub && <span className="small muted" style={{ fontWeight: 700 }}>{sub}</span>}
+      </div>
+      <DinnersSwitch on={on} />
+    </header>
+  );
+}
+
+/** Passport or Calendar, as a small switch in the Dinners header. */
+export function DinnersSwitch({ on }: { on: 'passport' | 'calendar' }) {
+  const { go } = useKit();
+  const views: Array<[View, string]> = [['passport', 'Passport'], ['calendar', 'Calendar']];
+  return (
+    <div className="seg dinners-switch" role="group" aria-label="Show dinners as">
+      {views.map(([v, label]) => (
+        <button key={v} type="button" aria-pressed={on === v} onClick={() => on !== v && go(v)}>{label}</button>
       ))}
-    </nav>
+    </div>
   );
 }
 

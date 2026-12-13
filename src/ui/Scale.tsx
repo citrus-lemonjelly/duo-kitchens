@@ -94,6 +94,7 @@ export function ScaleRow({ sc }: { sc: Scale }) {
           <span className="row scale-top"><span className="lab">Cooking for</span><Bowls n={sc.cooking} /></span>
           <span className="small muted">
             {sc.known ? `Makes ${sc.makes}` : sc.guessed ? `Makes about ${sc.makes}` : `Makes ${sc.makes}?`}
+            {sc.units !== 'asis' && ` · ${UNIT_CHOICES.find(([u]) => u === sc.units)![1]}`}
             {' · '}
             <button type="button" className="linkish inline" aria-expanded={change} onClick={() => setChange(!change)}>{change ? 'Done' : 'Change'}</button>
           </span>
@@ -101,9 +102,16 @@ export function ScaleRow({ sc }: { sc: Scale }) {
         <Stepper value={sc.cooking} label="Cooking for" onChange={(n) => sc.set({ cooking: n })} />
       </div>
       {change && (
-        <div className="row rise" style={{ gap: 10 }}>
-          <span className="small grow">How many the recipe makes as written</span>
-          <Stepper value={sc.makes} label="The recipe makes" onChange={(n) => sc.set({ makes: n })} />
+        <div className="stack rise" style={{ gap: 10 }}>
+          <div className="row" style={{ gap: 10 }}>
+            <span className="small grow">How many the recipe makes as written</span>
+            <Stepper value={sc.makes} label="The recipe makes" onChange={(n) => sc.set({ makes: n })} />
+          </div>
+          <div className="units-row" role="group" aria-label="Units, on every recipe">
+            {UNIT_CHOICES.map(([u, label]) => (
+              <button key={u} type="button" className="unit-pick" aria-pressed={sc.units === u} onClick={() => setPrefs({ units: u })}>{label}</button>
+            ))}
+          </div>
         </div>
       )}
       {sc.factor !== 1 && (
@@ -111,11 +119,6 @@ export function ScaleRow({ sc }: { sc: Scale }) {
           Amounts ×{Number(sc.factor.toFixed(2))}. Steps keep their numbers.
         </span>
       )}
-      <div className="units-row" role="group" aria-label="Units">
-        {UNIT_CHOICES.map(([u, label]) => (
-          <button key={u} type="button" className="unit-pick" aria-pressed={sc.units === u} onClick={() => setPrefs({ units: u })}>{label}</button>
-        ))}
-      </div>
     </div>
   );
 }

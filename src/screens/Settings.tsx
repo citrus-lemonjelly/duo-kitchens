@@ -59,10 +59,10 @@ function Staples() {
   );
 }
 
-/** Back to Home or the Kitchen, whichever you came from. */
+/** Back to wherever you came from: Home, Groceries or the Cattery, or the kitchen page from the cats. */
 export function BackTo() {
   const { go, prev } = useKit();
-  const to = prev === 'home' || prev === 'groceries' || prev === 'cattery' ? prev : 'kitchen';
+  const to = prev === 'groceries' || prev === 'cattery' || prev === 'kitchen' || prev === 'settings' ? (prev === 'settings' ? 'kitchen' : prev) : 'home';
   return (
     <button type="button" className="linkish start row" style={{ gap: 4, textDecoration: 'none' }} onClick={() => go(to)}>
       <BackIcon />{to === 'home' ? 'Home' : to === 'groceries' ? 'Groceries' : to === 'cattery' ? 'Cattery' : 'Kitchen'}
@@ -265,18 +265,15 @@ function ShareShortcut() {
   );
 }
 
-export function SettingsScreen() {
+/** This phone's own settings and your account, on the second half of the kitchen page. */
+export function PhoneSettings() {
   const { duo, snap, me, name } = useKit();
   const cloud = duo.kind === 'cloud';
   return (
     <>
-      <div className="stack tight">
-        <BackTo />
-        <h1>Settings</h1>
-      </div>
       <Appearance />
       {cloud && <ShareShortcut />}
-      <Staples />
+      <div id="staples" className="stack"><Staples /></div>
       {cloud && <Notifications />}
       <WhatsNew />
       {cloud && (

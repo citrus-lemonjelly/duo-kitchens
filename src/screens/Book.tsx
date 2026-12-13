@@ -17,18 +17,17 @@ import { AddToGroceries } from '../ui/AddToGroceries';
 import { BookCat } from '../ui/Art';
 import { Cat } from '../ui/Cat';
 import { AddRecipe } from '../ui/AddRecipe';
-import { BackIcon, CloseIcon, DotsIcon, NextIcon, Paw, PlusIcon } from '../ui/icons';
+import { BackIcon, CloseIcon, DotsIcon, FilterIcon, NextIcon, Paw, PenIcon, PlusIcon } from '../ui/icons';
 import { Overlay, useOverlay } from '../ui/Overlay';
 import { PawConfetti } from '../ui/PawConfetti';
 import { BringIn } from '../ui/BringIn';
 import { RecipeLink } from '../ui/RecipeLink';
-import { RecipeSections, useSections } from '../ui/RecipeSections';
+import { factsLine, RecipeSections, useSections } from '../ui/RecipeSections';
 import { DishArt } from '../ui/DishArt';
 import { usePhoto } from '../ui/usePhoto';
 import { coverTint, DISHES, dishKind, type DishKind } from '../game/dishArt';
 import { setCover } from '../game/rules';
 import { recipeText } from '../game/sendRecipe';
-import { RecipesNav } from '../ui/RecipesNav';
 import { ResortSheet, sortable } from '../ui/Resort';
 import { StepByStep } from '../ui/StepByStep';
 import { Paws, useCookAgain } from './Passport';
@@ -238,7 +237,8 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
           <span className="grow" />
           {!it.times && <span className="tag rose">Want to try</span>}
           {it.times > 0 && it.rating != null && <Paws n={Math.round(it.rating)} size={18} />}
-          {!st.edit && <button type="button" className="pill-btn" aria-haspopup="dialog" onClick={() => setMore(true)}><DotsIcon />More</button>}
+          {!st.edit && view && <button type="button" className="pill-btn" onClick={st.start}><PenIcon />Edit</button>}
+          {!st.edit && <button type="button" className="pill-btn round" aria-haspopup="dialog" aria-label="More" onClick={() => setMore(true)}><DotsIcon /></button>}
         </div>
         <div className="recipe-scroll">
           <header className="stack tight">
@@ -250,7 +250,16 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
                 ? `${it.times === 1 ? 'Made once' : `Made ${it.times} times`} · last ${fmtDate(it.last)} · cooked by ${it.chefs.map(name).join(' and ')}`
                 : `Saved by ${name(s!.addedBy)} · ${fmtDate(it.last)}`}
             </span>
+            {!st.edit && factsLine(it.card) && <span className="small facts">{factsLine(it.card)}</span>}
           </header>
+          {st.edit && (
+            <section className="card stack edit-extras" aria-label="Course and picture">
+              <CourseTags it={it} />
+              {!it.entries.some((e) => e.photoPath) && (
+                <button type="button" className="linkish start" aria-haspopup="dialog" onClick={() => setPicking(true)}>Change the cover picture</button>
+              )}
+            </section>
+          )}
           {!has && it.times > 0 && <p className="small muted">This one was stamped before recipes were kept. Paste the recipe below and it stays in the book.</p>}
           {!st.edit && <div className="recipe-doors">
             {isUrl && <RecipeLink link={it.link} small />}
@@ -301,11 +310,6 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
               </button>
             )}
             {latest && <button type="button" onClick={() => { setHighlight(latest.id); go('passport'); }}><span className="grow">See it in the passport</span><NextIcon /></button>}
-            {!it.entries.some((e) => e.photoPath) && (
-              <button type="button" onClick={() => { setMore(false); setPicking(true); }}>
-                <span className="grow">Change picture<span className="sub">Pick the drawing on its cover, if the name guessed wrong.</span></span><NextIcon />
-              </button>
-            )}
             {has && (
               <button type="button" onClick={() => void send()}>
                 <span className="grow">Send this recipe<span className="sub">To a message or Notes: the ingredients, steps and your notes{isUrl ? ', with the link' : ''}.</span></span><NextIcon />
@@ -322,7 +326,7 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
               </button>
             )}
           </div>
-          <CourseTags it={it} />
+          {!view && <CourseTags it={it} />}
         </MoreSheet>
       )}
     </Overlay>
@@ -458,7 +462,7 @@ function CoverPicker({ it, onClose }: { it: BookItem; onClose: () => void }) {
 }
 
 export function BookScreen() {
-  const { snap, name, me, them, duo } = useKit();
+  const { snap, duo, go } = useKit();
   const [q, setQ] = useState<BookQuery>(loadQuery);
   // A dish handed over from a menu or "What can we make?", and a link shared in from another app.
   const [focus] = useState(peekFocusDish);
@@ -523,16 +527,16 @@ export function BookScreen() {
     setOpen(key);
   }
 
+  // One short header: the title, its little cat, and + to add a recipe.
   const head = (
-    <header className="page-head art-head">
-      <div className="grow stack tight">
-        <span className="hand">{name(me)} &amp; {name(them)}'s</span>
-        <h1>Recipe book</h1>
-      </div>
-      <BookCat />
+    <header className="page-head book-head">
+      <h1 className="grow">Recipe book</h1>
+      <span className="book-head-cat" aria-hidden="true"><BookCat /></span>
+      <button type="button" className="round-add" aria-label="Add a recipe" aria-haspopup="dialog" onClick={() => { setAdding(true); setMaking(false); }}>
+        <PlusIcon />
+      </button>
     </header>
   );
-  const nav = <RecipesNav on="book" />;
   const adder = adding && (
     <AddRecipe
       book={book} cuisines={cuisines.map((c) => c.label)} initial={firstLink} onClose={() => { setAdding(false); setFirstLink(undefined); }}
@@ -544,7 +548,6 @@ export function BookScreen() {
     return (
       <>
         {head}
-        {nav}
         {adder}
           <div className="card center">
             <Cat role="chef" size={84} hat />
@@ -559,8 +562,7 @@ export function BookScreen() {
   return (
     <>
       {head}
-      {nav}
-      {/* One quiet header: search and filters, two small doors, then a single row of chips. */}
+      {/* Search and filters on one row, then a single row of chips; the shelves start right under them. */}
       <section className="book-filters" aria-label="Find a recipe">
         <div className="row" style={{ gap: 8 }}>
           <label className="vh" htmlFor="book-search">Search the recipe book</label>
@@ -568,8 +570,8 @@ export function BookScreen() {
             id="book-search" className="field grow" type="search" enterKeyHint="search" autoComplete="off" maxLength={80}
             placeholder="Search dishes or ingredients" value={q.text} onChange={(e) => set({ text: e.target.value })}
           />
-          <button type="button" className="btn ghost small filter-btn" aria-expanded={more} aria-controls="book-more" onClick={() => setMore(!more)}>
-            Filters{extra > 0 && <span className="nav-count">{extra}</span>}
+          <button type="button" className="filter-btn" aria-label={extra ? `Filters, ${extra} on` : 'Filters'} aria-expanded={more} aria-controls="book-more" onClick={() => setMore(!more)}>
+            <FilterIcon />{extra > 0 && <span className="nav-count">{extra}</span>}
           </button>
         </div>
         {more && (
@@ -629,14 +631,6 @@ export function BookScreen() {
         </div>
         )}
         {resort && <ResortSheet book={book} onClose={() => setResort(false)} />}
-        <div className="book-doors">
-          <button type="button" className="btn small" aria-haspopup="dialog" onClick={() => { setAdding(true); setMaking(false); }}>
-            <PlusIcon />Add a recipe
-          </button>
-          <button type="button" className="btn ghost small" aria-expanded={making} onClick={() => { setMaking(!making); setAdding(false); }}>
-            What can we make?{pantryCount() > 0 && <span className="nav-count">{pantryCount()}</span>}
-          </button>
-        </div>
       </section>
 
       {adder}
@@ -649,6 +643,12 @@ export function BookScreen() {
         <button type="button" className="course-pick" aria-pressed={q.shelf === 'try'} onClick={() => set({ shelf: q.shelf === 'try' ? 'all' : 'try' })}>
           Want to try<span className="n">{toTry}</span>
         </button>
+        <button type="button" className="course-pick" aria-pressed={making} onClick={() => { setMaking(!making); setAdding(false); }}>
+          What can we make?{pantryCount() > 0 && <span className="n">{pantryCount()}</span>}
+        </button>
+        <button type="button" className="course-pick door" onClick={() => go('menus')}>
+          Menus<NextIcon />
+        </button>
         {COURSES.map((c) => {
           const n = book.filter((b) => b.courses.includes(c.id)).length;
           return (
@@ -660,11 +660,14 @@ export function BookScreen() {
       </div>
 
 
-      <div className="row" style={{ gap: 8 }}>
-        <span className="small muted grow" role="status" aria-live="polite">
-          {filtered ? `${shown.length} of ${book.length} ${book.length === 1 ? 'dish' : 'dishes'}` : `${book.length} ${book.length === 1 ? 'dish' : 'dishes'}`}
-        </span>
-        {filtered && <button type="button" className="linkish" onClick={() => setQ({ ...ALL_RECIPES, sort: q.sort })}>Clear filters</button>}
+      {/* The count only when it says something: how many of the book a search or filter left. */}
+      <div className="row book-count" style={{ gap: 8 }} role="status" aria-live="polite">
+        {filtered && (
+          <>
+            <span className="small muted grow">{`${shown.length} of ${book.length} ${book.length === 1 ? 'dish' : 'dishes'}`}</span>
+            <button type="button" className="linkish" onClick={() => setQ({ ...ALL_RECIPES, sort: q.sort })}>Clear filters</button>
+          </>
+        )}
       </div>
 
       {page && <RecipePage key={page.key} it={page} onClose={() => setOpen(null)} />}

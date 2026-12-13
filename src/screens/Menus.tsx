@@ -11,8 +11,8 @@ import type { Menu, MenuItem } from '../game/types';
 import { focusDish } from '../handoff';
 import { errText, useKit } from '../kit';
 import { MenuCat } from '../ui/Art';
-import { CartIcon, CloseIcon, PlusIcon } from '../ui/icons';
-import { RecipesNav, Stepper } from '../ui/RecipesNav';
+import { BackIcon, CartIcon, CloseIcon, PlusIcon } from '../ui/icons';
+import { Stepper } from '../ui/RecipesNav';
 
 const fmtDay = (day: string) => {
   const d = parseDay(day);
@@ -204,13 +204,16 @@ function MenuCard({ m, book }: { m: Menu; book: BookItem[] }) {
 }
 
 export function MenusScreen() {
-  const { snap } = useKit();
+  const { snap, go } = useKit();
   const [making, setMaking] = useState(false);
   const book = useMemo(() => buildBook(snap.entries, snap.saved, snap.tags), [snap.entries, snap.saved, snap.tags]);
   const tagged = book.some((b) => b.courses.some((c) => c !== 'entree'));
 
   return (
     <>
+      <button type="button" className="linkish start row back-link" onClick={() => go('book')}>
+        <BackIcon />Recipe book
+      </button>
       <header className="page-head art-head">
         <div className="grow stack tight">
           <span className="hand">Guests, dates and feasts</span>
@@ -218,7 +221,6 @@ export function MenusScreen() {
         </div>
         <MenuCat />
       </header>
-      <RecipesNav on="menus" />
       {making ? (
         <MenuForm book={book} onDone={() => setMaking(false)} />
       ) : (

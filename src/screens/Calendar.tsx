@@ -7,11 +7,10 @@ import { isEnvelopeNight, isEnvelopePlan, isFriday, parseDay } from '../game/rul
 import type { Entry, Plan } from '../game/types';
 import { useKit } from '../kit';
 import { AddToGroceries } from '../ui/AddToGroceries';
-import { CalendarCat } from '../ui/Art';
 import { Cat } from '../ui/Cat';
 import { BackIcon, NextIcon } from '../ui/icons';
 import { PlanWeek } from '../ui/PlanWeek';
-import { RecipesNav } from '../ui/RecipesNav';
+import { DinnersHead } from '../ui/RecipesNav';
 import { StepByStep } from '../ui/StepByStep';
 import { usePhoto } from '../ui/usePhoto';
 import { Paws, useCookAgain } from './Passport';
@@ -156,14 +155,7 @@ export function CalendarScreen() {
 
   return (
     <>
-      <header className="page-head art-head">
-        <div className="grow stack tight">
-          <span className="hand">Every dinner, day by day</span>
-          <h1>Calendar</h1>
-        </div>
-        <CalendarCat />
-      </header>
-      <RecipesNav on="calendar" />
+      <DinnersHead on="calendar" />
       <button type="button" className="btn ghost small plan-week-btn" onClick={() => setWeek(true)}>Plan the week ahead</button>
       {week && <PlanWeek onClose={() => setWeek(false)} />}
 

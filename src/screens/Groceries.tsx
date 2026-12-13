@@ -10,7 +10,7 @@ import { errText, useKit } from '../kit';
 import { BasketCat } from '../ui/Art';
 import { CartIcon, CloseIcon, PlusIcon } from '../ui/icons';
 import { COOKING_FOR } from '../ui/AddToGroceries';
-import { RecipesNav, Stepper } from '../ui/RecipesNav';
+import { Stepper } from '../ui/RecipesNav';
 import { loadAisleOrder, ShopMode } from '../ui/ShopMode';
 import { SwapTip } from '../ui/SwapTip';
 
@@ -187,7 +187,6 @@ export function GroceriesScreen() {
         </div>
         <BasketCat />
       </header>
-      <RecipesNav on="groceries" />
 
       {week.length > 0 && (
         <section className="week-plans" aria-label="This week's plans">
@@ -298,7 +297,7 @@ export function GroceriesScreen() {
             )}
           </div>
         ) : !staples.length && recipes.length > 0 ? (
-          <button type="button" className="linkish start" onClick={() => go('settings')}>Always have salt and oil? Set your staples in Settings</button>
+          <button type="button" className="linkish start" onClick={() => go('settings')}>Always have salt and oil? Set your staples</button>
         ) : null}
       </section>
 

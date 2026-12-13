@@ -19,7 +19,6 @@ import { DEFAULT_CATS, type Role } from './game/cats';
 import { LATEST } from './changelog';
 import { setPrefs, usePrefs, wantsReducedMotion } from './prefs';
 import { CatsScreen } from './screens/Cats';
-import { SettingsScreen } from './screens/Settings';
 import { BookScreen } from './screens/Book';
 import { CalendarScreen } from './screens/Calendar';
 import { MenusScreen } from './screens/Menus';
@@ -28,7 +27,7 @@ import { ShopScreen } from './screens/Shop';
 import { YearScreen } from './screens/Year';
 import { TimerDock } from './ui/TimerDock';
 import { Cat, CatsContext } from './ui/Cat';
-import { BookIcon, CatteryIcon, HomeIcon, Leaf, PassportIcon, Paw } from './ui/icons';
+import { BookIcon, CartIcon, CatteryIcon, HomeIcon, Leaf, PassportIcon, Paw } from './ui/icons';
 import { CatteryScreen } from './screens/Cattery';
 import { progressOf, unlockedItems } from './game/cattery';
 import { UpdateBanner } from './ui/UpdateBanner';
@@ -42,7 +41,7 @@ function partnerNews(prev: GameState, next: GameState, me: Slot, name: (s: Slot)
   if (nr && pr && pr.id === nr.id && !pr.lifeline && nr.lifeline && nr.picker === me) {
     return [`Lifeline! ${name(nr.cook)} needs help with ${nr.lifeline.task.toLowerCase()}.`, 'guard'];
   }
-  if (!nr && pr && pr.picker === me) return [`${pr.cuisine} night is stamped in the passport. Tap Passport to review it.`, 'dice'];
+  if (!nr && pr && pr.picker === me) return [`${pr.cuisine} night is stamped in the passport. Tap Dinners to review it.`, 'dice'];
   return null;
 }
 
@@ -72,7 +71,7 @@ function Problem({ message }: { message: string | null }) {
 }
 
 /** The order pages slide in: the tabs left to right, the Recipes pages in their own order. */
-const PAGE_ORDER: View[] = ['home', 'passport', 'book', 'calendar', 'groceries', 'menus', 'cattery'];
+const PAGE_ORDER: View[] = ['home', 'book', 'menus', 'groceries', 'passport', 'calendar', 'cattery'];
 
 export function App({ duo }: { duo: Duo }) {
   const snap = useSyncExternalStore(duo.subscribe, duo.snapshot);
@@ -109,13 +108,15 @@ export function App({ duo }: { duo: Duo }) {
     window.clearTimeout(leavesT.current);
     leavesT.current = window.setTimeout(() => setLeaves(0), 5200);
   }, [reduced]);
-  // Where you came from, so Settings can send you back to Home or the Kitchen.
+  // Where you came from, so the kitchen page can send you back there.
   const viewRef = useRef<View>('home');
+  const dinnersView = useRef<View>('passport');
   const prevRef = useRef<View>('home');
   const go = useCallback((v: View) => {
     const from = viewRef.current;
     if (v !== from) prevRef.current = from;
     viewRef.current = v;
+    if (v === 'passport' || v === 'calendar') dinnersView.current = v;
     const apply = () => {
       setView(v);
       window.scrollTo(0, 0);
@@ -222,7 +223,7 @@ export function App({ duo }: { duo: Duo }) {
     cook: <CookScreen />,
     passport: <PassportScreen />,
     kitchen: <KitchenScreen />,
-    settings: <SettingsScreen />,
+    settings: <KitchenScreen jump="staples" />,
     cats: <CatsScreen />,
     shop: <ShopScreen />,
     year: <YearScreen />,
@@ -234,14 +235,16 @@ export function App({ duo }: { duo: Duo }) {
   };
 
   const r = game.round;
-  const tabs: Array<{ id: View; label: string; icon: ReactNode; dot: boolean; also: View[] }> = [
+  const toBuy = snap.groceries.filter((g) => g.kind === 'recipe' || (g.kind === 'extra' && !g.done)).length;
+  const tabs: Array<{ id: View; label: string; icon: ReactNode; dot: boolean; count?: number; also: View[] }> = [
     {
       id: 'home', label: 'Home', icon: <HomeIcon />,
       dot: (!!r && r.cook === me && r.status === 'sealed') || (!r && game.nextPicker === me) || !snap.partnerJoined || unseenNews,
       also: ['pick', 'seal', 'envelope', 'cook', 'shop', 'kitchen', 'settings', 'cats'],
     },
-    { id: 'passport', label: 'Passport', icon: <PassportIcon />, dot: false, also: ['year'] },
-    { id: 'book', label: 'Recipes', icon: <BookIcon />, dot: false, also: ['calendar', 'groceries', 'menus'] },
+    { id: 'book', label: 'Recipes', icon: <BookIcon />, dot: false, also: ['menus'] },
+    { id: 'groceries', label: 'Groceries', icon: <CartIcon />, dot: false, count: toBuy, also: [] },
+    { id: 'passport', label: 'Dinners', icon: <PassportIcon />, dot: false, also: ['calendar', 'year'] },
     { id: 'cattery', label: 'Cattery', icon: <CatteryIcon />, dot: catteryNews, also: [] },
   ];
 
@@ -259,11 +262,14 @@ export function App({ duo }: { duo: Duo }) {
         <div className="tabs-in">
           {tabs.map((t) => {
             const on = view === t.id || t.also.includes(view);
+            // The Dinners tab comes back to whichever view you used last.
+            const to = t.id === 'passport' && dinnersView.current === 'calendar' ? 'calendar' : t.id;
             return (
-              <button key={t.id} type="button" className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => go(t.id)}>
+              <button key={t.id} type="button" className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => (view === t.id ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go(to))}>
                 {t.icon}
                 {t.label}
                 {t.dot && <span className="dot" aria-label="needs you" />}
+                {!!t.count && <span className="tab-count" aria-label={`${t.count} on the list`}>{t.count}</span>}
               </button>
             );
           })}

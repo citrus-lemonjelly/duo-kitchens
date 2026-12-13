@@ -172,3 +172,9 @@ export const BinIcon = () => (
     <path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13" />
   </svg>
 );
+/** Three lines narrowing down: the bookshelf's filters. */
+export const FilterIcon = () => (
+  <svg aria-hidden="true" width={20} height={20} viewBox="0 0 24 24" {...line}>
+    <path d="M4 7h16M7 12h10M10 17h4" />
+  </svg>
+);
