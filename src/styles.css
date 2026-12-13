@@ -1499,3 +1499,37 @@ button.tcard { cursor: pointer; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 /* Bottom sheets sit above the iPhone keyboard. */
 .video-dim { padding-bottom: var(--kb, 0px); transition: padding-bottom 0.15s ease-out; }
+
+/* The opening splash: the cat parade */
+.splash {
+  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: hidden; cursor: pointer;
+  background: radial-gradient(120% 80% at 50% 38%, color-mix(in srgb, var(--accent) 16%, var(--bg)) 0%, var(--bg) 62%);
+  padding: env(safe-area-inset-top, 0px) 16px env(safe-area-inset-bottom, 0px);
+}
+.splash.leaving { animation: splash-out 0.38s ease-in forwards; }
+@keyframes splash-out { to { opacity: 0; transform: scale(1.06); } }
+.splash .splash-scene, .splash .splash-scene * { animation-fill-mode: both !important; }
+.splash-scene { display: flex; flex-direction: column; align-items: center; gap: 30px; width: 100%; max-width: 360px; }
+.splash-badge {
+  display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; background: var(--accent);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, #000 18%, var(--accent)), 0 4px 0 color-mix(in srgb, #000 22%, var(--accent));
+}
+.splash-words { text-align: center; animation: rise-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.splash-name { margin: 0; font-family: var(--display); font-size: 40px; line-height: 1.05; color: var(--ink); }
+.splash-name span { display: inline-block; animation: letter-hop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.splash-sub { margin: 6px 0 0; font-family: var(--hand); font-size: 23px; color: var(--pm-rose); animation: rise-in 0.5s ease-out; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes letter-hop { from { opacity: 0; transform: translateY(-28px) scale(0.6); } }
+.parade-prints { position: absolute; inset: 0; color: color-mix(in srgb, var(--accent) 60%, var(--bg)); pointer-events: none; }
+.parade-prints span { position: absolute; opacity: 0; animation: print 1.6s ease-out; }
+@keyframes print { 0% { opacity: 0; scale: 1.6; } 15% { opacity: 1; scale: 1; } 75% { opacity: 1; } 100% { opacity: 0.35; } }
+.parade-top { display: flex; flex-direction: column; align-items: center; gap: 14px; z-index: 1; }
+.parade-badge { animation: badge-drop 0.75s cubic-bezier(0.3, 1.5, 0.5, 1) 1.2s; }
+@keyframes badge-drop { 0% { opacity: 0; transform: translateY(-60vh) rotate(-30deg); } 100% { opacity: 1; transform: none; } }
+.parade-cats { display: flex; justify-content: center; align-items: flex-end; z-index: 1; }
+.parade-cat { position: relative; animation: walk-in 1.25s cubic-bezier(0.25, 0.7, 0.3, 1); }
+@keyframes walk-in { from { transform: translateX(-110vw); } }
+.parade-heart { position: absolute; left: 62%; top: -4px; font-size: 20px; color: var(--accent); opacity: 0; animation: heart-up 1s ease-out; }
+@keyframes heart-up { 0% { opacity: 0; transform: translateY(8px) scale(0.4); } 30% { opacity: 1; transform: translateY(-8px) scale(1.1); } 100% { opacity: 0; transform: translateY(-40px) scale(0.9); } }
+/* Less motion: just the finished picture, briefly. */
+.splash.calm .splash-scene, .splash.calm .splash-scene * { animation-duration: 0.01s !important; animation-delay: 0s !important; }

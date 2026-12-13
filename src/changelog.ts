@@ -7,6 +7,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.20.0',
+    date: 'December 2026',
+    notes: [
+      'A little parade when you open the app: paw prints trot across, your own cats walk in, and the paw badge bounces down over them. Tap to skip it. It plays once each time you open the app, and with less motion on it\u2019s just a quick hello.',
+    ],
+  },
+  {
     version: '0.19.0',
     date: 'December 2026',
     notes: [

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { Splash } from './ui/Splash';
 import { createDuo } from './backend';
 import { catchSharedLink } from './handoff';
 import { applyPrefs } from './prefs';
@@ -14,6 +15,7 @@ const duo = createDuo();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App duo={duo} />
+    <Splash />
   </StrictMode>,
 );
 
