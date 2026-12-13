@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { normalizeCats } from './game/cats';
 import type { HouseCat } from './game/types';
+import type { Units } from './game/units';
 import { FLOORS, SOFT_IDS, VIEWS, WALLS, type FloorId, type SoftId, type ViewId, type WallId } from './game/cattery';
 
 /** "evening" is light by day and dark from about sunset to sunrise, whatever the phone is set to. */
@@ -18,6 +19,8 @@ export interface Prefs {
   lastCats: HouseCat[] | null;
   /** Keep the screen on during cook night and while a timer runs. */
   awake: boolean;
+  /** Recipes as written, or in cups and °F, or in grams and °C. */
+  units: Units;
   /** The cook-night tip pointing at the lightbulb has been seen on this phone. */
   awakeTip: boolean;
   /** The cats dress for the season: a scarf in the fall, a Santa hat in December. */
@@ -56,7 +59,7 @@ export const ACCENTS: Record<Accent, { label: string; light: Tone; dark: Tone }>
 };
 
 const KEY = 'duo-kitchens-prefs';
-const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null, awake: true, awakeTip: false, outfits: true, stickersSeen: [], reacted: [], homeSeenAt: null, room: { wall: 'rose', floor: 'wood', rug: 'pink', cushion: 'pink', view: 'season', seats: {}, away: [], seen: [] } };
+const DEFAULTS: Prefs = { theme: 'system', accent: 'rose', motion: 'full', seenVersion: null, lastCats: null, awake: true, units: 'asis', awakeTip: false, outfits: true, stickersSeen: [], reacted: [], homeSeenAt: null, room: { wall: 'rose', floor: 'wood', rug: 'pink', cushion: 'pink', view: 'season', seats: {}, away: [], seen: [] } };
 const strings = (v: unknown, n: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, n) : []);
 const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
 
@@ -71,6 +74,7 @@ function load(): Prefs {
       seenVersion: typeof raw.seenVersion === 'string' ? raw.seenVersion : null,
       lastCats: Array.isArray(raw.lastCats) ? normalizeCats(raw.lastCats) : null,
       awake: raw.awake !== false,
+      units: pick(raw.units, ['asis', 'us', 'metric'] as const, 'asis'),
       awakeTip: raw.awakeTip === true,
       outfits: raw.outfits !== false,
       stickersSeen: Array.isArray(raw.stickersSeen) ? raw.stickersSeen.filter((x): x is string => typeof x === 'string').slice(0, 100) : [],

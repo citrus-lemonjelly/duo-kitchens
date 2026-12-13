@@ -98,7 +98,7 @@ export function RecipeSections({ id, title, card, st, notes, noteCount }: {
   };
   const view: Record<Section, () => ReactNode> = {
     ingredients: () => (c.ingredients.length ? <ul className="fold-list">{sc.ingredients.map((x, i) => <li key={i} className={isGroupLine(x) ? 'group' : undefined}>{x}{!isGroupLine(x) && <SwapTip line={x} />}</li>)}</ul> : <p className="muted">Tap the pencil to add them.</p>),
-    steps: () => (c.steps.length ? <StepList steps={c.steps} timers /> : <p className="muted">Tap the pencil to add them.</p>),
+    steps: () => (c.steps.length ? <StepList steps={sc.steps} timers /> : <p className="muted">Tap the pencil to add them.</p>),
     time: () => (
       <ul className="fold-list">
         <li>{c.minutes ? `Takes ${c.minutes} minutes` : 'No time set'}</li>

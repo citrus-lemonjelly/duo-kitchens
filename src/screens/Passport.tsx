@@ -142,7 +142,7 @@ function CardBody({ id, title, link, card, save }: {
             <h3 className="grow">Steps</h3>
             <button type="button" className="btn small" onClick={() => setSteps(true)}>Cook it step by step</button>
           </div>
-          <StepList steps={card.steps} timers />
+          <StepList steps={sc.steps} timers />
         </>
       )}
       {card.notes && (

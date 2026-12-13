@@ -2,6 +2,8 @@
 // Kept on this phone for each recipe, and shared by whatever has that recipe open.
 import { useEffect, useMemo, useState } from 'react';
 import { guessServes, parseServes, scaleIngredient } from '../game/grocery';
+import { convertIngredient, convertTemps, type Units } from '../game/units';
+import { setPrefs, usePrefs } from '../prefs';
 import type { RecipeCard } from '../game/types';
 import { useKit } from '../kit';
 import { COOKING_FOR } from './AddToGroceries';
@@ -21,7 +23,11 @@ function loadScale(key: string): Kept | null {
 
 export interface Scale extends Kept {
   factor: number;
+  /** Scaled, and in the units this phone cooks in. */
   ingredients: string[];
+  /** The steps with their temperatures in this phone's units. */
+  steps: string[];
+  units: Units;
   set(patch: Partial<Kept>): void;
   known: boolean;
   guessed: boolean;
@@ -29,6 +35,7 @@ export interface Scale extends Kept {
 
 export function useScale(id: string, recipe: string, card: RecipeCard): Scale {
   const { snap } = useKit();
+  const { units } = usePrefs();
   const key = `duo-scale-${id}`;
   const [kept, setKept] = useState(() => loadScale(key));
   useEffect(() => {
@@ -44,15 +51,22 @@ export function useScale(id: string, recipe: string, card: RecipeCard): Scale {
   const makes = kept?.makes ?? stated ?? guess ?? COOKING_FOR;
   const cooking = kept?.cooking ?? row?.servings ?? COOKING_FOR;
   const factor = cooking / makes;
-  const ingredients = useMemo(() => (factor === 1 ? card.ingredients : card.ingredients.map((l) => scaleIngredient(l, factor))), [card, factor]);
+  const ingredients = useMemo(
+    () => (factor === 1 ? card.ingredients : card.ingredients.map((l) => scaleIngredient(l, factor))).map((l) => convertIngredient(l, units)),
+    [card, factor, units],
+  );
+  const steps = useMemo(() => card.steps.map((s) => convertTemps(s, units)), [card, units]);
   const set = (patch: Partial<Kept>) => {
     const next = { cooking, makes, ...patch };
     setKept(next);
     try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
     window.dispatchEvent(new CustomEvent('duo-scale', { detail: key }));
   };
-  return { cooking, makes, factor, ingredients, set, known: stated != null, guessed: stated == null && guess != null };
+  return { cooking, makes, factor, ingredients, steps, units, set, known: stated != null, guessed: stated == null && guess != null };
 }
+
+/** Every recipe on this phone follows the choice. */
+const UNIT_CHOICES: Array<[Units, string]> = [['asis', 'As written'], ['us', 'Cups, °F'], ['metric', 'Grams, °C']];
 
 /** One cat bowl for each serving. */
 function Bowls({ n }: { n: number }) {
@@ -97,6 +111,11 @@ export function ScaleRow({ sc }: { sc: Scale }) {
           Amounts ×{Number(sc.factor.toFixed(2))}. Steps keep their numbers.
         </span>
       )}
+      <div className="units-row" role="group" aria-label="Units">
+        {UNIT_CHOICES.map(([u, label]) => (
+          <button key={u} type="button" className="unit-pick" aria-pressed={sc.units === u} onClick={() => setPrefs({ units: u })}>{label}</button>
+        ))}
+      </div>
     </div>
   );
 }

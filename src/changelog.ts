@@ -7,6 +7,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.17.0',
+    date: 'December 2026',
+    notes: [
+      'Grams or cups: under "Cooking for" on any recipe, pick As written, Cups and °F, or Grams and °C. Flour, sugar and butter are weighed properly, and oven temperatures in the steps change too. This phone remembers the choice.',
+      'Change picture: under More on a recipe page, pick the drawing on its cover when the name guessed wrong. Both phones see it. Your partner’s phone needs this update too, or it won’t keep the choice.',
+      'Covers of dinners you’ve cooked carry a "Made ×3" stamp.',
+      'Group shelves (under Filters in the book): a labelled shelf for each cuisine or each course.',
+    ],
+  },
+  {
     version: '0.16.0',
     date: 'December 2026',
     notes: [

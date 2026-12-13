@@ -3,6 +3,7 @@
 import { cleanCat, DEFAULT_CATS, MAX_CATS, normalizeCats } from './cats';
 import { cleanRoom, type SharedRoom } from './cattery';
 import { isCourse } from './courses';
+import { isDishKind, type DishKind } from './dishArt';
 import type { DraftPick, Entry, GameState, GroceryKind, GroceryPatch, GroceryRow, HouseCat, Menu, MenuItem, NewEntry, NewGrocery, NewMenu, NewPlan, NewSaved, Plan, RecipeCard, Round, SavedRecipe, SealFields, Slot } from './types';
 
 export const BASE_CUISINES = [
@@ -173,7 +174,27 @@ export function normalizeGame(raw: unknown): GameState {
     round: normalizeRound(g.round),
     cats: normalizeCats(g.cats),
     ...(cleanRoom(g.room) ? { room: cleanRoom(g.room) } : {}),
+    ...(cleanCovers(g.covers) ? { covers: cleanCovers(g.covers) } : {}),
   };
+}
+
+const MAX_COVERS = 400;
+
+/** Hand-picked cover drawings, with anything unknown dropped. Undefined when there are none. */
+function cleanCovers(raw: unknown): Record<string, DishKind> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out = Object.entries(raw as Record<string, unknown>)
+    .filter(([k, v]) => k.length >= 2 && k.length <= 220 && isDishKind(v))
+    .slice(-MAX_COVERS);
+  return out.length ? (Object.fromEntries(out) as Record<string, DishKind>) : undefined;
+}
+
+/** Picks a dish's cover drawing, or (null) lets its name choose again. */
+export function setCover(g: GameState, key: string, kind: DishKind | null): GameState {
+  const { [key]: _old, ...rest } = g.covers ?? {};
+  const covers = kind ? { ...rest, [key]: kind } : rest;
+  const { covers: _drop, ...base } = g;
+  return Object.keys(covers).length ? { ...base, covers: cleanCovers(covers) } : base;
 }
 
 /** Redecorates the shared Cattery. */

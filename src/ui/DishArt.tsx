@@ -336,8 +336,8 @@ const DRAW: Record<DishKind, Draw> = {
 };
 
 /** The dish drawing for a recipe, made from its name. */
-export function DishArt({ title, courses, className }: { title: string; courses?: Course[]; className?: string }) {
-  const kind = dishKind(title, courses);
+export function DishArt({ title, courses, kind: picked, className }: { title: string; courses?: Course[]; kind?: DishKind; className?: string }) {
+  const kind = picked ?? dishKind(title, courses);
   const v = seedOf(title);
   return (
     <svg className={className ?? 'dish-art'} viewBox="0 0 80 64" aria-hidden="true" focusable="false" data-dish={kind}>

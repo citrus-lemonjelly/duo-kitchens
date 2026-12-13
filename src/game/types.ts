@@ -1,3 +1,4 @@
+import type { DishKind } from './dishArt';
 import type { CharmId, CoatId, CollarId, EyeId, HatId } from './cats';
 import type { SharedRoom } from './cattery';
 import type { Course } from './courses';
@@ -76,6 +77,8 @@ export interface GameState {
   cats: HouseCat[];
   /** The Cattery as both phones see it. Missing until someone first decorates. */
   room?: SharedRoom;
+  /** Cover drawings picked by hand, by book key, for names the drawing guessed wrong. */
+  covers?: Record<string, DishKind>;
 }
 
 /** A stamped dinner in the passport. */

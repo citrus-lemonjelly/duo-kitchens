@@ -25,7 +25,8 @@ import { RecipeLink } from '../ui/RecipeLink';
 import { RecipeSections, useSections } from '../ui/RecipeSections';
 import { DishArt } from '../ui/DishArt';
 import { usePhoto } from '../ui/usePhoto';
-import { coverTint } from '../game/dishArt';
+import { coverTint, DISHES, dishKind, type DishKind } from '../game/dishArt';
+import { setCover } from '../game/rules';
 import { recipeText } from '../game/sendRecipe';
 import { RecipesNav } from '../ui/RecipesNav';
 import { ResortSheet, sortable } from '../ui/Resort';
@@ -111,11 +112,11 @@ function MoreSheet({ title, children, onClose }: { title: string; children: Reac
 
 /** The recipe page's cover: the same picture as on the shelf, bigger. */
 function PageCover({ it }: { it: BookItem }) {
-  const { duo } = useKit();
+  const { duo, game } = useKit();
   const photo = usePhoto(duo, it.entries.find((e) => e.photoPath)?.photoPath ?? null);
   return (
     <div className={`page-cover cover-${coverTint(it.cuisine)}${photo ? ' has-photo' : ''}`} aria-hidden="true">
-      {photo ? <img src={photo} alt="" /> : <DishArt title={it.recipe} courses={it.courses} />}
+      {photo ? <img src={photo} alt="" /> : <DishArt title={it.recipe} courses={it.courses} kind={game.covers?.[it.key]} />}
     </div>
   );
 }
@@ -125,6 +126,7 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
   const { duo, name, setHighlight, go, say } = useKit();
   const [steps, setSteps] = useState(false);
   const [more, setMore] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [sure, setSure] = useState(false);
   const backRef = useRef<HTMLButtonElement>(null);
   const { can, again } = useCookAgain();
@@ -289,6 +291,7 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
         )}
       </div>
       {steps && it.card && view && <StepByStep id={view.id} title={it.recipe} link={isUrl ? it.link : ''} card={it.card} onFix={(uses) => view.save(it.link, { ...it.card!, uses })} onClose={() => setSteps(false)} />}
+      {picking && <CoverPicker it={it} onClose={() => setPicking(false)} />}
       {more && (
         <MoreSheet title={it.recipe} onClose={() => setMore(false)}>
           <div className="more-list">
@@ -298,6 +301,11 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
               </button>
             )}
             {latest && <button type="button" onClick={() => { setHighlight(latest.id); go('passport'); }}><span className="grow">See it in the passport</span><NextIcon /></button>}
+            {!it.entries.some((e) => e.photoPath) && (
+              <button type="button" onClick={() => { setMore(false); setPicking(true); }}>
+                <span className="grow">Change picture<span className="sub">Pick the drawing on its cover, if the name guessed wrong.</span></span><NextIcon />
+              </button>
+            )}
             {has && (
               <button type="button" onClick={() => void send()}>
                 <span className="grow">Send this recipe<span className="sub">To a message or Notes: the ingredients, steps and your notes{isUrl ? ', with the link' : ''}.</span></span><NextIcon />
@@ -323,13 +331,14 @@ function RecipePage({ it, onClose }: { it: BookItem; onClose: () => void }) {
 
 /** A dish on the shelf: its plate photo if one was taken, otherwise a drawing made from its name. */
 function Cover({ it, onOpen }: { it: BookItem; onOpen: () => void }) {
-  const { duo } = useKit();
+  const { duo, game } = useKit();
   const photo = usePhoto(duo, it.entries.find((e) => e.photoPath)?.photoPath ?? null);
   const rated = it.times > 0 && it.rating != null;
   const label = [
     it.recipe,
     it.cuisine,
-    !it.times ? 'want to try' : rated ? `${it.rating} ${it.rating === 1 ? 'paw' : 'paws'}` : it.times === 1 ? 'made once' : `made ${it.times} times`,
+    !it.times ? 'want to try' : rated ? `${it.rating} ${it.rating === 1 ? 'paw' : 'paws'}` : '',
+    it.times === 1 ? 'made once' : it.times > 1 ? `made ${it.times} times` : '',
   ].filter(Boolean).join(', ');
   return (
     <button
@@ -337,7 +346,10 @@ function Cover({ it, onOpen }: { it: BookItem; onOpen: () => void }) {
       aria-haspopup="dialog" aria-label={label} onClick={onOpen}
     >
       {!it.times && <span className="ribbon" aria-hidden="true" />}
-      <span className="cover-art">{photo ? <img src={photo} alt="" /> : <DishArt title={it.recipe} courses={it.courses} />}</span>
+      <span className="cover-art">
+        {photo ? <img src={photo} alt="" /> : <DishArt title={it.recipe} courses={it.courses} kind={game.covers?.[it.key]} />}
+        {it.times > 0 && <span className="made-stamp" aria-hidden="true">Made ×{it.times}</span>}
+      </span>
       <span className="cover-name">{it.recipe}</span>
       <span className="cover-meta" aria-hidden="true">
         <span className="cuis">{it.cuisine}</span>
@@ -347,19 +359,101 @@ function Cover({ it, onOpen }: { it: BookItem; onOpen: () => void }) {
   );
 }
 
-/** Three to a shelf, each shelf with its plank underneath. */
-function Shelves({ items, onOpen }: { items: BookItem[]; onOpen: (key: string) => void }) {
-  const rows: BookItem[][] = [];
-  for (let i = 0; i < items.length; i += 3) rows.push(items.slice(i, i + 3));
+/** How the shelves are grouped: one run of shelves, or a labelled shelf for each cuisine or course. */
+export type ShelfGroup = 'none' | 'cuisine' | 'course';
+const GROUP_KEY = 'duo-book-shelves';
+const loadGroup = (): ShelfGroup => {
+  try {
+    const v = localStorage.getItem(GROUP_KEY);
+    return v === 'cuisine' || v === 'course' ? v : 'none';
+  } catch {
+    return 'none';
+  }
+};
+
+/** The dishes split into labelled shelves, keeping their order inside each. */
+function groupShelves(items: BookItem[], by: ShelfGroup): Array<{ label: string; items: BookItem[] }> {
+  if (by === 'none') return [{ label: '', items }];
+  const groups = new Map<string, { label: string; items: BookItem[]; order: number | string }>();
+  for (const it of items) {
+    let key: string;
+    let label: string;
+    let order: number | string;
+    if (by === 'cuisine') {
+      label = it.cuisine.trim() || 'Other';
+      key = label.toLowerCase();
+      order = key;
+    } else {
+      const c = COURSES.findIndex((x) => it.courses.includes(x.id));
+      key = c < 0 ? 'none' : COURSES[c]!.id;
+      label = c < 0 ? 'No course yet' : COURSES[c]!.plural;
+      order = c < 0 ? 99 : c;
+    }
+    const g = groups.get(key) ?? { label, items: [], order };
+    g.items.push(it);
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a, b) => (typeof a.order === 'number' ? (a.order as number) - (b.order as number) : String(a.order).localeCompare(String(b.order))));
+}
+
+/** Three to a shelf, each shelf with its plank underneath, and a label on each group's first shelf. */
+function Shelves({ items, by, onOpen }: { items: BookItem[]; by: ShelfGroup; onOpen: (key: string) => void }) {
   return (
     <div className="shelves">
-      {rows.map((row) => (
-        <div key={row[0]!.key} className="shelf-row">
-          <div className="shelf">{row.map((it) => <Cover key={it.key} it={it} onOpen={() => onOpen(it.key)} />)}</div>
-          <div className="plank" aria-hidden="true" />
-        </div>
-      ))}
+      {groupShelves(items, by).map((g) => {
+        const rows: BookItem[][] = [];
+        for (let i = 0; i < g.items.length; i += 3) rows.push(g.items.slice(i, i + 3));
+        return (
+          <section key={g.label || 'all'} className="shelf-group" aria-label={g.label || undefined}>
+            {g.label && <h3 className="shelf-label"><span>{g.label}</span><span className="n">{g.items.length}</span></h3>}
+            {rows.map((row) => (
+              <div key={row[0]!.key} className="shelf-row">
+                <div className="shelf">{row.map((it) => <Cover key={it.key} it={it} onOpen={() => onOpen(it.key)} />)}</div>
+                <div className="plank" aria-hidden="true" />
+              </div>
+            ))}
+          </section>
+        );
+      })}
     </div>
+  );
+}
+
+/** Pick the drawing for a dish whose name the drawing guessed wrong. Both phones see the choice. */
+function CoverPicker({ it, onClose }: { it: BookItem; onClose: () => void }) {
+  const { duo, game, say } = useKit();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useOverlay(onClose, closeRef);
+  const picked = game.covers?.[it.key] ?? null;
+  const guess = dishKind(it.recipe, it.courses);
+  async function pick(kind: DishKind | null) {
+    try {
+      await duo.update((g) => setCover(g, it.key, kind === guess ? null : kind));
+      onClose();
+    } catch (e) {
+      say(errText(e), 'dice');
+    }
+  }
+  return (
+    <Overlay>
+      <div className="video-dim no-swipe" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div className="video-sheet sheet-up cover-picker" role="dialog" aria-modal="true" aria-label={`Picture for ${it.recipe}`}>
+          <div className="video-top">
+            <strong className="grow">Picture for {it.recipe}</strong>
+            <button ref={closeRef} type="button" className="pill-btn" aria-label="Close" onClick={onClose}><CloseIcon />Close</button>
+          </div>
+          <div className={`picker-grid cover-${coverTint(it.cuisine)}`} role="group" aria-label="Drawings">
+            {DISHES.map(([kind, label]) => (
+              <button key={kind} type="button" className="pick-dish" aria-pressed={(picked ?? guess) === kind} onClick={() => void pick(kind)}>
+                <DishArt title={it.recipe} kind={kind} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+          {picked && <button type="button" className="linkish start" onClick={() => void pick(null)}>Let the name choose again</button>}
+        </div>
+      </div>
+    </Overlay>
   );
 }
 
@@ -379,6 +473,10 @@ export function BookScreen() {
   const [more, setMore] = useState(false);
   const [making, setMaking] = useState(false);
   const [resort, setResort] = useState(false);
+  const [group, setGroup] = useState<ShelfGroup>(loadGroup);
+  useEffect(() => {
+    try { localStorage.setItem(GROUP_KEY, group); } catch { /* private mode */ }
+  }, [group]);
   // Paws fly when a new recipe lands.
   const [cheer, setCheer] = useState(0);
   useEffect(() => {
@@ -394,7 +492,7 @@ export function BookScreen() {
   const shown = useMemo(() => filterBook(book, query), [book, query]);
   const filtered = query.text.trim() !== '' || query.cuisine !== '' || query.paws !== 'all' || query.shelf !== 'all' || query.course !== '';
   // How many of the tucked-away filters are on, for the Filters button.
-  const extra = (query.cuisine ? 1 : 0) + (q.shelf === 'cooked' ? 1 : 0) + (query.paws !== 'all' && q.shelf !== 'try' ? 1 : 0) + (q.sort !== 'newest' ? 1 : 0);
+  const extra = (query.cuisine ? 1 : 0) + (q.shelf === 'cooked' ? 1 : 0) + (query.paws !== 'all' && q.shelf !== 'try' ? 1 : 0) + (q.sort !== 'newest' ? 1 : 0) + (group !== 'none' ? 1 : 0);
   const page = open ? book.find((b) => b.key === open) : undefined;
   const cooked = book.filter((b) => b.times > 0).length;
   const canResort = useMemo(() => sortable(book, duo).length > 0, [book, duo]);
@@ -493,6 +591,14 @@ export function BookScreen() {
             </select>
           </label>
           <label className="stack tight">
+            <span className="lab">Group shelves</span>
+            <select className="field" value={group} onChange={(e) => setGroup(e.target.value as ShelfGroup)}>
+              <option value="none">All together</option>
+              <option value="cuisine">By cuisine</option>
+              <option value="course">By course</option>
+            </select>
+          </label>
+          <label className="stack tight">
             <span className="lab">Order</span>
             <select className="field" value={q.sort} onChange={(e) => set({ sort: e.target.value as BookSort })}>
               <option value="newest">Newest</option>
@@ -579,7 +685,7 @@ export function BookScreen() {
           )}
         </div>
       ) : (
-        <Shelves items={shown} onOpen={setOpen} />
+        <Shelves items={shown} by={group} onOpen={setOpen} />
       )}
     </>
   );

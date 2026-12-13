@@ -38,7 +38,7 @@ function RecipeCardView({ roundId, recipe, link, card }: { roundId: string; reci
             <h3 className="grow">Steps</h3>
             <button type="button" className="btn small" onClick={() => setFocus(true)}>Step by step</button>
           </div>
-          <StepList steps={card.steps} timers />
+          <StepList steps={sc.steps} timers />
         </div>
       )}
       {card.notes && (

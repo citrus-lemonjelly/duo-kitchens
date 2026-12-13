@@ -14,7 +14,7 @@ export interface Parsed {
 const FRACTIONS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875 };
 const FRAC = '[½¼¾⅓⅔⅛⅜⅝⅞]';
 
-const UNITS: Record<string, string> = {
+export const UNITS: Record<string, string> = {
   cup: 'cup', cups: 'cup', c: 'cup',
   tablespoon: 'tbsp', tablespoons: 'tbsp', tbsp: 'tbsp', tbs: 'tbsp', tbsps: 'tbsp',
   teaspoon: 'tsp', teaspoons: 'tsp', tsp: 'tsp', tsps: 'tsp',
@@ -41,7 +41,7 @@ const PLURAL: Record<string, string> = {
 };
 const PREP = /\b(?:fresh(?:ly)?|large|small|medium|big|chopped|diced|minced|sliced|grated|shredded|crushed|finely|roughly|thinly|peeled|boneless|skinless|ripe|cooked|uncooked|raw|whole|halved|quartered|cubed|packed|heaping|level|about|approx(?:imately)?|optional|extra|plus more|to taste|for serving|for garnish)\b/g;
 
-function num(s: string): number {
+export function num(s: string): number {
   s = s.trim();
   const mixed = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
   if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
@@ -78,7 +78,7 @@ export function ingredientKey(name: string): string {
 }
 
 /** Reads "1 1/2 lb chicken thighs, diced" into an amount, a unit and the ingredient. */
-const QTY_RE = new RegExp(`^(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?\\s*${FRAC}?|${FRAC})(?:\\s*(?:-|–|to)\\s*(?:\\d+(?:\\.\\d+)?(?:/\\d+)?|${FRAC}))?\\s*`);
+export const QTY_RE = new RegExp(`^(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?\\s*${FRAC}?|${FRAC})(?:\\s*(?:-|–|to)\\s*(?:\\d+(?:\\.\\d+)?(?:/\\d+)?|${FRAC}))?\\s*`);
 
 /** A group's name in an ingredient list ("For the sauce:"), not something to buy. */
 export const isGroupLine = (line: string) => /:\s*$/.test(line) && !/\d/.test(line) && line.split(/\s+/).length <= 7;

@@ -198,7 +198,7 @@ export function StepByStep({ id, card, title = '', link = '', onFix, onClose }: 
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const step = card.steps[i] ?? '';
+  const step = sc.steps[i] ?? '';
   const now = uses[i] ?? [];
   const canFix = !!onFix && card.ingredients.length > 0;
   const saveFix = async (picked: number[] | null) => {
@@ -268,7 +268,7 @@ export function StepByStep({ id, card, title = '', link = '', onFix, onClose }: 
             <TimerCards step={step} n={i + 1} />
           </div>
         </div>
-        {i < last && <p className="step-next small muted"><strong>Next:</strong> {card.steps[i + 1]}</p>}
+        {i < last && <p className="step-next small muted"><strong>Next:</strong> {sc.steps[i + 1]}</p>}
         <div className="step-nav">
           <button type="button" className="btn ghost" disabled={i === 0} onClick={() => goTo(i - 1)}><BackIcon />Back</button>
           {i < last ? (

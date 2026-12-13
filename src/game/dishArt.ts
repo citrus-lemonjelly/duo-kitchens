@@ -9,6 +9,16 @@ export type DishKind =
   | 'sushi' | 'dumplings' | 'roast' | 'fish' | 'pie' | 'cake' | 'cookies' | 'pancakes' | 'eggs' | 'bread'
   | 'drink' | 'icecream' | 'skewers' | 'casserole' | 'cloche';
 
+/** Every drawing, with its name for the picker, in the order the picker shows them. */
+export const DISHES: Array<[DishKind, string]> = [
+  ['noodles', 'Noodles'], ['pasta', 'Pasta'], ['rice', 'Rice bowl'], ['curry', 'Curry'], ['soup', 'Soup or stew'],
+  ['tacos', 'Tacos'], ['pizza', 'Pizza'], ['burger', 'Burger'], ['sandwich', 'Sandwich'], ['salad', 'Salad'],
+  ['sushi', 'Sushi'], ['dumplings', 'Dumplings'], ['roast', 'Roast'], ['fish', 'Fish'], ['skewers', 'Skewers'],
+  ['casserole', 'Casserole'], ['eggs', 'Eggs'], ['pancakes', 'Pancakes'], ['bread', 'Bread'], ['pie', 'Pie'],
+  ['cake', 'Cake'], ['cookies', 'Cookies'], ['icecream', 'Ice cream'], ['drink', 'Drink'], ['cloche', 'Covered dish'],
+];
+export const isDishKind = (v: unknown): v is DishKind => DISHES.some(([k]) => k === v);
+
 // Words that name the dish. Multi-word ones first within a kind doesn't matter: the match nearest the end wins.
 const WORDS: Array<[DishKind, string[]]> = [
   ['noodles', ['noodles?', 'ramen', 'pho', 'pad thai', 'pad see ew', 'udon', 'soba', 'lo mein', 'chow mein', 'laksa', 'japchae', 'drunken noodles?', 'dan dan', 'yakisoba', 'vermicelli']],
